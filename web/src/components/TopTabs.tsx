@@ -1,5 +1,5 @@
-// Top-level tabs of Mario Desk: the data lake (this app), the desks datalake mounts
-// (GET /api/apps: COT, Equity) and the services mario-desk proxies itself (GEX = cboe-gex).
+// Top-level tabs of Mario Desk: the ones drawn here (Dati, Raccolta, GEX) and the desks datalake
+// mounts as pages (GET /api/apps: COT, Equity, shown in iframes).
 // The active tab lives in the URL hash.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -7,24 +7,23 @@ import { Database } from "lucide-react";
 import { api, type DeskApp } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
-// served by mario-desk's own proxy, not by datalake: present even when datalake is down
-const PROXIED: DeskApp[] = [{ key: "gex", label: "GEX", path: "/gex/" }];
-
 // tabs drawn by this app itself
-const NATIVE = [{ key: "data", label: "Dati" }, { key: "raccolta", label: "Raccolta" }];
+// (GEX draws cboe-gex's JSON API, through mario-desk's proxy at /gex/api: present even when datalake is down)
+const NATIVE = [{ key: "data", label: "Dati" }, { key: "raccolta", label: "Raccolta" }, { key: "gex", label: "GEX" }];
 
-const fromHash = () => window.location.hash.replace(/^#/, "") || "data";
+// "#gex/live" -> tab "gex" (the part after the slash is the tab's own view)
+const fromHash = () => window.location.hash.replace(/^#/, "").split("/")[0] || "data";
 
 export function useDeskTab() {
   const [tab, setTabState] = useState<string>(fromHash);
   const [visited, setVisited] = useState<Set<string>>(() => new Set([fromHash()]));
   const appsQuery = useQuery({ queryKey: ["apps"], queryFn: api.apps, staleTime: Infinity });
-  const apps = [...(appsQuery.data?.apps ?? []), ...PROXIED];
+  const apps = appsQuery.data?.apps ?? [];
 
   const setTab = (t: string) => {
     setTabState(t);
     setVisited((v) => (v.has(t) ? v : new Set(v).add(t)));
-    window.history.replaceState(null, "", t === "data" ? window.location.pathname : `#${t}`);
+    if (fromHash() !== t) window.history.replaceState(null, "", t === "data" ? window.location.pathname : `#${t}`);
   };
   useEffect(() => {
     const onHash = () => setTab(fromHash());

@@ -6,13 +6,14 @@ I backend stanno nei loro repo e non hanno una pagina pubblica loro.
 | scheda | servizio | percorso |
 |---|---|---|
 | Dati | datalake (tabelle, grafici, workflow) | `/api/*` |
-| COT, Equity | i desk di datalake | `/cot/`, `/equity/` |
-| GEX | cboe-gex (livelli, live, storico, contesto) | `/gex/` |
+| Raccolta | datalake: ogni fonte con il suo bottone, orario, esito e log; carica i CSV MultiCharts | `/api/raccolta` |
+| COT, Equity | i desk di datalake (pagine loro, in un iframe) | `/cot/`, `/equity/` |
+| GEX | cboe-gex: livelli, live, replay, storico, contesto, disegnati qui dalla sua API JSON | `/gex/api/*` |
 
 ## Com'è fatto
 
-- `web/`: la shell React (Vite). Chiede a datalake `/api/apps` quali desk ci sono, aggiunge GEX e tiene
-  montata ogni scheda una volta aperta.
+- `web/`: la shell React (Vite). Dati, Raccolta e GEX sono disegnate qui da JSON (`src/lib/api.ts`,
+  `src/lib/gex.ts`); COT ed Equity sono ancora pagine di datalake, in un iframe.
 - `Caddyfile`: online è l'unico servizio esposto. Chiede la password (utente `mario`), serve la shell e
   inoltra a datalake e cboe-gex sulla rete privata di Railway. A cboe-gex aggiunge da solo la sua
   password, così il browser ne chiede una sola.
@@ -32,15 +33,12 @@ Tre servizi nello stesso progetto:
 
 | servizio | dominio pubblico | variabili |
 |---|---|---|
-| mario-desk | sì | `DESK_HASH`, `GEX_BASIC`, `DATALAKE_UPSTREAM`, `GEX_UPSTREAM` |
+| mario-desk | sì | `DESK_PASSWORD` (nuova, utente `mario`), `GEX_PASSWORD` (quella di cboe-gex) |
 | datalake | no | volume su `/data`, `PORT=8080`, `ANTHROPIC_API_KEY` (note AI del COT) |
 | cboe-gex | facoltativo (per DeepCharts) | quelle che ha già, più `PORT=8080` |
 
-`DESK_HASH` e `GEX_BASIC` si calcolano in locale, senza scrivere le password da nessuna parte:
-
-```bash
-uv run --no-project --with bcrypt python hash_password.py
-```
+Le password si scrivono in chiaro solo nelle Variables di Railway: all'avvio `entrypoint.sh` ne
+ricava l'hash per Caddy e l'header per cboe-gex.
 
 `DATALAKE_UPSTREAM` e `GEX_UPSTREAM` valgono di default `http://datalake.railway.internal:8080` e
 `http://cboe-gex.railway.internal:8080`: vanno cambiati solo se i servizi si chiamano diversamente.

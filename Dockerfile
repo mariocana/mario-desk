@@ -9,3 +9,5 @@ RUN npm run build
 FROM caddy:2.8-alpine
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=web /web/dist /srv
+COPY entrypoint.sh /entrypoint.sh
+CMD ["/entrypoint.sh"]

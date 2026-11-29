@@ -4,8 +4,8 @@
 #   /api/*  /cot/*  /equity/*   -> datalake   (DATALAKE_UPSTREAM, percorsi invariati)
 #   /gex/*                      -> cboe-gex   (GEX_UPSTREAM, senza il prefisso /gex)
 #
-# Variabili: DESK_HASH (bcrypt, da hash_password.py), GEX_BASIC (base64 di "utente:password"
-# di cboe-gex, idem), DATALAKE_UPSTREAM, GEX_UPSTREAM, PORT.
+# DESK_HASH e GEX_BASIC li ricava entrypoint.sh da DESK_PASSWORD e GEX_PASSWORD (Variables di
+# Railway); poi DATALAKE_UPSTREAM, GEX_UPSTREAM, PORT.
 {
 	admin off
 }

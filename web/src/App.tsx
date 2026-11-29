@@ -5,6 +5,7 @@ import { TablePanel } from "./components/TablePanel";
 import { TableHeader } from "./components/TableHeader";
 import { WorkflowPanel } from "./components/WorkflowPanel";
 import { RaccoltaPanel } from "./components/RaccoltaPanel";
+import { GexPanel } from "./components/gex/GexPanel";
 import { TopTabs, useDeskTab } from "./components/TopTabs";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Layer } from "./lib/api";
@@ -50,12 +51,13 @@ export function App() {
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-bg text-fg">
       <TopTabs tab={tab} apps={apps} onChange={setTab} />
-      {/* desks (COT, Equity from datalake, GEX from cboe-gex) behind the same proxy; iframes stay mounted once opened so they keep their state */}
+      {/* desks (COT, Equity) are datalake's own pages; iframes stay mounted once opened so they keep their state */}
       {apps.filter((a) => visited.has(a.key)).map((a) => (
         <iframe key={a.key} src={a.path} title={a.label}
                 className={tab === a.key ? "min-h-0 w-full flex-1 border-0 bg-bg" : "hidden"} />
       ))}
       {tab === "raccolta" && <RaccoltaPanel />}
+      {tab === "gex" && <GexPanel />}
     <div className={tab === "data" ? "flex min-h-0 flex-1 overflow-hidden" : "hidden"}>
       <Sidebar
         selection={selection}
