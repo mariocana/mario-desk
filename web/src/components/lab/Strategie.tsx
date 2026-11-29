@@ -1,0 +1,83 @@
+// L'elenco delle idee e delle strategie, con lo stato calcolato dagli eventi del Lab.
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { COLORE_STATO, lab, quando, type Strategia } from "@/lib/lab";
+import { cn } from "@/lib/cn";
+import { Avvisi, Scelta, Tabella } from "../gex/ui";
+
+const STATI = ["IDEA", "TESTING", "VALIDATED", "LIVE", "DEBUNKED"] as const;
+const FASI = ["s1", "is", "oos", "book"];
+
+export function Verdetti({ s }: { s: Pick<Strategia, "verdetti" | "ferma"> }) {
+  return (
+    <span className="flex gap-1 font-mono text-[10px]">
+      {FASI.map((f) => {
+        const e = s.verdetti[f];
+        return (
+          <span key={f} title={e ? `${f}: ${e}` : `${f}: nessun verdetto`}
+            className={cn("rounded px-1", !e ? "text-fg-dim" : e === "passa" ? "bg-green-950 text-green-300" : "bg-red-950 text-red-300",
+              s.ferma.includes(f) && "ring-1 ring-amber-500")}>
+            {f.toUpperCase()}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+export function Strategie({ apri }: { apri: (slug: string) => void }) {
+  const q = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie, refetchInterval: 30_000 });
+  const [stati, setStati] = useState<Set<string>>(new Set(STATI.filter((s) => s !== "DEBUNKED")));
+  const [catena, setCatena] = useState("registro");
+  const [cerca, setCerca] = useState("");
+  const tutte = q.data?.strategie ?? [];
+  const conta = useMemo(() => Object.fromEntries(STATI.map((s) => [s, tutte.filter((x) => x.stato === s && (!catena || x.catena === catena)).length])), [tutte, catena]);
+  const viste = tutte
+    .filter((s) => stati.has(s.stato) && (!catena || s.catena === catena))
+    .filter((s) => !cerca || `${s.slug} ${s.titolo}`.toLowerCase().includes(cerca.toLowerCase()))
+    .sort((a, b) => b.nata_il.localeCompare(a.nata_il));
+
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {STATI.map((s) => (
+          <button key={s} onClick={() => setStati((x) => { const n = new Set(x); n.has(s) ? n.delete(s) : n.add(s); return n; })}
+            className={cn("rounded border px-2 py-0.5 font-mono text-[11px]",
+              stati.has(s) ? "border-border-strong bg-bg-elevated" : "border-border text-fg-dim")}>
+            <span className={stati.has(s) ? COLORE_STATO[s] : ""}>{s}</span> <span className="text-fg-dim">{conta[s] ?? 0}</span>
+          </button>
+        ))}
+        <Scelta value={catena} onChange={(e) => setCatena(e.target.value)}>
+          <option value="registro">registro (contano nel k)</option>
+          <option value="prova">prova (a secco)</option>
+          <option value="">tutte le catene</option>
+        </Scelta>
+        <input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="cerca"
+          className="ml-auto rounded border border-border bg-bg px-2 py-1 font-mono text-xs focus:border-accent focus:outline-none" />
+      </div>
+      <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
+      <div className="rounded border border-border bg-bg-panel p-2">
+        <Tabella testa={["STRATEGIA", "STATO", "PASSO", "VERDETTI", "MERCATO", "DESTINAZIONE", "CATENA", "NATA"]}>
+          {viste.map((s) => (
+            <tr key={s.slug} onClick={() => apri(s.slug)} className="cursor-pointer hover:bg-bg-elevated">
+              <td>
+                <div className="font-mono text-fg">{s.slug}</div>
+                <div className="text-[11px] text-fg-muted">{s.titolo}{s.madre && <span className="text-fg-dim"> · variante di {s.madre}</span>}</div>
+              </td>
+              <td className={cn("font-mono", COLORE_STATO[s.stato])}>
+                {s.stato}{s.ferma.length > 0 && <span className="text-amber-400"> · ferma</span>}
+              </td>
+              <td className="text-fg-muted">{s.cimitero ? `cimitero (${s.cimitero})` : s.uccisa ? `uccisa (${s.uccisa.passo})` : s.passo}</td>
+              <td><Verdetti s={s} /></td>
+              <td className="font-mono">{s.mercato ?? "—"}</td>
+              <td>{s.destinazione ?? "—"}</td>
+              <td className="text-fg-muted">{s.catena}</td>
+              <td className="whitespace-nowrap text-fg-muted">{quando(s.nata_il)}</td>
+            </tr>
+          ))}
+        </Tabella>
+        {q.isSuccess && viste.length === 0 && <p className="p-3 text-xs text-fg-dim">Nessuna strategia con questi filtri.</p>}
+      </div>
+    </section>
+  );
+}

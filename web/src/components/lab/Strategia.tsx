@@ -1,0 +1,307 @@
+// La pagina di una strategia: riepilogo e stato, documenti, codice, report (con la curva equity), run del
+// motore, giudizi e verbali, cronologia della catena.
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { COLORE_STATO, lab, quando, type DettaglioStrategia, type Giudizio, type Run } from "@/lib/lab";
+import { cn } from "@/lib/cn";
+import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella } from "../gex/ui";
+import { Equity } from "./Equity";
+import { Verdetti } from "./Strategie";
+
+const pre = "max-h-[420px] overflow-auto whitespace-pre-wrap rounded border border-border bg-bg p-3 font-mono text-[11px] leading-relaxed text-fg scrollbar-thin";
+const num = (x: unknown, d = 2) => (typeof x === "number" ? x.toLocaleString("it-IT", { maximumFractionDigits: d }) : "—");
+
+export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (s: string) => void; indietro: () => void }) {
+  const q = useQuery({ queryKey: ["lab-strategia", slug], queryFn: () => lab.strategia(slug) });
+  const s = q.data;
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <Bottone onClick={indietro}>← STRATEGIE</Bottone>
+        <h2 className="font-mono text-sm text-fg">{slug}</h2>
+        {s && <span className={cn("font-mono text-xs", COLORE_STATO[s.stato])}>{s.stato}</span>}
+        {s && <Verdetti s={s} />}
+      </div>
+      <Avvisi testi={[
+        q.isError ? (q.error as Error).message : null,
+        s?.cimitero ? `Al cimitero: la fase ${s.cimitero} non è passata. Riaprirla è un'ipotesi nuova, con madre.` : null,
+        s?.uccisa ? `Uccisa al passo ${s.uccisa.passo} il ${quando(s.uccisa.ts)}.` : null,
+        s?.ferma.length ? `Ferma: la replica in MultiCharts di ${s.ferma.join(", ")} non regge. Finché non si capisce la differenza, la strategia non va avanti.` : null,
+      ]} />
+      {s && (
+        <>
+          <Dati voci={[
+            [s.titolo, "titolo"], [s.passo, "passo più avanti"], [s.mercato ?? "—", "mercato"], [s.orizzonte ?? "—", "orizzonte"],
+            [s.destinazione ?? "—", "destinazione"], [s.catena, "catena"],
+            [s.madre ? <button className="text-accent" onClick={() => apri(s.madre!)}>{s.madre}</button> : "—", "madre"],
+            [s.perimetro_versione ? `v${s.perimetro_versione}` : "—", "perimetro alla nascita"],
+          ]} />
+          <Documenti s={s} />
+          <CodiceVista s={s} />
+          <Reports s={s} />
+          <Runs slug={slug} />
+          <Giudizi s={s} />
+          <Cronologia s={s} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function Documenti({ s }: { s: DettaglioStrategia }) {
+  const tipi = Object.keys(s.documenti);
+  const [tipo, setTipo] = useState(tipi.includes("spec") ? "spec" : tipi[0]);
+  const versioni = s.documenti[tipo] ?? [];
+  const [v, setV] = useState<number | undefined>();
+  const d = useQuery({ queryKey: ["lab-doc", s.slug, tipo, v], queryFn: () => lab.documento(s.slug, tipo, v), enabled: !!tipo });
+  if (!tipi.length) return <Pannello titolo="DOCUMENTI"><p className="text-xs text-fg-dim">Nessun documento.</p></Pannello>;
+  return (
+    <Pannello titolo="DOCUMENTI">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        {tipi.map((t) => (
+          <Bottone key={t} primo={t === tipo} onClick={() => { setTipo(t); setV(undefined); }}>{t.toUpperCase()} · {s.documenti[t].length}</Bottone>
+        ))}
+        <Scelta value={v ?? ""} onChange={(e) => setV(e.target.value ? Number(e.target.value) : undefined)} className="ml-auto">
+          <option value="">ultima versione</option>
+          {versioni.map((x) => <option key={x.versione} value={x.versione}>v{x.versione} · {quando(x.creato_il)} · {x.autore}</option>)}
+        </Scelta>
+      </div>
+      {d.data && (
+        <>
+          <div className="mb-1 text-[11px] text-fg-muted">
+            v{d.data.versione} · {d.data.autore} · {quando(d.data.creato_il)}
+            {tipo === "spec" && (d.data.bloccata_il
+              ? <span className="text-green-400"> · bloccata il {quando(d.data.bloccata_il)} (pre-registrata)</span>
+              : <span className="text-amber-400"> · non bloccata</span>)}
+          </div>
+          <pre className={pre}>{d.data.testo}</pre>
+        </>
+      )}
+    </Pannello>
+  );
+}
+
+function CodiceVista({ s }: { s: DettaglioStrategia }) {
+  const lingue = Object.keys(s.codice);
+  const [ling, setLing] = useState(lingue[0]);
+  const k = useQuery({ queryKey: ["lab-codice", s.slug, ling], queryFn: () => lab.codice(s.slug, ling), enabled: !!ling });
+  if (!lingue.length) return null;
+  return (
+    <Pannello titolo="CODICE">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        {lingue.map((l) => <Bottone key={l} primo={l === ling} onClick={() => setLing(l)}>{l.toUpperCase()} · {s.codice[l].length}</Bottone>)}
+        {k.data && (
+          <a className="ml-auto font-mono text-[11px] text-accent hover:underline" href={lab.esporta(s.slug, ling, k.data.versione)}>
+            ESPORTA {k.data.nome_file} ↓
+          </a>
+        )}
+      </div>
+      {k.data && (
+        <>
+          <div className="mb-1 text-[11px] text-fg-muted">
+            v{k.data.versione} · legato a {k.data.doc_tipo} v{k.data.doc_versione} · sha {k.data.sha256.slice(0, 12)}
+            {k.data.motore && <span> · motore {JSON.stringify(k.data.motore)}</span>}
+          </div>
+          <pre className={pre}>{k.data.testo}</pre>
+          {ling === "easylanguage" && <Nota>Da incollare nel PowerLanguage Editor di MultiCharts e compilare come segnale.</Nota>}
+        </>
+      )}
+    </Pannello>
+  );
+}
+
+function Reports({ s }: { s: DettaglioStrategia }) {
+  const [id, setId] = useState<number | null>(null);
+  const r = useQuery({ queryKey: ["lab-report", id], queryFn: () => lab.report(id!), enabled: id !== null });
+  if (!s.report?.length) return null;
+  return (
+    <Pannello titolo="REPORT">
+      <Tabella testa={["#", "FASE", "FONTE", "SPEC", "FILE", "CARICATO", ""]}>
+        {s.report.map((x) => (
+          <tr key={x.id} onClick={() => setId(x.id === id ? null : x.id)} className={cn("cursor-pointer hover:bg-bg-elevated", x.id === id && "bg-bg-elevated")}>
+            <td className="font-mono">{x.id}</td><td className="font-mono">{x.fase}</td><td>{x.fonte === "mc" ? "MultiCharts" : "motore"}</td>
+            <td className="font-mono">v{x.spec_versione}</td><td className="font-mono">{x.nome_file}</td>
+            <td className="text-fg-muted">{quando(x.caricato_il)}</td>
+            <td><a className="text-accent" href={lab.xlsx(x.id)} onClick={(e) => e.stopPropagation()}>.xlsx ↓</a></td>
+          </tr>
+        ))}
+      </Tabella>
+      {r.data?.trade && (
+        <div className="mt-3 space-y-2">
+          <div className="text-[11px] text-fg-muted">
+            {r.data.nome_file} · {r.data.n_trade} trade · netto ${num(r.data.netto, 0)} · esportato {r.data.export_time?.replace("T", " ").slice(0, 16)}
+            {r.data.settings["Symbol Name"] && ` · ${r.data.settings["Symbol Name"]}`}{r.data.settings["Compression"] && ` · ${r.data.settings["Compression"]}`}
+          </div>
+          <Equity trade={r.data.trade} />
+        </div>
+      )}
+    </Pannello>
+  );
+}
+
+const STATO_RUN: Record<string, string> = { fatta: "text-green-400", errore: "text-red-400", "in corso": "text-accent", "in coda": "text-fg-muted" };
+
+function Runs({ slug }: { slug: string }) {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["lab-run", slug], queryFn: () => lab.run(slug),
+    refetchInterval: (x) => (x.state.data?.run.some((r) => r.stato === "in coda" || r.stato === "in corso") ? 3000 : false),
+  });
+  const [tipo, setTipo] = useState("misura");
+  const [par, setPar] = useState("{}");
+  const [aperta, setAperta] = useState<number | null>(null);
+  const nuova = useMutation({
+    mutationFn: () => lab.nuovaRun(slug, tipo, JSON.parse(par || "{}")),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["lab-run", slug] }); qc.invalidateQueries({ queryKey: ["lab-strategia", slug] }); },
+  });
+  const runs = q.data?.run ?? [];
+  return (
+    <Pannello titolo="RUN DEL MOTORE">
+      {runs.length > 0 && (
+        <Tabella testa={["#", "TIPO", "STATO", "FINESTRA", "TRADE", "RISULTATO", "CHIESTA", "DURATA"]}>
+          {runs.map((r) => (
+            <tr key={r.id} onClick={() => setAperta(aperta === r.id ? null : r.id)} className="cursor-pointer hover:bg-bg-elevated">
+              <td className="font-mono">{r.id}</td><td className="font-mono">{r.tipo}</td>
+              <td className={STATO_RUN[r.stato]}>{r.stato}</td>
+              <td className="whitespace-nowrap font-mono text-fg-muted">{r.dal ? `${r.dal} → ${r.al}` : "—"}</td>
+              <td className="font-mono">{num(r.metriche?.trade as number, 0)}</td>
+              <td className="font-mono">{risultato(r)}</td>
+              <td className="whitespace-nowrap text-fg-muted">{quando(r.chiesta_il)} · {r.autore}</td>
+              <td className="font-mono text-fg-muted">{r.durata_s !== null ? `${num(r.durata_s, 1)} s` : ""}</td>
+            </tr>
+          ))}
+        </Tabella>
+      )}
+      {aperta !== null && (() => {
+        const r = runs.find((x) => x.id === aperta)!;
+        return <pre className={cn(pre, "mt-2")}>{JSON.stringify({ parametri_chiesti: r.parametri, impostazione: r.impostazione, motore: r.motore_commit, metriche: r.metriche, report: r.report_ids, errore: r.errore }, null, 2)}</pre>;
+      })()}
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <Campo etichetta="tipo">
+          <Scelta value={tipo} onChange={(e) => setTipo(e.target.value)}>
+            <option value="misura">misura (in-sample del perimetro)</option>
+            <option value="s1">s1 (meccanica, ultimi 100 giorni)</option>
+            <option value="is">is (2020-2024)</option>
+            <option value="oos">oos (passo di pipeline: una volta sola)</option>
+          </Scelta>
+        </Campo>
+        <Campo etichetta="parametri (JSON, come --set; non per lo s1)">
+          <input value={par} onChange={(e) => setPar(e.target.value)} className="w-72 rounded border border-border bg-bg px-2 py-1 font-mono text-xs focus:border-accent focus:outline-none" />
+        </Campo>
+        <Bottone primo disabled={nuova.isPending} onClick={() => {
+          if (tipo === "oos" && !confirm("L'OOS si gira una volta sola. Procedo?")) return;
+          nuova.mutate();
+        }}>
+          {nuova.isPending ? "…" : "CHIEDI LA RUN"}
+        </Bottone>
+      </div>
+      <Avvisi testi={[nuova.isError ? (nuova.error as Error).message : null, q.isError ? (q.error as Error).message : null]} />
+      <Nota>Ogni run è uno sguardo ai dati e resta nella catena, anche se fallisce. La misura conta nel tetto mensile.</Nota>
+    </Pannello>
+  );
+}
+
+function risultato(r: Run) {
+  const m = r.metriche;
+  if (r.errore) return <span className="text-red-400">{r.errore.split("\n")[0].slice(0, 80)}</span>;
+  if (!m) return "—";
+  if (r.tipo === "misura") return `t ${num(m.t)} · ${num(m.errori_standard)} err. std · $${num(m.dollari_al_giorno_per_micro)}/g/micro`;
+  return `netto $${num(m.netto, 0)}`;
+}
+
+const ESITO: Record<string, string> = { passa: "text-green-400", "non passa": "text-red-400", invalido: "text-amber-400", sospeso: "text-fg-muted", bug: "text-amber-400" };
+
+function Giudizi({ s }: { s: DettaglioStrategia }) {
+  const q = useQuery({ queryKey: ["lab-giudizi", s.slug], queryFn: () => lab.giudizi(s.slug) });
+  const [aperto, setAperto] = useState<number | null>(null);
+  const g = q.data?.giudizi ?? [];
+  if (!g.length) return null;
+  return (
+    <Pannello titolo="GIUDIZI E VERDETTI">
+      <Tabella testa={["#", "FASE", "SCRIPT", "VERDETTO", "VIA", "K / SOGLIA T", "MISURE", "QUANDO"]}>
+        {g.map((x) => {
+          const v = x.verdetti.filter((y) => y.esito !== "sospeso").at(-1) ?? x.verdetti.at(-1);
+          return (
+            <tr key={x.id} onClick={() => setAperto(aperto === x.id ? null : x.id)} className="cursor-pointer hover:bg-bg-elevated">
+              <td className="font-mono">{x.id}</td><td className="font-mono">{x.fase}</td>
+              <td className={ESITO[x.esito_script ?? ""]}>{x.esito_script ?? "—"}</td>
+              <td className={ESITO[v?.esito ?? ""]}>{v ? v.esito : <span className="text-amber-400">da verbalizzare</span>}</td>
+              <td className="font-mono">{x.via ?? "—"}</td>
+              <td className="font-mono">{x.k ?? "—"}{x.soglia_t !== null && ` / ${num(x.soglia_t)}`}</td>
+              <td className="font-mono text-fg-muted">{misure(x)}</td>
+              <td className="whitespace-nowrap text-fg-muted">{quando(x.creato_il)}</td>
+            </tr>
+          );
+        })}
+      </Tabella>
+      {aperto !== null && <GiudizioAperto g={g.find((x) => x.id === aperto)!} />}
+    </Pannello>
+  );
+}
+
+function misure(g: Giudizio) {
+  const m = g.metriche;
+  if (g.fase === "book") return `Δ iid ${num(m.delta_iid_pp, 1)} pp · Δ cont. ${num(m.delta_contiguo_pp, 1)} · peggiore $${num(m.giornata_peggiore, 0)}`;
+  return `n ${num(m.n, 0)} · t ${num(m.t)} · WR ${num(m.wr, 1)}% · DD $${num(m.dd, 0)}`;
+}
+
+function GiudizioAperto({ g }: { g: Giudizio }) {
+  const qc = useQueryClient();
+  const [esito, setEsito] = useState("");
+  const [nota, setNota] = useState("");
+  const finale = g.verdetti.some((v) => v.esito !== "sospeso");
+  const verb = useMutation({
+    mutationFn: () => lab.verbale(g.id, esito || null, nota),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["lab-giudizi", g.slug] }); qc.invalidateQueries({ queryKey: ["lab-strategia", g.slug] }); qc.invalidateQueries({ queryKey: ["lab-strategie"] }); },
+  });
+  return (
+    <div className="mt-3 space-y-2">
+      <Avvisi testi={g.avvisi} />
+      {g.verdetti.map((v) => (
+        <div key={v.id} className="text-[11px]"><span className={ESITO[v.esito]}>{v.esito}</span> · {v.autore} · {quando(v.creato_il)}{v.nota && ` · ${v.nota}`}</div>
+      ))}
+      <pre className={pre}>{g.output}</pre>
+      <div className="text-[11px] text-fg-dim">
+        report {g.report_id}{g.report_x10_id && ` (x10 ${g.report_x10_id})`} · SPEC v{g.spec_versione} · pipeline_prop v{g.pipeline_versione}
+        {g.prop_eval_versione && ` · prop_eval v${g.prop_eval_versione}`} · giudici {Object.values(g.giudici).map((x) => String(x).slice(0, 8)).join(" ")}
+      </div>
+      {!finale && (
+        <div className="flex flex-wrap items-end gap-2">
+          <Campo etichetta="verbale">
+            <Scelta value={esito} onChange={(e) => setEsito(e.target.value)}>
+              <option value="">l'esito dello script ({g.esito_script})</option>
+              <option value="invalido">invalido (report da rigirare)</option>
+              <option value="sospeso">sospeso (con una domanda)</option>
+              {g.fase === "s1" && <option value="bug">bug</option>}
+            </Scelta>
+          </Campo>
+          <Campo etichetta="nota">
+            <input value={nota} onChange={(e) => setNota(e.target.value)} className="w-96 rounded border border-border bg-bg px-2 py-1 text-xs focus:border-accent focus:outline-none" />
+          </Campo>
+          <Bottone primo disabled={verb.isPending} onClick={() => verb.mutate()}>SCRIVI IL VERBALE</Bottone>
+        </div>
+      )}
+      <Avvisi testi={[verb.isError ? (verb.error as Error).message : null]} />
+    </div>
+  );
+}
+
+function Cronologia({ s }: { s: DettaglioStrategia }) {
+  const salta = new Set(["seq", "ts", "kind", "catena", "idea", "prev", "hash", "importato"]);
+  return (
+    <Pannello titolo="CRONOLOGIA (CATENA DEGLI EVENTI)">
+      <Tabella testa={["#", "QUANDO", "COSA", "DETTAGLI"]}>
+        {[...s.cronologia].reverse().map((e) => (
+          <tr key={`${e.catena}-${e.seq}`}>
+            <td className="font-mono text-fg-muted">{e.seq}</td>
+            <td className="whitespace-nowrap text-fg-muted">{quando(e.ts)}</td>
+            <td className="font-mono">{e.kind}</td>
+            <td className="font-mono text-[10px] text-fg-muted">
+              {Object.entries(e).filter(([k]) => !salta.has(k)).map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`).join(" · ").slice(0, 300)}
+            </td>
+          </tr>
+        ))}
+      </Tabella>
+    </Pannello>
+  );
+}

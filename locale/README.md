@@ -55,7 +55,7 @@ docker compose down               # ferma tutto; i dati restano nei volumi (pg, 
   primo avvio parte `daily`. Lo storico che le fonti non danno più va copiato a mano dal volume di Railway.
 - **GEX dipende da Railway:** devono restare accesi il mario-desk e cboe-gex di Railway. Dal desk locale passa
   per Internet, con la password di Railway.
-- **`/lab/*`** del desk locale va al Lab con il token di Mario: chi ha la password del desk è Mario. La scheda Lab
-  della UI arriva con la fase 6.
+- **`/lab/*`** del desk locale va al Lab con il token di Mario: chi ha la password del desk è Mario. È quello che
+  usa la scheda **LAB** della UI.
 
 `../avvia.sh` resta per lo sviluppo della UI (Vite con ricarica a caldo, servizi lanciati a mano).

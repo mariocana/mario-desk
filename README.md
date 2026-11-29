@@ -9,6 +9,7 @@ I backend stanno nei loro repo e non hanno una pagina pubblica loro.
 | Raccolta | datalake: ogni fonte con il suo bottone, orario, esito e log; carica i CSV MultiCharts | `/api/raccolta` |
 | COT, Equity | i desk di datalake (pagine loro, in un iframe) | `/cot/`, `/equity/` |
 | GEX | cboe-gex: livelli, live, replay, storico, contesto, disegnati qui dalla sua API JSON | `/gex/api/*` |
+| Lab | il Lab (backtest-engine/lab): strategie, documenti, codice, report con equity, run, giudizi, impostazioni, integrità | `/lab/api/*` |
 
 ## Com'è fatto
 
@@ -43,7 +44,7 @@ Tre servizi nello stesso progetto:
 
 | servizio | dominio pubblico | variabili |
 |---|---|---|
-| mario-desk | sì | `DESK_PASSWORD` (utente `mario`) |
+| mario-desk | sì | `DESK_PASSWORD` (utente `mario`), `LAB_TOKEN_MARIO`, `LAB_UPSTREAM` (default `http://lab.railway.internal:8080`) |
 | datalake | no | volume su `/data`, `PORT=8080`, `ANTHROPIC_API_KEY` (note AI del COT) |
 | cboe-gex | no | quelle che ha già, più `PORT=8080` (`GEX_PASSWORD` non serve più) |
 

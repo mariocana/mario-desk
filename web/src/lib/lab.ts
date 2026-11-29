@@ -1,0 +1,136 @@
+// Client dell'API del Lab (backtest-engine/lab/api.py), raggiunta dal proxy di mario-desk sotto /lab/:
+// il proxy aggiunge il token di Mario (Caddyfile, e vite.config.ts in sviluppo). Chi ha la password del
+// desk è Mario: vede tutto, numeri compresi.
+
+const BASE = "/lab/api";
+
+async function chiama<T>(metodo: string, percorso: string, corpo?: unknown): Promise<T> {
+  const r = await fetch(`${BASE}${percorso}`, {
+    method: metodo,
+    headers: corpo !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
+  });
+  if (!r.ok) {
+    let msg = `${r.status} ${r.statusText}`;
+    try {
+      const d = (await r.json()).detail;
+      const voce = (e: { loc?: unknown[]; msg?: string }) => `${(e.loc ?? []).join(".")}: ${e.msg ?? ""}`;
+      msg = typeof d === "string" ? d
+        : typeof d?.dettagli === "string" ? d.dettagli
+        : Array.isArray(d?.dettagli) ? d.dettagli.map(voce).join("; ")
+        : Array.isArray(d) ? d.map(voce).join("; ")
+        : JSON.stringify(d);
+    } catch { /* non json */ }
+    throw new Error(msg);
+  }
+  return (await r.json()) as T;
+}
+
+const get = <T,>(p: string) => chiama<T>("GET", p);
+const post = <T,>(p: string, corpo: unknown = {}) => chiama<T>("POST", p, corpo);
+
+export type Stato = "IDEA" | "TESTING" | "VALIDATED" | "LIVE" | "DEBUNKED";
+
+export interface StatoStrategia {
+  stato: Stato;
+  passo: string;
+  uccisa: { passo: string; ts: string } | null;
+  verdetti: Record<string, string>;
+  cimitero: string | null;
+  repliche: Record<string, string>;
+  ferma: string[];
+}
+
+export interface Strategia extends StatoStrategia {
+  slug: string;
+  catena: "registro" | "prova";
+  titolo: string;
+  porta: string | null;
+  orizzonte: string | null;
+  mercato: string | null;
+  destinazione: string | null;
+  madre: string | null;
+  perimetro_versione: number | null;
+  nata_il: string;
+}
+
+export interface VersioneDoc { versione: number; sha256: string; autore: string; creato_il: string }
+export interface VersioneCodice extends Omit<VersioneDoc, "autore"> { nome_file: string; doc_tipo: string; doc_versione: number }
+export interface ReportBreve { id: number; fase: string; fonte: string; spec_versione: number; nome_file: string; caricato_il: string }
+
+export interface Evento { seq: number; ts: string; kind: string; catena: string; [k: string]: unknown }
+
+export interface DettaglioStrategia extends Strategia {
+  documenti: Record<string, VersioneDoc[]>;
+  codice: Record<string, VersioneCodice[]>;
+  report: ReportBreve[] | null;
+  cronologia: Evento[];
+}
+
+export interface Documento { tipo: string; versione: number; testo: string; sha256: string; autore: string; creato_il: string; bloccata_il: string | null }
+export interface Codice { linguaggio: string; versione: number; nome_file: string; testo: string; sha256: string; doc_tipo: string; doc_versione: number; motore: Record<string, unknown> | null; creato_il: string }
+
+export interface Trade { n: number; lato: number; qta: number; t_in: string; p_in: number; t_out: string | null; p_out: number | null; profitto: number; run_up: number | null; drawdown: number | null; segnale_in: string | null; segnale_out: string | null }
+export interface Report extends ReportBreve { slug: string; sha256: string; export_time: string; settings: Record<string, string>; n_trade: number; netto: number; pipeline_versione: number; trade?: Trade[] }
+
+export interface Run {
+  id: number; slug: string; tipo: string; codice_versione: number; parametri: Record<string, unknown>;
+  impostazione: { tipo: string; versione: number }; autore: string; chiesta_il: string; stato: string;
+  dal: string | null; al: string | null; motore_commit: string | null; metriche: Record<string, unknown> | null;
+  report_ids: number[] | null; errore: string | null; durata_s: number | null; finita_il: string | null;
+}
+
+export interface Verdetto { id: number; fase: string; esito: string; nota: string | null; autore: string; creato_il: string }
+export interface Giudizio {
+  id: number; slug: string; fase: string; report_id: number; report_x10_id: number | null; spec_versione: number;
+  pipeline_versione: number; prop_eval_versione: number | null; opzioni: Record<string, unknown>; via: string | null;
+  k: number | null; soglia_t: number | null; esito_script: string | null; metriche: Record<string, number | null>;
+  prelim: [string, string][]; avvisi: string[]; output: string; giudici: Record<string, string>; autore: string; creato_il: string;
+  verdetti: Verdetto[];
+}
+
+export interface ImpostazioneBreve { tipo: string; versione: number | null; creata_il: string | null; autore: string | null; nota: string | null }
+export interface Impostazione { tipo: string; versione: number; corpo: Record<string, unknown>; nota: string; autore: string; creata_il: string; origine: string | null; hash: string; ha_origine_testo: boolean; origine_testo?: string }
+export interface Cambio { percorso: string; prima: unknown; dopo: unknown }
+
+export interface Verifica {
+  ok: boolean;
+  catene: { catena: string; voci: number; ok: boolean; errore: string | null }[];
+  impostazioni: { tipo: string; versioni: number; ok: boolean; errore: string | null }[];
+}
+
+export const lab = {
+  verifica: () => get<Verifica>("/verifica"),
+  strategie: () => get<{ strategie: Strategia[] }>("/strategie"),
+  strategia: (slug: string) => get<DettaglioStrategia>(`/strategie/${encodeURIComponent(slug)}`),
+  documento: (slug: string, tipo: string, v?: number) =>
+    get<Documento>(`/strategie/${encodeURIComponent(slug)}/documenti/${tipo}${v ? `?versione=${v}` : ""}`),
+  codice: (slug: string, ling: string, v?: number) =>
+    get<Codice>(`/strategie/${encodeURIComponent(slug)}/codice/${ling}${v ? `?versione=${v}` : ""}`),
+  esporta: (slug: string, ling: string, v: number) =>
+    `${BASE}/strategie/${encodeURIComponent(slug)}/codice/${ling}/esporta?versione=${v}`,
+  report: (id: number) => get<Report>(`/report/${id}`),
+  xlsx: (id: number) => `${BASE}/report/${id}/xlsx`,
+  run: (slug: string) => get<{ run: Run[] }>(`/strategie/${encodeURIComponent(slug)}/run`),
+  nuovaRun: (slug: string, tipo: string, parametri: Record<string, unknown>) =>
+    post<Run>(`/strategie/${encodeURIComponent(slug)}/run`, { tipo, parametri }),
+  giudizi: (slug: string) => get<{ giudizi: Giudizio[] }>(`/strategie/${encodeURIComponent(slug)}/giudizi`),
+  verbale: (id: number, esito: string | null, nota: string) =>
+    post<Giudizio>(`/giudizi/${id}/verbale`, { esito: esito || null, nota: nota || null }),
+  impostazioni: () => get<{ impostazioni: ImpostazioneBreve[] }>("/impostazioni"),
+  impostazione: (tipo: string, v?: number) => get<Impostazione>(`/impostazioni/${tipo}${v ? `?versione=${v}` : ""}`),
+  versioni: (tipo: string) => get<{ versioni: Omit<Impostazione, "corpo">[] }>(`/impostazioni/${tipo}/versioni`),
+  diff: (tipo: string, da?: number, a?: number) =>
+    get<{ da: number | null; a: number; cambi: Cambio[] }>(`/impostazioni/${tipo}/diff?${new URLSearchParams(
+      Object.entries({ da, a }).filter(([, x]) => x).map(([k, x]) => [k, String(x)]))}`),
+  salvaImpostazione: (tipo: string, corpo: unknown, nota: string, base: number) =>
+    post<Impostazione>(`/impostazioni/${tipo}`, { corpo, nota, base_versione: base }),
+};
+
+export const quando = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" }) : "—";
+
+export const COLORE_STATO: Record<string, string> = {
+  IDEA: "text-fg-muted", TESTING: "text-sky-300", VALIDATED: "text-green-400", LIVE: "text-accent",
+  DEBUNKED: "text-red-400",
+};

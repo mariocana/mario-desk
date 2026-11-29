@@ -1,4 +1,4 @@
-// Top-level tabs of Mario Desk: the ones drawn here (Dati, Raccolta, GEX) and the desks datalake
+// Top-level tabs of Mario Desk: the ones drawn here (Dati, Raccolta, GEX, Lab) and the desks datalake
 // mounts as pages (GET /api/apps: COT, Equity, shown in iframes).
 // The active tab lives in the URL hash.
 import { useEffect, useState } from "react";
@@ -9,7 +9,8 @@ import { Spie } from "./Spie";
 
 // tabs drawn by this app itself
 // (GEX draws cboe-gex's JSON API, through mario-desk's proxy at /gex/api: present even when datalake is down)
-const NATIVE = [{ key: "data", label: "Dati" }, { key: "raccolta", label: "Raccolta" }, { key: "gex", label: "GEX" }];
+const NATIVE = [{ key: "data", label: "Dati" }, { key: "raccolta", label: "Raccolta" }, { key: "gex", label: "GEX" },
+                { key: "lab", label: "Lab" }];
 
 // "#gex/live" -> tab "gex" (the part after the slash is the tab's own view)
 const fromHash = () => window.location.hash.replace(/^#/, "").split("/")[0] || "data";

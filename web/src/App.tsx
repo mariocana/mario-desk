@@ -6,6 +6,7 @@ import { TableHeader } from "./components/TableHeader";
 import { WorkflowPanel } from "./components/WorkflowPanel";
 import { RaccoltaPanel } from "./components/RaccoltaPanel";
 import { GexPanel } from "./components/gex/GexPanel";
+import { LabPanel } from "./components/lab/LabPanel";
 import { TopTabs, useDeskTab } from "./components/TopTabs";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Layer } from "./lib/api";
@@ -58,6 +59,7 @@ export function App() {
       ))}
       {tab === "raccolta" && <RaccoltaPanel />}
       {tab === "gex" && <GexPanel />}
+      {tab === "lab" && <LabPanel />}
     <div className={tab === "data" ? "flex min-h-0 flex-1 overflow-hidden" : "hidden"}>
       <Sidebar
         selection={selection}

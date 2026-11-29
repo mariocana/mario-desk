@@ -1,0 +1,108 @@
+// Le impostazioni versionate del Lab: perimetro, pipeline prop e live, regole delle prop. Una versione non si
+// modifica: se ne salva un'altra, con una nota, sulla base di quella che si ha davanti.
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { lab, quando } from "@/lib/lab";
+import { cn } from "@/lib/cn";
+import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella } from "../gex/ui";
+
+const pre = "max-h-[520px] overflow-auto rounded border border-border bg-bg p-3 font-mono text-[11px] leading-relaxed scrollbar-thin";
+const NOMI: Record<string, string> = {
+  perimetro: "Perimetro della ricerca", pipeline_prop: "Pipeline prop", pipeline_live: "Pipeline live (bozza)",
+  prop_eval: "Prop: regole delle eval", prop_funded: "Prop: regole dei funded",
+};
+const fmt = (x: unknown) => (x === "(assente)" ? <span className="text-fg-dim">assente</span> : JSON.stringify(x));
+
+export function Impostazioni() {
+  const qc = useQueryClient();
+  const el = useQuery({ queryKey: ["lab-imp"], queryFn: lab.impostazioni });
+  const [tipo, setTipo] = useState("perimetro");
+  const [v, setV] = useState<number | undefined>();
+  const cur = useQuery({ queryKey: ["lab-imp", tipo, v], queryFn: () => lab.impostazione(tipo, v) });
+  const storia = useQuery({ queryKey: ["lab-imp-storia", tipo], queryFn: () => lab.versioni(tipo) });
+  const diff = useQuery({ queryKey: ["lab-imp-diff", tipo, v], queryFn: () => lab.diff(tipo, undefined, v),
+                          enabled: (cur.data?.versione ?? 1) > 1 });
+  const [modifica, setModifica] = useState(false);
+  const [testo, setTesto] = useState("");
+  const [nota, setNota] = useState("");
+  const ultima = el.data?.impostazioni.find((x) => x.tipo === tipo)?.versione ?? null;
+  useEffect(() => { setModifica(false); setV(undefined); }, [tipo]);
+  const salva = useMutation({
+    mutationFn: () => lab.salvaImpostazione(tipo, JSON.parse(testo), nota, ultima ?? 0),
+    onSuccess: () => { setModifica(false); setNota(""); qc.invalidateQueries({ queryKey: ["lab-imp"] }); qc.invalidateQueries({ queryKey: ["lab-imp-storia", tipo] }); qc.invalidateQueries({ queryKey: ["lab-imp-diff", tipo] }); },
+  });
+  let jsonErr: string | null = null;
+  if (modifica) { try { JSON.parse(testo); } catch (e) { jsonErr = `JSON non valido: ${(e as Error).message}`; } }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
+      <Pannello titolo="TIPI">
+        <div className="space-y-1">
+          {(el.data?.impostazioni ?? []).map((x) => (
+            <button key={x.tipo} onClick={() => setTipo(x.tipo)}
+              className={cn("block w-full rounded px-2 py-1 text-left text-xs", x.tipo === tipo ? "bg-bg-elevated text-accent" : "text-fg-muted hover:text-fg")}>
+              {NOMI[x.tipo] ?? x.tipo}
+              <span className="ml-1 font-mono text-[10px] text-fg-dim">{x.versione ? `v${x.versione}` : "da seminare"}</span>
+            </button>
+          ))}
+        </div>
+        <Avvisi testi={[el.isError ? (el.error as Error).message : null]} />
+      </Pannello>
+      <div className="min-w-0 space-y-4">
+        {cur.data && (
+          <Pannello titolo={`${(NOMI[tipo] ?? tipo).toUpperCase()} · V${cur.data.versione}${cur.data.versione === ultima ? " (IN VIGORE)" : ""}`}>
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] text-fg-muted">
+              <span>{cur.data.autore} · {quando(cur.data.creata_il)} · {cur.data.nota}</span>
+              <Scelta className="ml-auto" value={v ?? ""} onChange={(e) => setV(e.target.value ? Number(e.target.value) : undefined)}>
+                <option value="">ultima</option>
+                {(storia.data?.versioni ?? []).map((x) => <option key={x.versione} value={x.versione}>v{x.versione} · {quando(x.creata_il)}</option>)}
+              </Scelta>
+              {!modifica && cur.data.versione === ultima && (
+                <Bottone primo onClick={() => { setTesto(JSON.stringify(cur.data!.corpo, null, 2)); setModifica(true); }}>MODIFICA</Bottone>
+              )}
+            </div>
+            {cur.data.origine && <Nota>origine: {cur.data.origine}</Nota>}
+            {!modifica ? <pre className={pre}>{JSON.stringify(cur.data.corpo, null, 2)}</pre> : (
+              <div className="space-y-2">
+                <textarea value={testo} onChange={(e) => setTesto(e.target.value)} spellCheck={false}
+                  className={cn(pre, "h-[460px] w-full resize-y focus:border-accent focus:outline-none")} />
+                <div className="flex flex-wrap items-end gap-2">
+                  <Campo etichetta="nota (obbligatoria: perché cambia)">
+                    <input value={nota} onChange={(e) => setNota(e.target.value)} className="w-[28rem] rounded border border-border bg-bg px-2 py-1 text-xs focus:border-accent focus:outline-none" />
+                  </Campo>
+                  <Bottone primo disabled={!!jsonErr || !nota.trim() || salva.isPending} onClick={() => salva.mutate()}>
+                    SALVA LA V{(ultima ?? 0) + 1}
+                  </Bottone>
+                  <Bottone onClick={() => setModifica(false)}>ANNULLA</Bottone>
+                </div>
+                <Avvisi testi={[jsonErr, salva.isError ? (salva.error as Error).message : null]} />
+                <Nota>Vale per quello che viene giudicato da ora: le idee e i verdetti di prima restano con la versione del loro giorno.</Nota>
+              </div>
+            )}
+          </Pannello>
+        )}
+        {diff.data && diff.data.cambi.length > 0 && (
+          <Pannello titolo={`COSA CAMBIA DALLA V${diff.data.da} ALLA V${diff.data.a}`}>
+            <Tabella testa={["VALORE", "PRIMA", "DOPO"]}>
+              {diff.data.cambi.map((c) => (
+                <tr key={c.percorso}><td className="font-mono">{c.percorso}</td><td className="font-mono text-red-300">{fmt(c.prima)}</td><td className="font-mono text-green-300">{fmt(c.dopo)}</td></tr>
+              ))}
+            </Tabella>
+          </Pannello>
+        )}
+        {storia.data && (
+          <Pannello titolo="STORIA">
+            <Tabella testa={["V", "QUANDO", "CHI", "NOTA"]}>
+              {[...storia.data.versioni].reverse().map((x) => (
+                <tr key={x.versione} onClick={() => setV(x.versione)} className="cursor-pointer hover:bg-bg-elevated">
+                  <td className="font-mono">{x.versione}</td><td className="whitespace-nowrap text-fg-muted">{quando(x.creata_il)}</td>
+                  <td>{x.autore}</td><td className="text-fg-muted">{x.nota}</td>
+                </tr>
+              ))}
+            </Tabella>
+          </Pannello>
+        )}
+      </div>
+    </div>
+  );
+}
