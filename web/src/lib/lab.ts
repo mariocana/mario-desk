@@ -31,6 +31,11 @@ const post = <T,>(p: string, corpo: unknown = {}) => chiama<T>("POST", p, corpo)
 
 export type Stato = "IDEA" | "TESTING" | "VALIDATED" | "LIVE" | "DEBUNKED";
 
+// Un'idea è quello che non è mai arrivato a una SPEC (nata, ipotesi, critica, misura): aperta o chiusa, è il
+// lavoro di /ricerca. Dalla SPEC in poi è una strategia. Nel DB sono la stessa tabella: cambia solo la vista.
+export const PASSI_IDEA = ["nata", "ipotesi", "critica", "misurata"];
+export const eIdea = (s: { passo: string }) => PASSI_IDEA.includes(s.passo);
+
 export interface StatoStrategia {
   stato: Stato;
   passo: string;

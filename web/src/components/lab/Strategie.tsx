@@ -1,11 +1,16 @@
-// L'elenco delle idee e delle strategie, con lo stato calcolato dagli eventi del Lab.
+// L'elenco delle strategie (dalla SPEC in poi) e, a parte, delle idee (mai arrivate a una SPEC: il lavoro di
+// /ricerca, aperte o chiuse), con lo stato calcolato dagli eventi del Lab.
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { COLORE_STATO, lab, quando, type Strategia } from "@/lib/lab";
+import { COLORE_STATO, eIdea, lab, quando, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Scelta, Tabella } from "../gex/ui";
 
 const STATI = ["IDEA", "TESTING", "VALIDATED", "LIVE", "DEBUNKED"] as const;
+type Gruppo = "strategie" | "idee";
+// gli stati che hanno senso in ciascun gruppo, e quelli accesi all'inizio
+const STATI_DI: Record<Gruppo, readonly string[]> = { strategie: ["TESTING", "VALIDATED", "LIVE", "DEBUNKED"], idee: ["IDEA", "DEBUNKED"] };
+const ACCESI: Record<Gruppo, string[]> = { strategie: ["TESTING", "VALIDATED", "LIVE"], idee: ["IDEA", "DEBUNKED"] };
 const FASI = ["s1", "is", "oos", "book"];
 
 export function Verdetti({ s }: { s: Pick<Strategia, "verdetti" | "ferma"> }) {
@@ -27,20 +32,37 @@ export function Verdetti({ s }: { s: Pick<Strategia, "verdetti" | "ferma"> }) {
 
 export function Strategie({ apri }: { apri: (slug: string) => void }) {
   const q = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie, refetchInterval: 30_000 });
-  const [stati, setStati] = useState<Set<string>>(new Set(STATI.filter((s) => s !== "DEBUNKED")));
+  const [gruppo, setGruppo] = useState<Gruppo>("strategie");
+  const [stati, setStati] = useState<Set<string>>(new Set(ACCESI.strategie));
   const [catena, setCatena] = useState("registro");
   const [cerca, setCerca] = useState("");
   const tutte = q.data?.strategie ?? [];
-  const conta = useMemo(() => Object.fromEntries(STATI.map((s) => [s, tutte.filter((x) => x.stato === s && (!catena || x.catena === catena)).length])), [tutte, catena]);
+  const nelGruppo = (s: Strategia, g: Gruppo) => (g === "idee") === eIdea(s) && (!catena || s.catena === catena);
+  const perGruppo = useMemo(() => ({ strategie: tutte.filter((x) => nelGruppo(x, "strategie")).length,
+                                     idee: tutte.filter((x) => nelGruppo(x, "idee")).length }), [tutte, catena]);
+  const conta = useMemo(() => Object.fromEntries(STATI.map((s) => [s, tutte.filter((x) => x.stato === s && nelGruppo(x, gruppo)).length])), [tutte, catena, gruppo]);
+  const scegli = (g: Gruppo) => { setGruppo(g); setStati(new Set(ACCESI[g])); };
   const viste = tutte
-    .filter((s) => stati.has(s.stato) && (!catena || s.catena === catena))
+    .filter((s) => stati.has(s.stato) && nelGruppo(s, gruppo))
     .filter((s) => !cerca || `${s.slug} ${s.titolo}`.toLowerCase().includes(cerca.toLowerCase()))
     .sort((a, b) => b.nata_il.localeCompare(a.nata_il));
 
   return (
     <section className="space-y-3">
+      <div className="flex items-center gap-1">
+        {(["strategie", "idee"] as const).map((g) => (
+          <button key={g} onClick={() => scegli(g)}
+            className={cn("rounded border px-3 py-1 font-mono text-xs uppercase",
+              gruppo === g ? "border-accent bg-bg-elevated text-fg" : "border-border text-fg-muted hover:text-fg")}>
+            {g} <span className="text-fg-dim">{perGruppo[g]}</span>
+          </button>
+        ))}
+        <span className="ml-2 text-[11px] text-fg-dim">
+          {gruppo === "strategie" ? "dalla SPEC in poi" : "mai arrivate a una SPEC: il lavoro di /ricerca, aperte e chiuse"}
+        </span>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
-        {STATI.map((s) => (
+        {STATI_DI[gruppo].map((s) => (
           <button key={s} onClick={() => setStati((x) => { const n = new Set(x); n.has(s) ? n.delete(s) : n.add(s); return n; })}
             className={cn("rounded border px-2 py-0.5 font-mono text-[11px]",
               stati.has(s) ? "border-border-strong bg-bg-elevated" : "border-border text-fg-dim")}>
@@ -57,7 +79,9 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
       </div>
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
       <div className="rounded border border-border bg-bg-panel p-2">
-        <Tabella testa={["STRATEGIA", "STATO", "PASSO", "VERDETTI", "MERCATO", "DESTINAZIONE", "CATENA", "NATA"]}>
+        <Tabella testa={gruppo === "idee"
+          ? ["IDEA", "STATO", "PASSO", "PORTA", "MERCATO", "DESTINAZIONE", "CATENA", "NATA"]
+          : ["STRATEGIA", "STATO", "PASSO", "VERDETTI", "MERCATO", "DESTINAZIONE", "CATENA", "NATA"]}>
           {viste.map((s) => (
             <tr key={s.slug} onClick={() => apri(s.slug)} className="cursor-pointer hover:bg-bg-elevated">
               <td>
@@ -68,7 +92,7 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
                 {s.stato}{s.ferma.length > 0 && <span className="text-amber-400"> · ferma</span>}
               </td>
               <td className="text-fg-muted">{s.cimitero ? `cimitero (${s.cimitero})` : s.uccisa ? `uccisa (${s.uccisa.passo})` : s.passo}</td>
-              <td><Verdetti s={s} /></td>
+              <td>{gruppo === "idee" ? <span className="text-fg-muted">{s.porta === "researcher" ? "ricercatore" : s.porta === "user" ? "Mario" : "—"}</span> : <Verdetti s={s} />}</td>
               <td className="font-mono">{s.mercato ?? "—"}</td>
               <td>{s.destinazione ?? "—"}</td>
               <td className="text-fg-muted">{s.catena}</td>
@@ -76,7 +100,7 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
             </tr>
           ))}
         </Tabella>
-        {q.isSuccess && viste.length === 0 && <p className="p-3 text-xs text-fg-dim">Nessuna strategia con questi filtri.</p>}
+        {q.isSuccess && viste.length === 0 && <p className="p-3 text-xs text-fg-dim">{gruppo === "idee" ? "Nessuna idea" : "Nessuna strategia"} con questi filtri.</p>}
       </div>
     </section>
   );
