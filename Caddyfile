@@ -1,0 +1,40 @@
+# mario-desk: l'unico servizio pubblico. Mette la password davanti a tutto, serve la shell
+# React (web/, compilata in /srv) e inoltra ai servizi sulla rete privata di Railway.
+#
+#   /api/*  /cot/*  /equity/*   -> datalake   (DATALAKE_UPSTREAM, percorsi invariati)
+#   /gex/*                      -> cboe-gex   (GEX_UPSTREAM, senza il prefisso /gex)
+#
+# Variabili: DESK_HASH (bcrypt, da hash_password.py), GEX_BASIC (base64 di "utente:password"
+# di cboe-gex, idem), DATALAKE_UPSTREAM, GEX_UPSTREAM, PORT.
+{
+	admin off
+}
+
+:{$PORT:8080} {
+	@privato not path /health
+	basic_auth @privato {
+		mario {$DESK_HASH}
+	}
+
+	handle /health {
+		respond "ok" 200
+	}
+
+	redir /gex /gex/ 308
+	handle_path /gex/* {
+		reverse_proxy {$GEX_UPSTREAM:http://cboe-gex.railway.internal:8080} {
+			header_up Authorization "Basic {$GEX_BASIC}"
+		}
+	}
+
+	@datalake path /api/* /cot /cot/* /equity /equity/*
+	handle @datalake {
+		reverse_proxy {$DATALAKE_UPSTREAM:http://datalake.railway.internal:8080}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
