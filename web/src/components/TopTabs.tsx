@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Database } from "lucide-react";
 import { api, type DeskApp } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { Spie } from "./Spie";
 
 // tabs drawn by this app itself
 // (GEX draws cboe-gex's JSON API, through mario-desk's proxy at /gex/api: present even when datalake is down)
@@ -55,6 +56,7 @@ export function TopTabs({ tab, apps, onChange }: { tab: string; apps: DeskApp[];
           {t.label.toUpperCase()}
         </button>
       ))}
+      <Spie onApri={onChange} />
     </nav>
   );
 }

@@ -19,6 +19,13 @@ I backend stanno nei loro repo e non hanno una pagina pubblica loro.
   pubblico: l'unica porta d'ingresso è questa.
 - `Dockerfile`: compila `web/` con Node, poi Caddy 2.8 serve `dist/`.
 
+## Spie
+
+In alto a destra, controllate ogni minuto mentre la pagina è aperta: **GEX** (feed CBOE e scatti di
+oggi di cboe-gex) e **RACCOLTA** (datalake raggiungibile, nessuna fonte con l'ultimo giro in errore).
+Verde ok, rosso problema (il testo nel tooltip), grigio servizio giù. Con un problema il titolo della
+scheda del browser comincia con ⚠. Non manda notifiche: per quelle servirebbe un canale (Telegram, email).
+
 ## In locale
 
 ```bash
