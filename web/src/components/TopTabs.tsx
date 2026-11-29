@@ -3,7 +3,6 @@
 // The active tab lives in the URL hash.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Database } from "lucide-react";
 import { api, type DeskApp } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { Spie } from "./Spie";
@@ -42,7 +41,7 @@ export function TopTabs({ tab, apps, onChange }: { tab: string; apps: DeskApp[];
   const tabs = [...NATIVE, ...apps];
   return (
     <nav className="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-bg-panel px-3">
-      <Database className="mr-2 h-4 w-4 text-accent" />
+      <span aria-hidden className="mr-2 flex h-6 w-6 items-center justify-center rounded bg-accent font-mono text-[10px] font-bold text-bg">MD</span>
       <span className="mr-4 font-mono text-xs font-semibold tracking-wide">MARIO DESK</span>
       {tabs.map((t) => (
         <button
