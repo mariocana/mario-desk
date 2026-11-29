@@ -2,3 +2,6 @@ web/node_modules/
 web/dist/
 *.tsbuildinfo
 .DS_Store
+
+# ambiente locale (docker compose): i segreti
+locale/.env

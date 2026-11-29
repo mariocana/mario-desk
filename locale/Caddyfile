@@ -1,0 +1,45 @@
+# mario-desk in locale (docker compose). Come il Caddyfile di Railway, più:
+#   /gex/*    -> il mario-desk di Railway (GEX_REMOTO), che lo passa a cboe-gex sulla sua rete privata;
+#                si sostituisce la password locale con quella di Railway (GEX_BASIC, da avvio-desk.sh)
+#   /lab/*    -> il Lab (LAB_UPSTREAM) senza il prefisso, col token di Mario: chi ha la password del desk è Mario
+{
+	admin off
+}
+
+:{$PORT:8080} {
+	@privato not path /health
+	basic_auth @privato {
+		mario {$DESK_HASH}
+	}
+
+	handle /health {
+		respond "ok" 200
+	}
+
+	redir /gex /gex/ 308
+	handle /gex/* {
+		reverse_proxy https://{$GEX_REMOTO} {
+			header_up Host {upstream_hostport}
+			header_up Authorization "Basic {$GEX_BASIC}"
+		}
+	}
+
+	handle_path /lab/* {
+		reverse_proxy {$LAB_UPSTREAM} {
+			header_up Authorization "Bearer {$LAB_TOKEN_MARIO}"
+		}
+	}
+
+	@datalake path /api/* /cot /cot/* /equity /equity/*
+	handle @datalake {
+		reverse_proxy {$DATALAKE_UPSTREAM} {
+			header_up -Authorization
+		}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

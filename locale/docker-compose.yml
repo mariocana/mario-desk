@@ -1,0 +1,104 @@
+# Il laboratorio in locale, con un comando: datalake, lab (backtest-engine) con Postgres, e mario-desk davanti.
+# cboe-gex resta su Railway: il desk locale lo raggiunge passando dal mario-desk di Railway, con la sua password.
+#
+#   cd mario-desk/locale
+#   cp .env.esempio .env              # e riempilo
+#   docker compose up -d --build      # poi http://127.0.0.1:8080 (utente mario, DESK_PASSWORD)
+#   docker compose logs -f lab        # i log di un servizio
+#   docker compose down               # ferma tutto; i dati restano nei volumi
+#
+# Porte, solo su 127.0.0.1:
+#   8080  il desk (UI e proxy)
+#   8010  il Lab, per gli agenti locali (LAB_URL=http://127.0.0.1:8010)
+#   5432  Postgres, per lab.importa e lab.semina dal Mac
+name: trading-lab
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?manca PG_PASSWORD in .env}
+      POSTGRES_DB: lab
+    volumes:
+      - pg:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d lab"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  datalake:
+    build: ../../datalake
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8080"
+      DATALAKE_SCHEDULER: ${DATALAKE_SCHEDULER:-1}       # 1: la raccolta automatica gira qui (al posto di Railway)
+      SEC_USER_AGENT: ${SEC_USER_AGENT:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - datalake:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  lab:
+    build: ../../backtest-engine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      datalake:
+        condition: service_started
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8080"
+      DATABASE_URL: postgresql://lab:${PG_PASSWORD}@postgres:5432/lab
+      LAB_TOKEN_MARIO: ${LAB_TOKEN_MARIO:?manca LAB_TOKEN_MARIO in .env}
+      LAB_TOKEN_AGENTE: ${LAB_TOKEN_AGENTE:?manca LAB_TOKEN_AGENTE in .env}
+      LAB_TOKEN_GIUDICE: ${LAB_TOKEN_GIUDICE:-}
+      DATALAKE_URL: http://datalake:8080
+      LAB_DATI: /data/lab-dati
+    volumes:
+      - lab:/data
+    ports:
+      - "127.0.0.1:8010:8080"
+    healthcheck:
+      test: ["CMD", ".venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  desk:
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      - datalake
+      - lab
+    command: ["/bin/sh", "/locale/avvio-desk.sh"]
+    environment:
+      PORT: "8080"
+      DESK_PASSWORD: ${DESK_PASSWORD:?manca DESK_PASSWORD in .env}
+      DATALAKE_UPSTREAM: http://datalake:8080
+      LAB_UPSTREAM: http://lab:8080
+      LAB_TOKEN_MARIO: ${LAB_TOKEN_MARIO}
+      GEX_REMOTO: ${GEX_REMOTO:?manca GEX_REMOTO in .env (il dominio del mario-desk di Railway)}
+      GEX_PASSWORD: ${GEX_PASSWORD:?manca GEX_PASSWORD in .env (la DESK_PASSWORD di Railway)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./avvio-desk.sh:/locale/avvio-desk.sh:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  pg: {}
+  datalake: {}
+  lab: {}

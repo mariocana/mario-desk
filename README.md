@@ -28,6 +28,9 @@ scheda del browser comincia con ⚠. Non manda notifiche: per quelle servirebbe 
 
 ## In locale
 
+Tutto insieme con Docker Compose (datalake, Lab con Postgres, desk; GEX resta su Railway): vedi
+[`locale/README.md`](locale/README.md). Lo script qui sotto resta per sviluppare la UI.
+
 ```bash
 ./avvia.sh          # datalake 8000, cboe-gex 8002, shell http://127.0.0.1:5173
 ```
