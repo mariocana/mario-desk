@@ -55,7 +55,7 @@ export function GexPanel() {
           ))}
           <div className="ml-auto flex items-center gap-3">
             {s && <span className="text-[11px] text-fg-dim">prossimo scatto automatico {oraRoma(s.prossimo)}</span>}
-            {s && !s.sola_lettura && (
+            {s && (
               <Bottone primo disabled={scatta.isPending} onClick={() => scatta.mutate()}>
                 {scatta.isPending ? "SCATTO…" : "SCATTA ORA"}
               </Bottone>

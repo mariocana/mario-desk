@@ -15,8 +15,8 @@ I backend stanno nei loro repo e non hanno una pagina pubblica loro.
 - `web/`: la shell React (Vite). Dati, Raccolta e GEX sono disegnate qui da JSON (`src/lib/api.ts`,
   `src/lib/gex.ts`); COT ed Equity sono ancora pagine di datalake, in un iframe.
 - `Caddyfile`: online è l'unico servizio esposto. Chiede la password (utente `mario`), serve la shell e
-  inoltra a datalake e cboe-gex sulla rete privata di Railway. A cboe-gex aggiunge da solo la sua
-  password, così il browser ne chiede una sola.
+  inoltra a datalake e cboe-gex sulla rete privata di Railway. Loro non hanno password né dominio
+  pubblico: l'unica porta d'ingresso è questa.
 - `Dockerfile`: compila `web/` con Node, poi Caddy 2.8 serve `dist/`.
 
 ## In locale
@@ -33,12 +33,12 @@ Tre servizi nello stesso progetto:
 
 | servizio | dominio pubblico | variabili |
 |---|---|---|
-| mario-desk | sì | `DESK_PASSWORD` (nuova, utente `mario`), `GEX_PASSWORD` (quella di cboe-gex) |
+| mario-desk | sì | `DESK_PASSWORD` (utente `mario`) |
 | datalake | no | volume su `/data`, `PORT=8080`, `ANTHROPIC_API_KEY` (note AI del COT) |
-| cboe-gex | facoltativo (per DeepCharts) | quelle che ha già, più `PORT=8080` |
+| cboe-gex | no | quelle che ha già, più `PORT=8080` (`GEX_PASSWORD` non serve più) |
 
-Le password si scrivono in chiaro solo nelle Variables di Railway: all'avvio `entrypoint.sh` ne
-ricava l'hash per Caddy e l'header per cboe-gex.
+La password si scrive in chiaro solo nelle Variables di Railway: all'avvio `entrypoint.sh` ne ricava
+l'hash per Caddy.
 
 `DATALAKE_UPSTREAM` e `GEX_UPSTREAM` valgono di default `http://datalake.railway.internal:8080` e
 `http://cboe-gex.railway.internal:8080`: vanno cambiati solo se i servizi si chiamano diversamente.

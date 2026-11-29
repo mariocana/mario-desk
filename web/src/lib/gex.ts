@@ -16,7 +16,6 @@ export interface Slot {
 export interface GexStato {
   problema: string | null;
   avvisi: string[];
-  sola_lettura: boolean;
   slot: Slot[];
   prossimo: string;
   live: { acceso: boolean; ogni_s: number; refresh_s: number; inizio: string; fine: string; attivo: boolean };

@@ -4,8 +4,8 @@
 #   /api/*  /cot/*  /equity/*   -> datalake   (DATALAKE_UPSTREAM, percorsi invariati)
 #   /gex/*                      -> cboe-gex   (GEX_UPSTREAM, senza il prefisso /gex)
 #
-# DESK_HASH e GEX_BASIC li ricava entrypoint.sh da DESK_PASSWORD e GEX_PASSWORD (Variables di
-# Railway); poi DATALAKE_UPSTREAM, GEX_UPSTREAM, PORT.
+# DESK_HASH lo ricava entrypoint.sh da DESK_PASSWORD (Variables di Railway); poi DATALAKE_UPSTREAM,
+# GEX_UPSTREAM, PORT. datalake e cboe-gex non hanno password: sono raggiungibili solo da qui.
 {
 	admin off
 }
@@ -22,9 +22,7 @@
 
 	redir /gex /gex/ 308
 	handle_path /gex/* {
-		reverse_proxy {$GEX_UPSTREAM:http://cboe-gex.railway.internal:8080} {
-			header_up Authorization "Basic {$GEX_BASIC}"
-		}
+		reverse_proxy {$GEX_UPSTREAM:http://cboe-gex.railway.internal:8080}
 	}
 
 	@datalake path /api/* /cot /cot/* /equity /equity/*
