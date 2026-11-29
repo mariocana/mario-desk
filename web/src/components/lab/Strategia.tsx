@@ -24,6 +24,9 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
       </div>
       <Avvisi testi={[
         q.isError ? (q.error as Error).message : null,
+        s?.storico ? `Storico di lab.py (${s.storico.nome}, ${s.storico.origine.file}${s.storico.origine.commit ? " @ " + s.storico.origine.commit.ultimo : ""}). `
+          + `Stadi ${Object.entries(s.storico.stadi).map(([k, e]) => `${k}=${e}`).join(" ")}. Lo stato e i verdetti sono di lab.py, non del Lab; `
+          + "è un archivio in sola lettura: un nuovo tentativo è un'idea nuova con madre." : null,
         s?.cimitero ? `Al cimitero: la fase ${s.cimitero} non è passata. Riaprirla è un'ipotesi nuova, con madre.` : null,
         s?.uccisa ? `Uccisa al passo ${s.uccisa.passo} il ${quando(s.uccisa.ts)}.` : null,
         s?.ferma.length ? `Ferma: la replica in MultiCharts di ${s.ferma.join(", ")} non regge. Finché non si capisce la differenza, la strategia non va avanti.` : null,
@@ -39,6 +42,7 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
           <Documenti s={s} />
           <CodiceVista s={s} />
           <Reports s={s} />
+          <Allegati s={s} />
           <Runs slug={slug} />
           <Giudizi s={s} />
           <Cronologia s={s} />
@@ -120,7 +124,8 @@ function Reports({ s }: { s: DettaglioStrategia }) {
         {s.report.map((x) => (
           <tr key={x.id} onClick={() => setId(x.id === id ? null : x.id)} className={cn("cursor-pointer hover:bg-bg-elevated", x.id === id && "bg-bg-elevated")}>
             <td className="font-mono">{x.id}</td><td className="font-mono">{x.fase}</td><td>{x.fonte === "mc" ? "MultiCharts" : "motore"}</td>
-            <td className="font-mono">v{x.spec_versione}</td><td className="font-mono">{x.nome_file}</td>
+            <td className="font-mono">v{x.spec_versione}</td>
+            <td className="font-mono">{x.nome_file}{x.importato && <span className="text-fg-dim"> · storico</span>}</td>
             <td className="text-fg-muted">{quando(x.caricato_il)}</td>
             <td><a className="text-accent" href={lab.xlsx(x.id)} onClick={(e) => e.stopPropagation()}>.xlsx ↓</a></td>
           </tr>
@@ -135,6 +140,23 @@ function Reports({ s }: { s: DettaglioStrategia }) {
           <Equity trade={r.data.trade} />
         </div>
       )}
+    </Pannello>
+  );
+}
+
+function Allegati({ s }: { s: DettaglioStrategia }) {
+  if (!s.allegati?.length) return null;
+  return (
+    <Pannello titolo="ALLEGATI DELLO STORICO">
+      <Tabella testa={["FILE", "PERCHÉ ALLEGATO", "BYTE", ""]}>
+        {s.allegati.map((a) => (
+          <tr key={a.id}>
+            <td className="font-mono">{a.percorso}</td><td className="text-fg-muted">{a.motivo}</td>
+            <td className="font-mono">{a.byte.toLocaleString("it-IT")}</td>
+            <td><a className="text-accent" href={lab.allegato(a.id)}>↓</a></td>
+          </tr>
+        ))}
+      </Tabella>
     </Pannello>
   );
 }

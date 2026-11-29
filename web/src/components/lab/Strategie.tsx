@@ -34,10 +34,12 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
   const q = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie, refetchInterval: 30_000 });
   const [gruppo, setGruppo] = useState<Gruppo>("strategie");
   const [stati, setStati] = useState<Set<string>>(new Set(ACCESI.strategie));
-  const [catena, setCatena] = useState("registro");
+  const [catena, setCatena] = useState("lavoro");
   const [cerca, setCerca] = useState("");
   const tutte = q.data?.strategie ?? [];
-  const nelGruppo = (s: Strategia, g: Gruppo) => (g === "idee") === eIdea(s) && (!catena || s.catena === catena);
+  // "lavoro" = il registro e lo storico di lab.py (fase 8); la catena prova resta a parte
+  const nella = (c: string) => !catena || (catena === "lavoro" ? c !== "prova" : c === catena);
+  const nelGruppo = (s: Strategia, g: Gruppo) => (g === "idee") === eIdea(s) && nella(s.catena);
   const perGruppo = useMemo(() => ({ strategie: tutte.filter((x) => nelGruppo(x, "strategie")).length,
                                      idee: tutte.filter((x) => nelGruppo(x, "idee")).length }), [tutte, catena]);
   const conta = useMemo(() => Object.fromEntries(STATI.map((s) => [s, tutte.filter((x) => x.stato === s && nelGruppo(x, gruppo)).length])), [tutte, catena, gruppo]);
@@ -70,7 +72,9 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
           </button>
         ))}
         <Scelta value={catena} onChange={(e) => setCatena(e.target.value)}>
-          <option value="registro">registro (contano nel k)</option>
+          <option value="lavoro">registro + storico</option>
+          <option value="registro">registro (nate nel Lab)</option>
+          <option value="storico">storico (lab.py)</option>
           <option value="prova">prova (a secco)</option>
           <option value="">tutte le catene</option>
         </Scelta>
@@ -95,7 +99,7 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
               <td>{gruppo === "idee" ? <span className="text-fg-muted">{s.porta === "researcher" ? "ricercatore" : s.porta === "user" ? "Mario" : "—"}</span> : <Verdetti s={s} />}</td>
               <td className="font-mono">{s.mercato ?? "—"}</td>
               <td>{s.destinazione ?? "—"}</td>
-              <td className="text-fg-muted">{s.catena}</td>
+              <td className={s.catena === "storico" ? "text-amber-300/80" : "text-fg-muted"}>{s.catena === "storico" ? "storico lab.py" : s.catena}</td>
               <td className="whitespace-nowrap text-fg-muted">{quando(s.nata_il)}</td>
             </tr>
           ))}
