@@ -1,5 +1,6 @@
 # Il laboratorio in locale, con un comando: datalake, lab (backtest-engine) con Postgres, e mario-desk davanti.
-# cboe-gex resta su Railway: il desk locale lo raggiunge passando dal mario-desk di Railway, con la sua password.
+# cboe-gex resta su Railway: il desk locale lo chiama sul suo dominio pubblico, con il suo token
+# (GEX_REMOTO e GEX_TOKEN nel .env; se mancano, la scheda GEX dice "non configurato").
 #
 #   cd mario-desk/locale
 #   cp .env.esempio .env              # e riempilo
@@ -90,8 +91,9 @@ services:
       DATALAKE_UPSTREAM: http://datalake:8080
       LAB_UPSTREAM: http://lab:8080
       LAB_TOKEN_MARIO: ${LAB_TOKEN_MARIO}
-      GEX_REMOTO: ${GEX_REMOTO:?manca GEX_REMOTO in .env (il dominio del mario-desk di Railway)}
-      GEX_PASSWORD: ${GEX_PASSWORD:?manca GEX_PASSWORD in .env (la DESK_PASSWORD di Railway)}
+      # facoltative: vuote, la scheda GEX dice "non configurato" e il resto funziona lo stesso
+      GEX_REMOTO: ${GEX_REMOTO:-}
+      GEX_TOKEN: ${GEX_TOKEN:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./avvio-desk.sh:/locale/avvio-desk.sh:ro

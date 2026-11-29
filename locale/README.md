@@ -8,7 +8,7 @@ Un comando tira su tutto, tranne cboe-gex, che resta su Railway:
 | `datalake` | dati, raccolta, COT ed Equity, i CSV di MultiCharts | (solo interno) |
 | `lab` | il Lab (`backtest-engine`): registro, pipeline, run del motore, giudici | `127.0.0.1:8010` |
 | `postgres` | il DB del Lab | `127.0.0.1:5432` |
-| GEX | **resta su Railway**: il desk locale passa dal mario-desk di Railway (`GEX_REMOTO`), che lo inoltra a cboe-gex sulla sua rete privata | — |
+| GEX | **resta su Railway**: il desk locale chiama cboe-gex sul suo dominio pubblico (`GEX_REMOTO`), con il suo token (`GEX_TOKEN`) | — |
 
 ## Cosa serve
 
@@ -18,7 +18,7 @@ Un runtime Docker sul Mac: Docker Desktop oppure OrbStack, più leggero. Sul Mac
 
 ```bash
 cd mario-desk/locale
-cp .env.esempio .env           # riempi password, token, GEX_REMOTO e GEX_PASSWORD
+cp .env.esempio .env           # riempi password, token, GEX_REMOTO e GEX_TOKEN
 docker compose up -d --build
 ```
 
@@ -53,8 +53,9 @@ docker compose down               # ferma tutto; i dati restano nei volumi (pg, 
   Se resta attiva anche su Railway, le fonti vengono scaricate due volte: spegnila da una delle due parti.
 - **I dati già raccolti su Railway** (volume di datalake) non vengono copiati: il volume locale parte vuoto, e al
   primo avvio parte `daily`. Lo storico che le fonti non danno più va copiato a mano dal volume di Railway.
-- **GEX dipende da Railway:** devono restare accesi il mario-desk e cboe-gex di Railway. Dal desk locale passa
-  per Internet, con la password di Railway.
+- **GEX dipende da Railway:** cboe-gex su Railway ha un dominio pubblico protetto da `GEX_TOKEN` (nelle sue
+  Variables, e lo stesso valore nel `.env`). `GEX_REMOTO` e `GEX_TOKEN` sono facoltative: se le lasci vuote, la
+  scheda GEX risponde "non configurato" e tutto il resto funziona.
 - **`/lab/*`** del desk locale va al Lab con il token di Mario: chi ha la password del desk è Mario. È quello che
   usa la scheda **LAB** della UI.
 
