@@ -38,7 +38,9 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: "8080"
-      DATALAKE_SCHEDULER: ${DATALAKE_SCHEDULER:-1}       # 1: la raccolta automatica gira qui (al posto di Railway)
+      # in locale la raccolta è sempre a mano (il Mac non è sempre acceso): il pianificatore è spento, e gli orari
+      # scelti nella scheda Raccolta si salvano ma non partono. DATALAKE_SCHEDULER nel .env non conta più.
+      DATALAKE_SCHEDULER: "0"
       SEC_USER_AGENT: ${SEC_USER_AGENT:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:

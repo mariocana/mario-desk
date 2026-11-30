@@ -1,20 +1,62 @@
-// Scheda Raccolta: ogni fonte del datalake con il suo bottone, l'orario automatico, l'ultimo
-// esito e il log; sotto, il caricamento dei CSV MultiCharts esportati sul VPS.
-// Backend: datalake/src/datalake/raccolta.py (via /api/raccolta).
-import { useRef, useState } from "react";
+// Scheda Raccolta: ogni fonte del datalake con il suo bottone, se parte da sola (giorni e ora, scelti
+// qui), l'ultimo esito e il log; sotto, il caricamento dei CSV MultiCharts esportati sul VPS.
+// Backend: datalake/src/datalake/raccolta.py (via /api/raccolta). In locale il pianificatore è spento:
+// gli orari si salvano ma parte tutto dal bottone.
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Play, Upload } from "lucide-react";
-import { api, type Lavoro } from "@/lib/api";
+import { api, type Lavoro, type Orario } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
 const GIORNI = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
 const MODI: Record<string, string> = { "": "normale", "--full": "completo", "--replace": "sostituisci" };
 
-function orario(l: Lavoro) {
-  if (!l.orario) return "solo a mano";
-  const g = l.orario.giorni;
-  const giorni = g.length === 5 && g.every((d, i) => d === i) ? "lun-ven" : g.map((d) => GIORNI[d]).join(" ");
-  return `${giorni} ${l.orario.ora}`;
+// L'orario di una fonte: automatico sì/no, giorni, ora. Stato locale, così il refetch della lista
+// (ogni 2-15 s) non cancella quello che stai scrivendo; si salva al clic, l'ora quando esci dal campo.
+function OrarioCella({ l, acceso }: { l: Lavoro; acceso: boolean }) {
+  const qc = useQueryClient();
+  const [o, setO] = useState<Orario>(l.orario);
+  const [errore, setErrore] = useState<string | null>(null);
+  useEffect(() => { setO(l.orario); }, [l.orario.modificato, l.orario.automatico, l.orario.ora, l.orario.giorni.join()]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  const salva = useMutation({
+    mutationFn: (n: Orario) => api.raccoltaOrario(l.id, { automatico: n.automatico, giorni: n.giorni, ora: n.ora }),
+    onMutate: () => setErrore(null),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["raccolta"] }),
+    onError: (e: Error) => { setErrore(e.message); setO(l.orario); },
+  });
+  const cambia = (n: Orario) => { setO(n); salva.mutate(n); };
+  const giorno = (d: number) => {
+    const g = o.giorni.includes(d) ? o.giorni.filter((x) => x !== d) : [...o.giorni, d].sort();
+    if (g.length) cambia({ ...o, giorni: g });
+  };
+  const fuori = !o.automatico || !acceso;
+
+  return (
+    <div onClick={(e) => e.stopPropagation()} className="cursor-default">
+      <label className="flex items-center gap-1.5 font-mono text-[11px]">
+        <input type="checkbox" checked={o.automatico} onChange={(e) => cambia({ ...o, automatico: e.target.checked })}
+               className="accent-accent" />
+        <span className={o.automatico && acceso ? "text-fg" : "text-fg-dim"}>
+          {!o.automatico ? "a mano" : acceso ? "automatico" : "automatico (qui no)"}
+        </span>
+      </label>
+      <div className={cn("mt-1 flex items-center gap-0.5", fuori && "opacity-50")}>
+        {GIORNI.map((g, d) => (
+          <button key={g} type="button" title={g} onClick={() => giorno(d)}
+                  className={cn("h-4 w-4 rounded-sm font-mono text-[9px] leading-4",
+                                o.giorni.includes(d) ? "bg-accent text-bg" : "border border-border text-fg-dim hover:bg-bg-elevated")}>
+            {g[0].toUpperCase()}
+          </button>
+        ))}
+        <input type="time" value={o.ora} onChange={(e) => setO({ ...o, ora: e.target.value })}
+               onBlur={() => { if (o.ora && o.ora !== l.orario.ora) salva.mutate(o); }}
+               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+               className="ml-1 rounded border border-border bg-bg-panel px-1 font-mono text-[11px] text-fg" />
+      </div>
+      {errore && <div className="mt-1 max-w-[200px] text-[10px] text-red-400">{errore}</div>}
+    </div>
+  );
 }
 
 function quando(iso?: string | null) {
@@ -60,6 +102,12 @@ export function RaccoltaPanel() {
         <h2 className="mb-3 font-mono text-xs tracking-wide text-fg-muted">FONTI DEL DATALAKE</h2>
         {errore && <div className="mb-3 rounded border border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-300">{errore}</div>}
         {elenco.isError && <div className="text-xs text-red-300">datalake non risponde: {String(elenco.error)}</div>}
+        {elenco.data && !elenco.data.pianificatore && (
+          <div className="mb-3 rounded border border-border bg-bg-elevated px-3 py-2 text-xs text-fg-muted">
+            In locale la raccolta è sempre a mano (il Mac non è sempre acceso): gli orari si salvano, ma qui parte
+            tutto dal bottone AVVIA. Partono da soli solo dove il pianificatore è acceso.
+          </div>
+        )}
         <table className="w-full text-xs">
           <thead className="text-left font-mono text-[10px] tracking-wide text-fg-dim">
             <tr><th className="pb-2">FONTE</th><th className="pb-2">AUTOMATICO</th><th className="pb-2">ULTIMO</th><th className="pb-2" /></tr>
@@ -77,7 +125,7 @@ export function RaccoltaPanel() {
                       <div className="mt-1 text-amber-400">manca {l.chiavi_mancanti.join(", ")} nelle Variables di datalake</div>
                     )}
                   </td>
-                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-fg-muted">{orario(l)}</td>
+                  <td className="whitespace-nowrap py-2 pr-3"><OrarioCella l={l} acceso={elenco.data.pianificatore} /></td>
                   <td className="whitespace-nowrap py-2 pr-3 font-mono">
                     <span className={cn(esito === "ok" && "text-green-400", esito === "errore" && "text-red-400",
                                         esito === "in corso" && "text-accent", esito === "mai" && "text-fg-dim")}>{esito}</span>

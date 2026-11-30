@@ -49,8 +49,10 @@ docker compose down               # ferma tutto; i dati restano nei volumi (pg, 
 
 - **I CSV di MultiCharts** si caricano dalla scheda Raccolta del desk locale (`127.0.0.1:8080`), come oggi da quella
   di Railway. Il Lab li prende da datalake sulla rete del compose.
-- **La raccolta automatica** di datalake (daily, COT…) gira qui finché il Mac è acceso (`DATALAKE_SCHEDULER=1`).
-  Se resta attiva anche su Railway, le fonti vengono scaricate due volte: spegnila da una delle due parti.
+- **La raccolta è sempre a mano**: il Mac non è sempre acceso, quindi il compose spegne il pianificatore di
+  datalake (`DATALAKE_SCHEDULER: "0"`). Nella scheda Raccolta si sceglie lo stesso, per ogni fonte, se parte da
+  sola, in che giorni e a che ora: si salva nel volume di datalake e vale dove il pianificatore è acceso. Qui ogni
+  fonte parte dal bottone AVVIA.
 - **I dati già raccolti su Railway** (volume di datalake) non vengono copiati: il volume locale parte vuoto, e al
   primo avvio parte `daily`. Lo storico che le fonti non danno più va copiato a mano dal volume di Railway.
 - **GEX dipende da Railway:** cboe-gex su Railway ha un dominio pubblico protetto da `GEX_TOKEN` (nelle sue

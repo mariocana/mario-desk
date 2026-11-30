@@ -89,20 +89,30 @@ export interface Lavoro {
   nome: string;
   descrizione: string;
   modi: string[];
-  orario: { giorni: number[]; ora: string } | null;
+  /** l'orario in vigore: scelto dalla scheda Raccolta, o quello di partenza del codice */
+  orario: Orario;
   chiavi_mancanti: string[];
   in_corso: boolean;
   ultimo: { avviato: string; secondi: number; esito: "ok" | "errore"; origine: string; modo: string } | null;
 }
 
+export interface Orario {
+  automatico: boolean;
+  giorni: number[];          // 0 = lunedì
+  ora: string;               // "HH:MM", Europe/Rome
+  modificato?: string | null;
+}
+
 export interface Raccolta {
   lavori: Lavoro[];
   in_corso: { id: string; avviato: string } | null;
+  /** false dove il pianificatore è spento (in locale): tutto parte dal bottone */
+  pianificatore: boolean;
   multicharts: { nome: string; simbolo: string; recente: boolean; mb: number | null; caricato: string | null }[];
 }
 
-async function send<T>(method: string, url: string, body?: BodyInit): Promise<T> {
-  const res = await fetch(url, { method, body });
+async function send<T>(method: string, url: string, body?: BodyInit, headers?: HeadersInit): Promise<T> {
+  const res = await fetch(url, { method, body, headers });
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`;
     try { msg = (await res.json()).detail ?? msg; } catch { /* not json */ }
@@ -138,6 +148,8 @@ export const api = {
   raccoltaLog: (id: string) => get<{ in_corso: boolean; righe: string[] }>(`/api/raccolta/${id}/log`),
   raccoltaAvvia: (id: string, modo?: string) =>
     send<{ avviato: string }>("POST", `/api/raccolta/${id}${modo ? `?modo=${encodeURIComponent(modo)}` : ""}`),
+  raccoltaOrario: (id: string, o: Omit<Orario, "modificato">) =>
+    send<Orario>("PUT", `/api/raccolta/${id}/orario`, JSON.stringify(o), { "Content-Type": "application/json" }),
   caricaMultiCharts: (f: File) =>
     send<{ nome: string; mb: number }>("PUT", `/api/raccolta/multicharts/file/${encodeURIComponent(f.name)}`, f),
 
