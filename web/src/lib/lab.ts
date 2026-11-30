@@ -132,6 +132,8 @@ export const lab = {
   nuovaRun: (slug: string, tipo: string, parametri: Record<string, unknown>) =>
     post<Run>(`/strategie/${encodeURIComponent(slug)}/run`, { tipo, parametri }),
   giudizi: (slug: string) => get<{ giudizi: Giudizio[] }>(`/strategie/${encodeURIComponent(slug)}/giudizi`),
+  live: (slug: string, attiva: boolean, nota: string) =>
+    post<StatoStrategia>(`/strategie/${encodeURIComponent(slug)}/live`, { attiva, nota }),
   verbale: (id: number, esito: string | null, nota: string) =>
     post<Giudizio>(`/giudizi/${id}/verbale`, { esito: esito || null, nota: nota || null }),
   impostazioni: () => get<{ impostazioni: ImpostazioneBreve[] }>("/impostazioni"),

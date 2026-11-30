@@ -21,6 +21,7 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
         <h2 className="font-mono text-sm text-fg">{slug}</h2>
         {s && <span className={cn("font-mono text-xs", COLORE_STATO[s.stato])}>{s.stato}</span>}
         {s && <Verdetti s={s} />}
+        {s && <InLive s={s} />}
       </div>
       <Avvisi testi={[
         q.isError ? (q.error as Error).message : null,
@@ -104,6 +105,32 @@ function Blocco({ fase, m, nome }: { fase: string; m: Numeri; nome?: string }) {
       )}
       {r.data?.trade && <div className="mt-3"><Equity trade={r.data.trade} /></div>}
     </Pannello>
+  );
+}
+
+// In live la mette Mario, solo se una verifica è passata; e la toglie quando vuole (per esempio se cambia il book)
+function InLive({ s }: { s: DettaglioStrategia }) {
+  const qc = useQueryClient();
+  const [nota, setNota] = useState("");
+  const [aperto, setAperto] = useState(false);
+  const live = s.stato === "LIVE";
+  const m = useMutation({
+    mutationFn: () => lab.live(s.slug, !live, nota),
+    onSuccess: () => { setAperto(false); setNota(""); qc.invalidateQueries({ queryKey: ["lab-strategia", s.slug] }); qc.invalidateQueries({ queryKey: ["lab-strategie"] }); },
+  });
+  if (s.storico || s.uccisa || (!live && s.verifiche.prop !== "passa")) return null;
+  return (
+    <span className="ml-auto flex items-center gap-2">
+      {aperto && (
+        <input value={nota} onChange={(e) => setNota(e.target.value)} placeholder={live ? "perché esce" : "perché entra (micro, book)"}
+          className="w-72 rounded border border-border bg-bg px-2 py-1 text-xs focus:border-accent focus:outline-none" />
+      )}
+      <Bottone primo={aperto} disabled={m.isPending || (aperto && !nota.trim())}
+        onClick={() => (aperto ? m.mutate() : setAperto(true))}>
+        {live ? "TOGLI DAL LIVE" : "METTI IN LIVE"}
+      </Bottone>
+      {m.isError && <span className="text-[11px] text-red-400">{(m.error as Error).message}</span>}
+    </span>
   );
 }
 
