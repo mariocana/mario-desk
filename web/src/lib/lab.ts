@@ -161,6 +161,9 @@ export const lab = {
     post<StatoStrategia>(`/strategie/${encodeURIComponent(slug)}/live`, { attiva, nota }),
   verbale: (id: number, esito: string | null, nota: string) =>
     post<Giudizio>(`/giudizi/${id}/verbale`, { esito: esito || null, nota: nota || null }),
+  exportDove: () => get<{ cartella: string | null; montata: boolean }>("/export"),
+  esportaRepo: () => post<{ cartella: string; nuovi: string[]; cambiati: string[]; uguali: number; estranei: string[] }>("/export"),
+  exportZip: `${BASE}/export.zip`,
   simulazioni: () => get<{ simulazioni: Simulazione[] }>("/simulazioni"),
   simulazione: (id: number) => get<Simulazione>(`/simulazioni/${id}`),
   simula: (corpo: unknown) => post<Simulazione>("/simulazioni", corpo),

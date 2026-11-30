@@ -1,7 +1,7 @@
 // L'elenco delle strategie (dalla SPEC in poi) e, a parte, delle idee (mai arrivate a una SPEC: il lavoro di
 // /ricerca, aperte o chiuse), con lo stato calcolato dagli eventi del Lab.
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { COLORE_STATO, eIdea, lab, quando, type Numeri, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Scelta, Tabella } from "../gex/ui";
@@ -52,6 +52,33 @@ function CelleNumeri({ m, trG = true }: { m?: Numeri; trG?: boolean }) {
   );
 }
 
+// L'export nel repo git (lab/esporta.py): SPEC, codice, checklist e stato delle strategie del Lab, senza numeri.
+// In locale scrive nella cartella montata (multicharts/lab); altrimenti lo zip
+function Esporta() {
+  const dove = useQuery({ queryKey: ["lab-export"], queryFn: lab.exportDove, retry: false });
+  const m = useMutation({ mutationFn: lab.esportaRepo });
+  if (dove.isError) return null;
+  const r = m.data;
+  return (
+    <span className="ml-auto flex items-center gap-2 text-[11px]">
+      {r && <span className="text-fg-muted">
+        {r.nuovi.length + r.cambiati.length ? `${r.nuovi.length} nuovi, ${r.cambiati.length} cambiati` : "niente di nuovo"}
+        {r.estranei.length ? ` · ${r.estranei.length} file non del Lab lasciati com'erano` : ""} · ora il commit in multicharts
+      </span>}
+      {m.isError && <span className="text-red-400">{(m.error as Error).message}</span>}
+      {dove.data?.montata && (
+        <button onClick={() => m.mutate()} disabled={m.isPending}
+          className="rounded border border-border px-2 py-1 font-mono text-fg-muted hover:border-accent hover:text-fg">
+          ESPORTA NEL REPO
+        </button>
+      )}
+      <a href={lab.exportZip} className="rounded border border-border px-2 py-1 font-mono text-fg-muted hover:border-accent hover:text-fg">
+        ZIP ↓
+      </a>
+    </span>
+  );
+}
+
 export function Strategie({ apri }: { apri: (slug: string) => void }) {
   const q = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie, refetchInterval: 30_000 });
   const [gruppo, setGruppo] = useState<Gruppo>("strategie");
@@ -84,6 +111,7 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
         <span className="ml-2 text-[11px] text-fg-dim">
           {gruppo === "strategie" ? "dalla SPEC in poi" : "mai arrivate a una SPEC: il lavoro di /ricerca, aperte e chiuse"}
         </span>
+        <Esporta />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {STATI_DI[gruppo].map((s) => (

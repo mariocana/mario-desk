@@ -67,8 +67,12 @@ services:
       LAB_TOKEN_GIUDICE: ${LAB_TOKEN_GIUDICE:-}
       DATALAKE_URL: http://datalake:8080
       LAB_DATI: /data/lab-dati
+      # il bottone ESPORTA della scheda Lab scrive qui SPEC, codice e stato delle strategie (lab/esporta.py);
+      # il commit lo fa Mario, nel repo multicharts
+      LAB_EXPORT_DIR: /export
     volumes:
       - lab:/data
+      - ../../multicharts/lab:/export
     ports:
       - "127.0.0.1:8010:8080"
     healthcheck:
