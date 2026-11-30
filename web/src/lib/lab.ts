@@ -106,6 +106,31 @@ export interface Giudizio {
   verdetti: Verdetto[];
 }
 
+// il simulatore delle prop (lab/simulatore.py): la richiesta e il risultato di book_sim / funded_sim
+export interface RigaSim {
+  micro: number[]; net: number; t: number; dd: number; peggiore: number; iid: number; iid_lo: number; iid_hi: number;
+  contiguo: number; edge0: number; gg: number; costo: number | null; oltre_dll: boolean; oltre_max_micro: boolean;
+}
+export interface PropSim {
+  nome: string; automazione: string; max_micro: number | null; dll: number | null; costo_tentativo: number | null;
+  attivazione: number | null; giorni: number; dal: string; al: string; giorni_max: number; righe: RigaSim[];
+}
+export interface SogliaFunded { soglia: number; ev: number; mediana: number; almeno1: number; bruciati: number; tutti: number; primo: number }
+export interface Simulazione {
+  id: number; titolo: string; stato: string; autore: string; chiesta_il: string; finita_il: string | null;
+  durata_s: number | null; errore: string | null; prop_eval_versione: number; prop_funded_versione: number;
+  richiesta: {
+    strategie: { nome: string; slug: string; titolo: string; report_id: number; fase: string; nome_file: string }[];
+    micro: number[][]; prop: string[]; dal: string | null; al: string | null; n_sim: number; avvisi: string[];
+    funded: { sezione: string; prop: string } | null;
+  };
+  risultato?: {
+    prop: Record<string, PropSim>; correlazioni: { a: string; b: string; r: number }[] | null;
+    funded: { sezione: string; nome: string; split: number; orizzonte_giorni: number;
+              righe: { micro: number[]; pass_iid: number; soglie: SogliaFunded[]; migliore: SogliaFunded; ev_tentativo: number }[] } | null;
+  } | null;
+}
+
 export interface ImpostazioneBreve { tipo: string; versione: number | null; creata_il: string | null; autore: string | null; nota: string | null; superata_da: string | null }
 export interface Impostazione { tipo: string; versione: number; corpo: Record<string, unknown>; nota: string; autore: string; creata_il: string; origine: string | null; hash: string; ha_origine_testo: boolean; origine_testo?: string }
 export interface Cambio { percorso: string; prima: unknown; dopo: unknown }
@@ -136,6 +161,9 @@ export const lab = {
     post<StatoStrategia>(`/strategie/${encodeURIComponent(slug)}/live`, { attiva, nota }),
   verbale: (id: number, esito: string | null, nota: string) =>
     post<Giudizio>(`/giudizi/${id}/verbale`, { esito: esito || null, nota: nota || null }),
+  simulazioni: () => get<{ simulazioni: Simulazione[] }>("/simulazioni"),
+  simulazione: (id: number) => get<Simulazione>(`/simulazioni/${id}`),
+  simula: (corpo: unknown) => post<Simulazione>("/simulazioni", corpo),
   impostazioni: () => get<{ impostazioni: ImpostazioneBreve[] }>("/impostazioni"),
   impostazione: (tipo: string, v?: number) => get<Impostazione>(`/impostazioni/${tipo}${v ? `?versione=${v}` : ""}`),
   versioni: (tipo: string) => get<{ versioni: Omit<Impostazione, "corpo">[] }>(`/impostazioni/${tipo}/versioni`),

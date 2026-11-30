@@ -1,5 +1,5 @@
 // Scheda Lab di Mario Desk: il registro di ricerca, la pipeline e il motore (backtest-engine/lab), dalla
-// sua API dietro /lab/. Le viste stanno nell'hash: #lab, #lab/s/<slug>, #lab/impostazioni, #lab/integrita.
+// sua API dietro /lab/. Le viste stanno nell'hash: #lab, #lab/s/<slug>, #lab/simulatore, #lab/impostazioni, #lab/integrita.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { lab } from "@/lib/lab";
@@ -9,13 +9,15 @@ import { Strategie } from "./Strategie";
 import { StrategiaVista } from "./Strategia";
 import { Impostazioni } from "./Impostazioni";
 import { Integrita } from "./Integrita";
+import { Simulatore } from "./Simulatore";
 
-type Vista = { v: "strategie" } | { v: "strategia"; slug: string } | { v: "impostazioni" } | { v: "integrita" };
+type Vista = { v: "strategie" } | { v: "strategia"; slug: string } | { v: "simulatore" } | { v: "impostazioni" } | { v: "integrita" };
 
 const daHash = (): Vista => {
   const p = window.location.hash.replace(/^#/, "").split("/");
   if (p[1] === "s" && p[2]) return { v: "strategia", slug: decodeURIComponent(p[2]) };
   if (p[1] === "impostazioni") return { v: "impostazioni" };
+  if (p[1] === "simulatore") return { v: "simulatore" };
   if (p[1] === "integrita") return { v: "integrita" };
   return { v: "strategie" };
 };
@@ -33,7 +35,8 @@ export function LabPanel() {
   }, []);
   const ver = useQuery({ queryKey: ["lab-verifica"], queryFn: lab.verifica, refetchInterval: 300_000, retry: 1 });
 
-  const voci: [Vista["v"], string][] = [["strategie", "Strategie"], ["impostazioni", "Impostazioni"], ["integrita", "Integrità"]];
+  const voci: [Vista["v"], string][] = [["strategie", "Strategie"], ["simulatore", "Simulatore"], ["impostazioni", "Impostazioni"],
+                                       ["integrita", "Integrità"]];
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[1280px] space-y-4 p-4">
@@ -55,6 +58,7 @@ export function LabPanel() {
         {vista.v === "strategie" && <Strategie apri={(slug) => vai({ v: "strategia", slug })} />}
         {vista.v === "strategia" && <StrategiaVista slug={vista.slug} apri={(slug) => vai({ v: "strategia", slug })}
                                                     indietro={() => vai({ v: "strategie" })} />}
+        {vista.v === "simulatore" && <Simulatore />}
         {vista.v === "impostazioni" && <Impostazioni />}
         {vista.v === "integrita" && <Integrita />}
       </div>
