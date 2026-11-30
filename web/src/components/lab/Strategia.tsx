@@ -2,7 +2,7 @@
 // OOS, anno per anno, equity), documenti, codice, report, run del motore, giudizi e verbali, cronologia.
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { COLORE_STATO, lab, quando, type DettaglioStrategia, type Giudizio, type Numeri, type Run } from "@/lib/lab";
+import { COLORE_STATO, eIdea, lab, quando, type DettaglioStrategia, type Giudizio, type Numeri, type Run } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella } from "../gex/ui";
 import { Equity } from "./Equity";
@@ -27,7 +27,11 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
         s?.storico ? `Storico di lab.py (${s.storico.nome}, ${s.storico.origine.file}${s.storico.origine.commit ? " @ " + s.storico.origine.commit.ultimo : ""}). `
           + `Stadi ${Object.entries(s.storico.stadi).map(([k, e]) => `${k}=${e}`).join(" ")}. Lo stato e i verdetti sono di lab.py, non del Lab; `
           + "è un archivio in sola lettura: un nuovo tentativo è un'idea nuova con madre." : null,
-        s?.cimitero ? `Al cimitero: la fase ${s.cimitero} non è passata. Riaprirla è un'ipotesi nuova, con madre.` : null,
+        s?.cimitero ? `Al cimitero di lab.py: la fase ${s.cimitero} non è passata. Riaprirla è un'ipotesi nuova, con madre.` : null,
+        s && !s.storico && !s.uccisa && s.verdetti.oos === "valido" && !s.verifiche.prop
+          ? "Costruita: manca la verifica prop (via A da sola, oppure contro il book). La verifica live non è ancora attiva." : null,
+        s && !s.storico && !s.uccisa && s.verifiche.prop === "non passa"
+          ? "La verifica prop non passa. La strategia resta dov'è: la uccidi tu, se vuoi." : null,
         s?.uccisa ? `Uccisa al passo ${s.uccisa.passo} il ${quando(s.uccisa.ts)}.` : null,
         s?.ferma.length ? `Ferma: la replica in MultiCharts di ${s.ferma.join(", ")} non regge. Finché non si capisce la differenza, la strategia non va avanti.` : null,
       ]} />
@@ -35,7 +39,7 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
         <>
           <Dati voci={[
             [s.titolo, "titolo"], [s.passo, "passo più avanti"], [s.mercato ?? "—", "mercato"], [s.orizzonte ?? "—", "orizzonte"],
-            [s.destinazione ?? "—", "destinazione"], [s.catena, "catena"],
+            ...(eIdea(s) ? [[s.destinazione ?? "—", "destinazione (della ricerca)"] as [string, string]] : []), [s.catena, "catena"],
             [s.madre ? <button className="text-accent" onClick={() => apri(s.madre!)}>{s.madre}</button> : "—", "madre"],
             [s.perimetro_versione ? `v${s.perimetro_versione}` : "—", "perimetro alla nascita"],
           ]} />
@@ -274,7 +278,7 @@ function risultato(r: Run) {
   return `netto $${num(m.netto, 0)}`;
 }
 
-const ESITO: Record<string, string> = { passa: "text-green-400", "non passa": "text-red-400", invalido: "text-amber-400", sospeso: "text-fg-muted", bug: "text-amber-400" };
+const ESITO: Record<string, string> = { passa: "text-green-400", valido: "text-green-400", "non passa": "text-red-400", invalido: "text-amber-400", sospeso: "text-fg-muted", bug: "text-amber-400" };
 
 function Giudizi({ s }: { s: DettaglioStrategia }) {
   const q = useQuery({ queryKey: ["lab-giudizi", s.slug], queryFn: () => lab.giudizi(s.slug) });
@@ -283,7 +287,7 @@ function Giudizi({ s }: { s: DettaglioStrategia }) {
   if (!g.length) return null;
   return (
     <Pannello titolo="GIUDIZI E VERDETTI">
-      <Tabella testa={["#", "FASE", "SCRIPT", "VERDETTO", "VIA", "K / SOGLIA T", "MISURE", "QUANDO"]}>
+      <Tabella testa={["#", "FASE", "SCRIPT", "VERDETTO", "VIA", "MISURE", "QUANDO"]}>
         {g.map((x) => {
           const v = x.verdetti.filter((y) => y.esito !== "sospeso").at(-1) ?? x.verdetti.at(-1);
           return (
@@ -292,7 +296,6 @@ function Giudizi({ s }: { s: DettaglioStrategia }) {
               <td className={ESITO[x.esito_script ?? ""]}>{x.esito_script ?? "—"}</td>
               <td className={ESITO[v?.esito ?? ""]}>{v ? v.esito : <span className="text-amber-400">da verbalizzare</span>}</td>
               <td className="font-mono">{x.via ?? "—"}</td>
-              <td className="font-mono">{x.k ?? "—"}{x.soglia_t !== null && ` / ${num(x.soglia_t)}`}</td>
               <td className="font-mono text-fg-muted">{misure(x)}</td>
               <td className="whitespace-nowrap text-fg-muted">{quando(x.creato_il)}</td>
             </tr>
@@ -307,6 +310,11 @@ function Giudizi({ s }: { s: DettaglioStrategia }) {
 function misure(g: Giudizio) {
   const m = g.metriche;
   if (g.fase === "book") return `Δ iid ${num(m.delta_iid_pp, 1)} pp · Δ cont. ${num(m.delta_contiguo_pp, 1)} · peggiore $${num(m.giornata_peggiore, 0)}`;
+  if (g.fase === "prop") {
+    const b = (m as unknown as { book: Record<string, number> | null; via_a: boolean }).book;
+    const a = (m as unknown as { via_a: boolean }).via_a;
+    return `via A ${a ? "sì" : "no"}` + (b ? ` · book Δ iid ${num(b.delta_iid_pp, 1)} pp · Δ cont. ${num(b.delta_contiguo_pp, 1)}` : " · nessun book");
+  }
   return `n ${num(m.n, 0)} · t ${num(m.t)} · WR ${num(m.wr, 1)}% · DD $${num(m.dd, 0)}`;
 }
 
@@ -327,7 +335,7 @@ function GiudizioAperto({ g }: { g: Giudizio }) {
       ))}
       <pre className={pre}>{g.output}</pre>
       <div className="text-[11px] text-fg-dim">
-        report {g.report_id}{g.report_x10_id && ` (x10 ${g.report_x10_id})`} · SPEC v{g.spec_versione} · pipeline_prop v{g.pipeline_versione}
+        report {g.report_id}{g.report_x10_id && ` (x10 ${g.report_x10_id})`} · SPEC v{g.spec_versione} · {g.pipeline_tipo} v{g.pipeline_versione}
         {g.prop_eval_versione && ` · prop_eval v${g.prop_eval_versione}`} · giudici {Object.values(g.giudici).map((x) => String(x).slice(0, 8)).join(" ")}
       </div>
       {!finale && (

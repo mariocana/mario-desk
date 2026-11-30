@@ -44,6 +44,8 @@ export interface StatoStrategia {
   cimitero: string | null;
   repliche: Record<string, string>;
   ferma: string[];
+  // pipeline generale: la verifica prop (passa / non passa / null = da verificare) e live (per ora sempre null)
+  verifiche: { prop: string | null; prop_via: string | null; live: string | null };
   // fase 8: le strategie di lab.py importate (catena storico): stadi e verdetti sono di lab.py
   storico: { nome: string; stadi: Record<string, string>; origine: { file: string; commit: { ultimo: string } | null } } | null;
 }
@@ -98,13 +100,13 @@ export interface Run {
 export interface Verdetto { id: number; fase: string; esito: string; nota: string | null; autore: string; creato_il: string }
 export interface Giudizio {
   id: number; slug: string; fase: string; report_id: number; report_x10_id: number | null; spec_versione: number;
-  pipeline_versione: number; prop_eval_versione: number | null; opzioni: Record<string, unknown>; via: string | null;
+  pipeline_versione: number; pipeline_tipo: string; prop_eval_versione: number | null; opzioni: Record<string, unknown>; via: string | null;
   k: number | null; soglia_t: number | null; esito_script: string | null; metriche: Record<string, number | null>;
   prelim: [string, string][]; avvisi: string[]; output: string; giudici: Record<string, string>; autore: string; creato_il: string;
   verdetti: Verdetto[];
 }
 
-export interface ImpostazioneBreve { tipo: string; versione: number | null; creata_il: string | null; autore: string | null; nota: string | null }
+export interface ImpostazioneBreve { tipo: string; versione: number | null; creata_il: string | null; autore: string | null; nota: string | null; superata_da: string | null }
 export interface Impostazione { tipo: string; versione: number; corpo: Record<string, unknown>; nota: string; autore: string; creata_il: string; origine: string | null; hash: string; ha_origine_testo: boolean; origine_testo?: string }
 export interface Cambio { percorso: string; prima: unknown; dopo: unknown }
 

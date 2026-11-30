@@ -11,21 +11,25 @@ type Gruppo = "strategie" | "idee";
 // gli stati che hanno senso in ciascun gruppo, e quelli accesi all'inizio
 const STATI_DI: Record<Gruppo, readonly string[]> = { strategie: ["TESTING", "VALIDATED", "LIVE", "DEBUNKED"], idee: ["IDEA", "DEBUNKED"] };
 const ACCESI: Record<Gruppo, string[]> = { strategie: ["TESTING", "VALIDATED", "LIVE"], idee: ["IDEA", "DEBUNKED"] };
-const FASI = ["s1", "is", "oos", "book"];
+// la costruzione (s1 la meccanica, is e oos validi) e le verifiche (prop, live). Per lo storico la verifica prop
+// è il book di lab.py
+const COSTRUZIONE = ["s1", "is", "oos"];
 
-export function Verdetti({ s }: { s: Pick<Strategia, "verdetti" | "ferma"> }) {
+export function Verdetti({ s }: { s: Pick<Strategia, "verdetti" | "ferma" | "verifiche"> }) {
+  const badge = (nome: string, e: string | null | undefined, titolo: string, ferma = false) => (
+    <span key={nome} title={titolo}
+      className={cn("rounded px-1", !e ? "text-fg-dim" : e === "passa" || e === "valido" ? "bg-green-950 text-green-300" : "bg-red-950 text-red-300",
+        ferma && "ring-1 ring-amber-500")}>
+      {nome}
+    </span>
+  );
+  const prop = s.verifiche?.prop ?? s.verdetti.prop ?? s.verdetti.book;
   return (
-    <span className="flex gap-1 font-mono text-[10px]">
-      {FASI.map((f) => {
-        const e = s.verdetti[f];
-        return (
-          <span key={f} title={e ? `${f}: ${e}` : `${f}: nessun verdetto`}
-            className={cn("rounded px-1", !e ? "text-fg-dim" : e === "passa" ? "bg-green-950 text-green-300" : "bg-red-950 text-red-300",
-              s.ferma.includes(f) && "ring-1 ring-amber-500")}>
-            {f.toUpperCase()}
-          </span>
-        );
-      })}
+    <span className="flex items-center gap-1 font-mono text-[10px]">
+      {COSTRUZIONE.map((f) => badge(f.toUpperCase(), s.verdetti[f], s.verdetti[f] ? `${f}: ${s.verdetti[f]}` : `${f}: nessun verdetto`, s.ferma.includes(f)))}
+      <span className="text-fg-dim">│</span>
+      {badge("PROP", prop, prop ? `verifica prop: ${prop}${s.verifiche?.prop_via ? ` (${s.verifiche.prop_via === "book" ? "con il book" : "da sola, via A"})` : ""}` : "verifica prop: da fare")}
+      {badge("LIVE", s.verifiche?.live, "verifica live: non ancora attiva")}
     </span>
   );
 }
@@ -103,7 +107,7 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
       <div className="rounded border border-border bg-bg-panel p-2">
         <Tabella testa={gruppo === "idee"
           ? ["IDEA", "STATO", "PASSO", "PORTA", "MERCATO", "DESTINAZIONE", "CATENA", "NATA"]
-          : ["STRATEGIA", "STATO", "PASSO", "INSTR", "IS: N", "TR/G", "PF", "WIN", "t", "OOS: N", "PF", "WIN", "t", "VERDETTI", "CATENA"]}>
+          : ["STRATEGIA", "STATO", "PASSO", "INSTR", "IS: N", "TR/G", "PF", "WIN", "t", "OOS: N", "PF", "WIN", "t", "COSTRUZIONE │ VERIFICHE", "CATENA"]}>
           {viste.map((s) => (
             <tr key={s.slug} onClick={() => apri(s.slug)} className="cursor-pointer hover:bg-bg-elevated">
               <td>

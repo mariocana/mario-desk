@@ -1,4 +1,4 @@
-// Le impostazioni versionate del Lab: perimetro, pipeline prop e live, regole delle prop. Una versione non si
+// Le impostazioni versionate del Lab: perimetro, la pipeline (costruzione), le verifiche prop e live, le regole delle prop. Una versione non si
 // modifica: se ne salva un'altra, con una nota, sulla base di quella che si ha davanti.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,8 +8,9 @@ import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella } from "../gex/
 
 const pre = "max-h-[520px] overflow-auto rounded border border-border bg-bg p-3 font-mono text-[11px] leading-relaxed scrollbar-thin";
 const NOMI: Record<string, string> = {
-  perimetro: "Perimetro della ricerca", pipeline_prop: "Pipeline prop", pipeline_live: "Pipeline live (bozza)",
-  prop_eval: "Prop: regole delle eval", prop_funded: "Prop: regole dei funded",
+  perimetro: "Perimetro della ricerca", pipeline: "Pipeline: la costruzione", verifica_prop: "Verifica prop",
+  verifica_live: "Verifica live (bozza)", prop_eval: "Prop: regole delle eval", prop_funded: "Prop: regole dei funded",
+  pipeline_prop: "Pipeline prop (superata)", pipeline_live: "Pipeline live (superata)",
 };
 const fmt = (x: unknown) => (x === "(assente)" ? <span className="text-fg-dim">assente</span> : JSON.stringify(x));
 
@@ -26,6 +27,7 @@ export function Impostazioni() {
   const [testo, setTesto] = useState("");
   const [nota, setNota] = useState("");
   const ultima = el.data?.impostazioni.find((x) => x.tipo === tipo)?.versione ?? null;
+  const superata = el.data?.impostazioni.find((x) => x.tipo === tipo)?.superata_da ?? null;
   useEffect(() => { setModifica(false); setV(undefined); }, [tipo]);
   const salva = useMutation({
     mutationFn: () => lab.salvaImpostazione(tipo, JSON.parse(testo), nota, ultima ?? 0),
@@ -57,10 +59,11 @@ export function Impostazioni() {
                 <option value="">ultima</option>
                 {(storia.data?.versioni ?? []).map((x) => <option key={x.versione} value={x.versione}>v{x.versione} · {quando(x.creata_il)}</option>)}
               </Scelta>
-              {!modifica && cur.data.versione === ultima && (
+              {!modifica && cur.data.versione === ultima && !superata && (
                 <Bottone primo onClick={() => { setTesto(JSON.stringify(cur.data!.corpo, null, 2)); setModifica(true); }}>MODIFICA</Bottone>
               )}
             </div>
+            {superata && <Nota>Superata dalla pipeline generale (30/11/2026): le soglie nuove stanno in {superata}. Resta per la storia: i report e i giudizi di prima puntano qui.</Nota>}
             {cur.data.origine && <Nota>origine: {cur.data.origine}</Nota>}
             {!modifica ? <pre className={pre}>{JSON.stringify(cur.data.corpo, null, 2)}</pre> : (
               <div className="space-y-2">
