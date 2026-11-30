@@ -48,6 +48,13 @@ export interface StatoStrategia {
   storico: { nome: string; stadi: Record<string, string>; origine: { file: string; commit: { ultimo: string } | null } } | null;
 }
 
+// I numeri di un report, dai suoi trade (lab/numeri.py): come il "representative run" del Lab Terminal
+export interface Numeri {
+  n: number; netto?: number; media?: number; pf?: number | null; win?: number; rr?: number | null; t?: number | null;
+  max_dd?: number; giorno_peggiore?: number; trade_al_giorno?: number; dal?: string; al?: string;
+  anni?: Record<string, number>; report_id?: number;
+}
+
 export interface Strategia extends StatoStrategia {
   slug: string;
   catena: "registro" | "prova" | "storico";
@@ -59,12 +66,12 @@ export interface Strategia extends StatoStrategia {
   madre: string | null;
   perimetro_versione: number | null;
   nata_il: string;
+  numeri: Partial<Record<"s1" | "is" | "oos", Numeri>> | null;   // i report rappresentativi (null per l'agente)
 }
 
 export interface VersioneDoc { versione: number; sha256: string; autore: string; creato_il: string }
 export interface VersioneCodice extends Omit<VersioneDoc, "autore"> { nome_file: string; doc_tipo: string; doc_versione: number }
-export interface ReportBreve { id: number; fase: string; fonte: string; spec_versione: number; nome_file: string; caricato_il: string; importato?: boolean }
-export interface Allegato { id: number; nome_file: string; percorso: string; motivo: string; byte: number }
+export interface ReportBreve { id: number; fase: string; fonte: string; spec_versione: number; nome_file: string; caricato_il: string; importato?: boolean; numeri?: Numeri }
 
 export interface Evento { seq: number; ts: string; kind: string; catena: string; [k: string]: unknown }
 
@@ -72,7 +79,6 @@ export interface DettaglioStrategia extends Strategia {
   documenti: Record<string, VersioneDoc[]>;
   codice: Record<string, VersioneCodice[]>;
   report: ReportBreve[] | null;
-  allegati: Allegato[] | null;
   cronologia: Evento[];
 }
 
@@ -120,7 +126,6 @@ export const lab = {
     `${BASE}/strategie/${encodeURIComponent(slug)}/codice/${ling}/esporta?versione=${v}`,
   report: (id: number) => get<Report>(`/report/${id}`),
   xlsx: (id: number) => `${BASE}/report/${id}/xlsx`,
-  allegato: (id: number) => `${BASE}/allegati/${id}`,
   run: (slug: string) => get<{ run: Run[] }>(`/strategie/${encodeURIComponent(slug)}/run`),
   nuovaRun: (slug: string, tipo: string, parametri: Record<string, unknown>) =>
     post<Run>(`/strategie/${encodeURIComponent(slug)}/run`, { tipo, parametri }),

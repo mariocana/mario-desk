@@ -1,8 +1,8 @@
-// La pagina di una strategia: riepilogo e stato, documenti, codice, report (con la curva equity), run del
-// motore, giudizi e verbali, cronologia della catena.
-import { useState } from "react";
+// La pagina di una strategia: riepilogo e stato, i numeri (come il "representative run" del Lab Terminal: IS e
+// OOS, anno per anno, equity), documenti, codice, report, run del motore, giudizi e verbali, cronologia.
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { COLORE_STATO, lab, quando, type DettaglioStrategia, type Giudizio, type Run } from "@/lib/lab";
+import { COLORE_STATO, lab, quando, type DettaglioStrategia, type Giudizio, type Numeri, type Run } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella } from "../gex/ui";
 import { Equity } from "./Equity";
@@ -39,16 +39,67 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
             [s.madre ? <button className="text-accent" onClick={() => apri(s.madre!)}>{s.madre}</button> : "—", "madre"],
             [s.perimetro_versione ? `v${s.perimetro_versione}` : "—", "perimetro alla nascita"],
           ]} />
+          <NumeriVista s={s} />
           <Documenti s={s} />
           <CodiceVista s={s} />
           <Reports s={s} />
-          <Allegati s={s} />
           <Runs slug={slug} />
           <Giudizi s={s} />
           <Cronologia s={s} />
         </>
       )}
     </div>
+  );
+}
+
+const FASE_NOME: Record<string, string> = { s1: "S1 · 100 giorni", is: "IN-SAMPLE", oos: "OUT-OF-SAMPLE" };
+const usd = (x: number | null | undefined) => (x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 0 })}`);
+
+function NumeriVista({ s }: { s: DettaglioStrategia }) {
+  const fasi = (["is", "oos"] as const).filter((f) => s.numeri?.[f]?.n);
+  if (!fasi.length && s.numeri?.s1?.n) fasi.push("s1" as never);
+  if (!fasi.length) return null;
+  return (
+    <div className={cn("grid gap-4", fasi.length > 1 && "xl:grid-cols-2")}>
+      {fasi.map((f) => <Blocco key={f} fase={f} m={s.numeri![f]!} nome={s.report?.find((r) => r.id === s.numeri![f]!.report_id)?.nome_file} />)}
+    </div>
+  );
+}
+
+function Blocco({ fase, m, nome }: { fase: string; m: Numeri; nome?: string }) {
+  const r = useQuery({ queryKey: ["lab-report", m.report_id], queryFn: () => lab.report(m.report_id!), enabled: !!m.report_id });
+  const anni = Object.entries(m.anni ?? {});
+  const max = Math.max(1, ...anni.map(([, v]) => Math.abs(v)));
+  const voce = (v: ReactNode, l: string, c?: string) => (
+    <div><div className={cn("font-mono text-base", c ?? "text-fg")}>{v}</div><div className="text-[10px] tracking-wide text-fg-dim">{l}</div></div>
+  );
+  return (
+    <Pannello titolo={<span>{FASE_NOME[fase]} <span className="text-fg-dim">· {nome ?? `report ${m.report_id}`} · {m.dal} → {m.al}</span></span>}>
+      <div className="grid grid-cols-4 gap-3 sm:grid-cols-8">
+        {voce(m.n.toLocaleString("it-IT"), "N")}
+        {voce(num(m.pf, 2), "PF", (m.pf ?? 0) >= 1 ? "text-green-400" : "text-red-400")}
+        {voce(m.win == null ? "—" : `${(m.win * 100).toFixed(1)}%`, "WIN")}
+        {voce(num(m.rr, 2), "R:R")}
+        {voce(num(m.t, 2), "t", (m.t ?? 0) >= 2 ? "text-green-400" : (m.t ?? 0) > 0 ? "text-fg" : "text-red-400")}
+        {voce(usd(m.netto), "NETTO", (m.netto ?? 0) >= 0 ? "text-green-400" : "text-red-400")}
+        {voce(usd(m.max_dd), "MAX DD")}
+        {voce(num(m.trade_al_giorno, 2), "TRADE/GIORNO")}
+      </div>
+      <div className="mt-2 text-[11px] text-fg-muted">
+        media {usd(m.media)} a trade · giorno peggiore {usd(m.giorno_peggiore)} · 1 contratto, costi del report
+      </div>
+      {anni.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1">
+          {anni.map(([a, v]) => (
+            <div key={a} title={`${a}: ${usd(v)}`} className="min-w-[52px] rounded px-1.5 py-1 text-center font-mono text-[10px]"
+              style={{ background: v >= 0 ? `rgba(34,197,94,${0.15 + 0.6 * Math.abs(v) / max})` : `rgba(239,68,68,${0.15 + 0.6 * Math.abs(v) / max})` }}>
+              <div className="text-fg">{a}</div><div className="text-fg-muted">{usd(v)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {r.data?.trade && <div className="mt-3"><Equity trade={r.data.trade} /></div>}
+    </Pannello>
   );
 }
 
@@ -120,13 +171,22 @@ function Reports({ s }: { s: DettaglioStrategia }) {
   if (!s.report?.length) return null;
   return (
     <Pannello titolo="REPORT">
-      <Tabella testa={["#", "FASE", "FONTE", "SPEC", "FILE", "CARICATO", ""]}>
+      <Tabella testa={["#", "FASE", "FILE", "N", "PF", "WIN", "t", "NETTO", "MAX DD", "FONTE", ""]}>
         {s.report.map((x) => (
           <tr key={x.id} onClick={() => setId(x.id === id ? null : x.id)} className={cn("cursor-pointer hover:bg-bg-elevated", x.id === id && "bg-bg-elevated")}>
-            <td className="font-mono">{x.id}</td><td className="font-mono">{x.fase}</td><td>{x.fonte === "mc" ? "MultiCharts" : "motore"}</td>
-            <td className="font-mono">v{x.spec_versione}</td>
-            <td className="font-mono">{x.nome_file}{x.importato && <span className="text-fg-dim"> · storico</span>}</td>
-            <td className="text-fg-muted">{quando(x.caricato_il)}</td>
+            <td className="font-mono">{x.id}</td><td className="font-mono">{x.fase}</td>
+            <td className="font-mono">
+              {x.nome_file}
+              {Object.values(s.numeri ?? {}).some((m) => m?.report_id === x.id) && <span className="text-accent"> · numeri</span>}
+              {x.importato && <span className="text-fg-dim"> · storico</span>}
+            </td>
+            <td className="text-right font-mono">{x.numeri?.n ?? "—"}</td>
+            <td className="text-right font-mono">{num(x.numeri?.pf, 2)}</td>
+            <td className="text-right font-mono">{x.numeri?.win == null ? "—" : `${Math.round(x.numeri.win * 100)}%`}</td>
+            <td className="text-right font-mono">{num(x.numeri?.t, 2)}</td>
+            <td className="text-right font-mono">{usd(x.numeri?.netto)}</td>
+            <td className="text-right font-mono">{usd(x.numeri?.max_dd)}</td>
+            <td className="text-fg-muted">{x.fonte === "mc" ? "MultiCharts" : "motore"} · SPEC v{x.spec_versione}</td>
             <td><a className="text-accent" href={lab.xlsx(x.id)} onClick={(e) => e.stopPropagation()}>.xlsx ↓</a></td>
           </tr>
         ))}
@@ -140,23 +200,6 @@ function Reports({ s }: { s: DettaglioStrategia }) {
           <Equity trade={r.data.trade} />
         </div>
       )}
-    </Pannello>
-  );
-}
-
-function Allegati({ s }: { s: DettaglioStrategia }) {
-  if (!s.allegati?.length) return null;
-  return (
-    <Pannello titolo="ALLEGATI DELLO STORICO">
-      <Tabella testa={["FILE", "PERCHÉ ALLEGATO", "BYTE", ""]}>
-        {s.allegati.map((a) => (
-          <tr key={a.id}>
-            <td className="font-mono">{a.percorso}</td><td className="text-fg-muted">{a.motivo}</td>
-            <td className="font-mono">{a.byte.toLocaleString("it-IT")}</td>
-            <td><a className="text-accent" href={lab.allegato(a.id)}>↓</a></td>
-          </tr>
-        ))}
-      </Tabella>
     </Pannello>
   );
 }

@@ -2,7 +2,7 @@
 // /ricerca, aperte o chiuse), con lo stato calcolato dagli eventi del Lab.
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { COLORE_STATO, eIdea, lab, quando, type Strategia } from "@/lib/lab";
+import { COLORE_STATO, eIdea, lab, quando, type Numeri, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Scelta, Tabella } from "../gex/ui";
 
@@ -27,6 +27,24 @@ export function Verdetti({ s }: { s: Pick<Strategia, "verdetti" | "ferma"> }) {
         );
       })}
     </span>
+  );
+}
+
+const f2 = (x: number | null | undefined, d = 2) => (x == null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const pc = (x: number | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
+const tono = (x: number | null | undefined, soglia: number) => (x == null ? "text-fg-dim" : x >= soglia ? "text-green-400" : "text-red-400");
+
+// le colonne del Lab Terminal: N, trade al giorno, PF, e il win rate e il t che usa la pipeline
+function CelleNumeri({ m, trG = true }: { m?: Numeri; trG?: boolean }) {
+  if (!m?.n) return <><td className="text-fg-dim">—</td>{trG && <td />}<td /><td /><td /></>;
+  return (
+    <>
+      <td className="text-right font-mono">{m.n.toLocaleString("it-IT")}</td>
+      {trG && <td className="text-right font-mono text-fg-muted">{f2(m.trade_al_giorno)}</td>}
+      <td className={cn("text-right font-mono", tono(m.pf, 1))}>{f2(m.pf)}</td>
+      <td className="text-right font-mono">{pc(m.win)}</td>
+      <td className={cn("text-right font-mono", tono(m.t, 2))}>{f2(m.t)}</td>
+    </>
   );
 }
 
@@ -85,7 +103,7 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
       <div className="rounded border border-border bg-bg-panel p-2">
         <Tabella testa={gruppo === "idee"
           ? ["IDEA", "STATO", "PASSO", "PORTA", "MERCATO", "DESTINAZIONE", "CATENA", "NATA"]
-          : ["STRATEGIA", "STATO", "PASSO", "VERDETTI", "MERCATO", "DESTINAZIONE", "CATENA", "NATA"]}>
+          : ["STRATEGIA", "STATO", "PASSO", "INSTR", "IS: N", "TR/G", "PF", "WIN", "t", "OOS: N", "PF", "WIN", "t", "VERDETTI", "CATENA"]}>
           {viste.map((s) => (
             <tr key={s.slug} onClick={() => apri(s.slug)} className="cursor-pointer hover:bg-bg-elevated">
               <td>
@@ -96,11 +114,23 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
                 {s.stato}{s.ferma.length > 0 && <span className="text-amber-400"> · ferma</span>}
               </td>
               <td className="text-fg-muted">{s.cimitero ? `cimitero (${s.cimitero})` : s.uccisa ? `uccisa (${s.uccisa.passo})` : s.passo}</td>
-              <td>{gruppo === "idee" ? <span className="text-fg-muted">{s.porta === "researcher" ? "ricercatore" : s.porta === "user" ? "Mario" : "—"}</span> : <Verdetti s={s} />}</td>
-              <td className="font-mono">{s.mercato ?? "—"}</td>
-              <td>{s.destinazione ?? "—"}</td>
-              <td className={s.catena === "storico" ? "text-amber-300/80" : "text-fg-muted"}>{s.catena === "storico" ? "storico lab.py" : s.catena}</td>
-              <td className="whitespace-nowrap text-fg-muted">{quando(s.nata_il)}</td>
+              {gruppo === "idee" ? (
+                <>
+                  <td className="text-fg-muted">{s.porta === "researcher" ? "ricercatore" : s.porta === "user" ? "Mario" : "—"}</td>
+                  <td className="font-mono">{s.mercato ?? "—"}</td>
+                  <td>{s.destinazione ?? "—"}</td>
+                  <td className="text-fg-muted">{s.catena}</td>
+                  <td className="whitespace-nowrap text-fg-muted">{quando(s.nata_il)}</td>
+                </>
+              ) : (
+                <>
+                  <td className="font-mono">{s.mercato ?? "—"}</td>
+                  <CelleNumeri m={s.numeri?.is ?? s.numeri?.s1} />
+                  <CelleNumeri m={s.numeri?.oos} trG={false} />
+                  <td><Verdetti s={s} /></td>
+                  <td className={s.catena === "storico" ? "text-amber-300/80" : "text-fg-muted"}>{s.catena === "storico" ? "storico lab.py" : s.catena}</td>
+                </>
+              )}
             </tr>
           ))}
         </Tabella>
