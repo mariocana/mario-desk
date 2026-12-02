@@ -9,7 +9,7 @@ I backend stanno nei loro repo e non hanno una pagina pubblica loro.
 | Raccolta | datalake: ogni fonte con il suo bottone, automatico sì/no con giorni e ora (scelti qui), esito e log; carica i CSV MultiCharts | `/api/raccolta` |
 | COT, Equity | i desk di datalake (pagine loro, in un iframe) | `/cot/`, `/equity/` |
 | GEX | cboe-gex: livelli, live, replay, storico, contesto, disegnati qui dalla sua API JSON | `/gex/api/*` |
-| Lab | il Lab (backtest-engine/lab): strategie, documenti, codice, report con equity, run, giudizi, impostazioni, integrità | `/lab/api/*` |
+| Lab | il Lab (backtest-engine/lab), con i tab Strategie (costruzione: SPEC, codice, report, run, giudizi), Prop e Live (stato per versione, prova d'ingresso, book, conti con il dal vivo della sentinella), Impostazioni (con le regole in vigore), Integrità | `/lab/api/*` |
 
 ## Com'è fatto
 
@@ -25,7 +25,8 @@ I backend stanno nei loro repo e non hanno una pagina pubblica loro.
 In alto a destra, controllate ogni minuto mentre la pagina è aperta: **GEX** (feed CBOE e scatti di
 oggi di cboe-gex) e **RACCOLTA** (datalake raggiungibile, nessuna fonte con l'ultimo giro in errore).
 Verde ok, rosso problema (il testo nel tooltip), grigio servizio giù. Con un problema il titolo della
-scheda del browser comincia con ⚠. Non manda notifiche: per quelle servirebbe un canale (Telegram, email).
+scheda del browser comincia con ⚠. Non manda notifiche: quelle dei conti le manda su Telegram la sentinella
+(`live_sentinel`, sul VPS).
 
 ## In locale
 
