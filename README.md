@@ -26,7 +26,7 @@ In alto a destra, controllate ogni minuto mentre la pagina è aperta: **GEX** (f
 oggi di cboe-gex) e **RACCOLTA** (datalake raggiungibile, nessuna fonte con l'ultimo giro in errore).
 Verde ok, rosso problema (il testo nel tooltip), grigio servizio giù. Con un problema il titolo della
 scheda del browser comincia con ⚠. Non manda notifiche: quelle dei conti le manda su Telegram la sentinella
-(`live_sentinel`, sul VPS).
+(`live-sentinel`, sul VPS).
 
 ## In locale
 

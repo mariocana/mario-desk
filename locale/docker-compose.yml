@@ -72,13 +72,13 @@ services:
       # il bottone ESPORTA della scheda Lab scrive qui SPEC, codice e stato delle strategie (lab/esporta.py);
       # il commit lo fa Mario, nel repo multicharts
       LAB_EXPORT_DIR: /export
-      # la sentinella dei conti (live_sentinel): dal_lab/regole.json va al VPS, verso_mac/ arriva dal VPS
+      # la sentinella dei conti (live-sentinel): dal_lab/regole.json va al VPS, verso_mac/ arriva dal VPS
       # (le due cartelle Syncthing); il Lab le sincronizza ogni 15 secondi (lab/sentinella.py)
       LAB_SENTINELLA: /sentinella
     volumes:
       - lab:/data
       - ../../multicharts/lab:/export
-      - ${LAB_SENTINELLA_DIR:-${HOME}/live_sentinel_sync}:/sentinella
+      - ${LAB_SENTINELLA_DIR:-${HOME}/live-sentinel-sync}:/sentinella
     ports:
       - "127.0.0.1:8010:8080"
     healthcheck:
