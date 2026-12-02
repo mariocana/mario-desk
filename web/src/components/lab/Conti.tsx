@@ -1,0 +1,243 @@
+// I conti (lab/conti.py, 02/12/2026), nei tab Prop e Live: i totali (pass rate, soldi guadagnati), l'elenco, il
+// dettaglio con le versioni e i file, e i moduli per aprire un conto e scriverne una versione nuova. Prendono il
+// posto di multicharts/live/conti.csv. Il collegamento a MultiCharts sul VPS (saldo dal vivo, avvisi) arriverà dopo.
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ESITI_CONTO, lab, quando, type Conto, type CorpoConto } from "@/lib/lab";
+import { cn } from "@/lib/cn";
+import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella } from "../gex/ui";
+
+const usd = (x: number | null | undefined) =>
+  x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 2 })}`;
+const COLORE: Record<string, string> = {
+  aperto: "text-accent", pass: "text-green-400", funded: "text-green-400", "funded chiuso": "text-green-300",
+  fail: "text-red-400", "fail da confermare": "text-amber-300",
+};
+const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs focus:border-accent focus:outline-none";
+const oggi = () => new Date().toISOString().slice(0, 10);
+const strategieTesto = (s: { slug: string; micro: number }[]) => s.map((x) => `${x.slug} ${x.micro}`).join(", ");
+const daTesto = (t: string) => t.split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
+  const [slug, micro] = x.split(/\s+/);
+  return { slug, micro: Number((micro ?? "1").replace(",", ".")) };
+});
+
+export function Conti({ dest }: { dest: "prop" | "live" }) {
+  const q = useQuery({ queryKey: ["lab-conti", dest], queryFn: () => lab.conti(dest) });
+  const [aperto, setAperto] = useState<string | null>(null);
+  const [nuovo, setNuovo] = useState(false);
+  const t = q.data?.totali;
+  return (
+    <section className="space-y-3">
+      <h2 className="flex items-center gap-2 font-mono text-xs tracking-wide text-fg-muted">
+        CONTI {dest === "prop" ? "PROP" : "LIVE"}
+        <span className="text-fg-dim">· dal Lab (prima multicharts/live/conti.csv); il saldo dal vivo arriverà da MultiCharts sul VPS</span>
+        <Bottone className="ml-auto" onClick={() => setNuovo(!nuovo)}>{nuovo ? "ANNULLA" : "APRI UN CONTO"}</Bottone>
+      </h2>
+      <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
+      {nuovo && <NuovoConto dest={dest} fatto={(id) => { setNuovo(false); setAperto(id); }} />}
+      {t && t.conti > 0 && (
+        <Dati voci={[
+          [`${t.conti}`, `conti · ${t.aperti} aperti`],
+          ...(dest === "prop" ? [[t.pass_rate == null ? "—" : `${t.pass_rate}%`, `pass rate (${t.passati}/${t.decisi} decisi)`] as [string, string]] : []),
+          [usd(t.costo_usd + t.attivazione_usd), "costi (eval e attivazioni)"],
+          [usd(t.payout_usd), "payout incassati"],
+          [<span className={t.guadagno_usd < 0 ? "text-red-400" : "text-green-400"}>{usd(t.guadagno_usd)}</span>, "guadagnati: payout − costi"],
+          [usd(t.pnl_netto_usd), dest === "prop" ? "P&L dei conti (non sono soldi)" : "P&L dei conti"],
+        ]} />
+      )}
+      <div className="rounded border border-border bg-bg-panel p-2">
+        <Tabella testa={["CONTO", "ESITO", dest === "prop" ? "PROP" : "BROKER", "VERSIONI", "DAL → AL", "TRADE", "P&L NETTO", "COSTO", "PAYOUT", "FILE"]}>
+          {(q.data?.conti ?? []).map((x) => {
+            const c = x.versione.corpo;
+            return (
+              <tr key={x.id} onClick={() => setAperto(aperto === x.id ? null : x.id)}
+                className={cn("cursor-pointer hover:bg-bg-elevated", aperto === x.id && "bg-bg-elevated")}>
+                <td className="font-mono text-fg">{x.id}</td>
+                <td className={cn("font-mono", COLORE[c.esito])}>{c.esito}</td>
+                <td className="font-mono">{c.prop ?? c.broker ?? "—"}</td>
+                <td className="text-[11px] text-fg-muted">{strategieTesto(c.strategie)}{c.book_versione ? ` · book v${c.book_versione}` : ""}</td>
+                <td className="whitespace-nowrap text-fg-muted">{c.inizio ?? "—"} → {c.fine ?? "…"}</td>
+                <td className="text-right font-mono">{c.trade ?? "—"}{c.vinti != null ? <span className="text-fg-dim"> ({c.vinti} vinti)</span> : null}</td>
+                <td className={cn("text-right font-mono", (c.pnl_netto_usd ?? 0) < 0 ? "text-red-400" : "")}>{usd(c.pnl_netto_usd)}</td>
+                <td className="text-right font-mono">{usd(c.costo_usd + c.attivazione_usd)}</td>
+                <td className="text-right font-mono">{c.payout_usd ? usd(c.payout_usd) : "—"}</td>
+                <td className="text-right font-mono text-fg-muted">{x.file}</td>
+              </tr>
+            );
+          })}
+        </Tabella>
+        {q.isSuccess && q.data.conti.length === 0 && <p className="p-3 text-xs text-fg-dim">Nessun conto {dest}.</p>}
+      </div>
+      {aperto && <Dettaglio id={aperto} chiudi={() => setAperto(null)} />}
+    </section>
+  );
+}
+
+function NuovoConto({ dest, fatto }: { dest: "prop" | "live"; fatto: (id: string) => void }) {
+  const qc = useQueryClient();
+  const bk = useQuery({ queryKey: ["lab-imp", "book", undefined], queryFn: () => lab.book(), retry: false, enabled: dest === "prop" });
+  const pe = useQuery({ queryKey: ["lab-imp", "prop_eval", undefined], queryFn: () => lab.impostazione("prop_eval"), enabled: dest === "prop" });
+  const programmi = (pe.data?.corpo.programmi ?? {}) as Record<string, { nome: string; costo_tentativo?: number | null }>;
+  const [prop, setProp] = useState<string | null>(null);
+  const [strategie, setStrategie] = useState<string | null>(null);
+  const [broker, setBroker] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [inizio, setInizio] = useState(oggi());
+  const [costo, setCosto] = useState("");
+  const [id, setId] = useState<string | null>(null);
+  const [nota, setNota] = useState("");
+  const p = prop ?? bk.data?.corpo.prop ?? "";
+  const s = strategie ?? (dest === "prop" && bk.data ? strategieTesto(bk.data.corpo.strategie) : "");
+  const dalBook = dest === "prop" && bk.data && strategie === null && prop === null;
+  const sigla = daTesto(s).map((x) => x.slug.split("_")[0]).join("-");
+  const idDefault = `${inizio}_${(dest === "prop" ? p : broker || "live").replace(/[^a-z0-9]/gi, "").toLowerCase()}_${sigla}`.toLowerCase();
+  const m = useMutation({
+    mutationFn: () => lab.apriConto(id ?? idDefault, dest, {
+      ...(dest === "prop" ? { prop: p, prop_eval_versione: pe.data?.versione ?? null } : { broker: broker || null }),
+      account_id: accountId || null, book_versione: dalBook ? bk.data!.versione : null, strategie: daTesto(s),
+      acquisto: inizio, inizio, esito: "aperto", costo_usd: Number(costo.replace(",", ".")) || 0,
+    }, nota),
+    onSuccess: (c) => { qc.invalidateQueries({ queryKey: ["lab-conti"] }); fatto(c.id); },
+  });
+  return (
+    <Pannello titolo={`APRI UN CONTO ${dest.toUpperCase()}`}>
+      <div className="grid gap-2 md:grid-cols-3">
+        {dest === "prop" ? (
+          <label className="flex flex-col gap-1 text-[11px] text-fg-muted">prop
+            <select value={p} onChange={(e) => setProp(e.target.value)} className={input}>
+              {Object.entries(programmi).map(([k, x]) => <option key={k} value={k}>{x.nome} ({k})</option>)}
+            </select>
+          </label>
+        ) : (
+          <label className="flex flex-col gap-1 text-[11px] text-fg-muted">broker
+            <input value={broker} onChange={(e) => setBroker(e.target.value)} className={input} />
+          </label>
+        )}
+        <label className="flex flex-col gap-1 text-[11px] text-fg-muted md:col-span-2">versioni e micro (slug micro, separati da virgola)
+          <input value={s} onChange={(e) => setStrategie(e.target.value)} className={input} />
+        </label>
+        <label className="flex flex-col gap-1 text-[11px] text-fg-muted">inizio (e acquisto)
+          <input type="date" value={inizio} onChange={(e) => setInizio(e.target.value)} className={input} />
+        </label>
+        <label className="flex flex-col gap-1 text-[11px] text-fg-muted">costo in $ (quanto addebitato)
+          <input value={costo} onChange={(e) => setCosto(e.target.value)} className={input} />
+        </label>
+        <label className="flex flex-col gap-1 text-[11px] text-fg-muted">numero del conto (Rithmic), se lo sai
+          <input value={accountId} onChange={(e) => setAccountId(e.target.value)} className={input} />
+        </label>
+        <label className="flex flex-col gap-1 text-[11px] text-fg-muted">id del conto
+          <input value={id ?? idDefault} onChange={(e) => setId(e.target.value)} className={input} />
+        </label>
+        <label className="flex flex-col gap-1 text-[11px] text-fg-muted md:col-span-2">nota
+          <input value={nota} onChange={(e) => setNota(e.target.value)} className={input} />
+        </label>
+      </div>
+      <Nota>{dalBook ? `Le versioni e i micro vengono dal book v${bk.data!.versione}: il conto lo ricorda.` : "Versioni scritte a mano: il conto non è legato a una versione del book."}</Nota>
+      <div className="mt-2 flex items-center gap-2">
+        <Bottone primo disabled={!nota.trim() || !s.trim() || m.isPending} onClick={() => m.mutate()}>APRI</Bottone>
+        <Avvisi testi={[m.isError ? (m.error as Error).message : null]} />
+      </div>
+    </Pannello>
+  );
+}
+
+function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["lab-conto", id], queryFn: () => lab.conto(id) });
+  const [modifica, setModifica] = useState(false);
+  const carica = useMutation({
+    mutationFn: async (ff: FileList) => { for (const f of Array.from(ff)) await lab.caricaFileConto(id, f); },
+    onSettled: () => { qc.invalidateQueries({ queryKey: ["lab-conto", id] }); qc.invalidateQueries({ queryKey: ["lab-conti"] }); },
+  });
+  const c = q.data;
+  if (!c) return <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />;
+  const k = c.versione.corpo;
+  const immagini = c.file.filter((f) => /\.(png|jpe?g)$/i.test(f.nome));
+  return (
+    <Pannello titolo={<span>{c.id} · v{c.versione.n} · <span className={COLORE[k.esito]}>{k.esito}</span>
+      <button onClick={chiudi} className="ml-3 text-fg-dim hover:text-fg">chiudi</button></span>}>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-2 text-xs">
+          {([["prop", k.prop], ["broker", k.broker], ["numero del conto", k.account_id], ["versioni", strategieTesto(k.strategie)],
+             ["book", k.book_versione ? `v${k.book_versione}` : null], ["regole prop_eval", k.prop_eval_versione ? `v${k.prop_eval_versione}` : null],
+             ["acquisto", k.acquisto], ["dal → al", `${k.inizio ?? "—"} → ${k.fine ?? "…"}`],
+             ["trade (vinti)", k.trade != null ? `${k.trade} (${k.vinti ?? "—"})` : null], ["P&L lordo / netto", `${usd(k.pnl_lordo_usd)} / ${usd(k.pnl_netto_usd)}`],
+             ["costo / attivazione", `${usd(k.costo_usd)} / ${usd(k.attivazione_usd)}`], ["payout", usd(k.payout_usd)], ["nota", k.nota || null]] as [string, string | null][])
+            .filter(([, v]) => v).map(([l, v]) => (
+              <div key={l} className="flex gap-3"><span className="w-36 shrink-0 text-fg-muted">{l}</span><span className="font-mono text-fg">{v}</span></div>
+            ))}
+          <div className="pt-2"><Bottone onClick={() => setModifica(!modifica)}>{modifica ? "ANNULLA" : "AGGIORNA (VERSIONE NUOVA)"}</Bottone></div>
+          {modifica && <Aggiorna c={c} fatto={() => setModifica(false)} />}
+          <div className="pt-3 text-[11px] text-fg-muted">VERSIONI</div>
+          {[...c.versioni].reverse().map((v) => (
+            <div key={v.n} className="text-[11px]"><span className="font-mono text-fg">v{v.n}</span> <span className="text-fg-dim">{quando(v.creata_il)} · {v.autore}</span> · {v.nota}
+              <span className={cn("ml-1 font-mono", COLORE[v.corpo.esito])}>{v.corpo.esito}</span></div>
+          ))}
+        </div>
+        <div className="space-y-2">
+          <div className="text-[11px] text-fg-muted">FILE</div>
+          {c.file.map((f) => (
+            <div key={f.id} className="text-[11px]">
+              <a href={lab.fileConto(c.id, f.id)} target="_blank" rel="noreferrer" className="font-mono text-accent hover:underline">{f.nome}</a>
+              <span className="text-fg-dim"> · {f.tipo} · {(f.byte / 1024).toFixed(0)} kB · {quando(f.caricato_il)}</span>
+            </div>
+          ))}
+          <label className="inline-block cursor-pointer text-[11px] text-fg-muted hover:text-fg">
+            <input type="file" multiple className="hidden" onChange={(e) => e.target.files?.length && carica.mutate(e.target.files)} />
+            {carica.isPending ? "carico…" : "+ carica file (dashboard, ordini, log, report del grafico, note)"}
+          </label>
+          <Avvisi testi={[carica.isError ? (carica.error as Error).message : null]} />
+          {immagini.map((f) => (
+            <a key={f.id} href={lab.fileConto(c.id, f.id)} target="_blank" rel="noreferrer">
+              <img src={lab.fileConto(c.id, f.id)} alt={f.nome} className="mt-2 max-h-80 rounded border border-border" />
+            </a>
+          ))}
+        </div>
+      </div>
+    </Pannello>
+  );
+}
+
+function Aggiorna({ c, fatto }: { c: Conto; fatto: () => void }) {
+  const qc = useQueryClient();
+  const [k, setK] = useState<CorpoConto>(c.versione.corpo);
+  const [nota, setNota] = useState("");
+  const num = (x: string) => (x.trim() === "" ? null : Number(x.replace(",", ".")));
+  const campo = (l: string, chiave: keyof CorpoConto, tipo: "testo" | "numero" | "data" = "numero") => (
+    <label key={chiave} className="flex flex-col gap-1 text-[11px] text-fg-muted">{l}
+      <input type={tipo === "data" ? "date" : "text"} value={(k[chiave] as string | number | null) ?? ""}
+        onChange={(e) => setK({ ...k, [chiave]: tipo === "numero" ? num(e.target.value) : e.target.value || null })} className={input} />
+    </label>
+  );
+  const m = useMutation({
+    mutationFn: () => lab.aggiornaConto(c.id, { ...k, costo_usd: k.costo_usd ?? 0, attivazione_usd: k.attivazione_usd ?? 0,
+                                                 payout_usd: k.payout_usd ?? 0, nota: k.nota ?? "" }, nota, c.versione.n),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["lab-conto", c.id] }); qc.invalidateQueries({ queryKey: ["lab-conti"] }); fatto(); },
+  });
+  return (
+    <div className="space-y-2 rounded border border-border p-2">
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1 text-[11px] text-fg-muted">esito
+          <select value={k.esito} onChange={(e) => setK({ ...k, esito: e.target.value as CorpoConto["esito"] })} className={input}>
+            {ESITI_CONTO.map((x) => <option key={x}>{x}</option>)}
+          </select>
+        </label>
+        {campo("fine", "fine", "data")}
+        {campo("trade", "trade")}{campo("vinti", "vinti")}
+        {campo("P&L lordo $", "pnl_lordo_usd")}{campo("P&L netto $", "pnl_netto_usd")}
+        {campo("costo $", "costo_usd")}{campo("attivazione $", "attivazione_usd")}
+        {campo("payout $ (totale)", "payout_usd")}{campo("numero del conto", "account_id", "testo")}
+      </div>
+      <label className="flex flex-col gap-1 text-[11px] text-fg-muted">nota del conto
+        <input value={k.nota ?? ""} onChange={(e) => setK({ ...k, nota: e.target.value })} className={input} />
+      </label>
+      <label className="flex flex-col gap-1 text-[11px] text-fg-muted">cosa cambia (la nota della versione)
+        <input value={nota} onChange={(e) => setNota(e.target.value)} className={input} />
+      </label>
+      <div className="flex items-center gap-2">
+        <Bottone primo disabled={!nota.trim() || m.isPending} onClick={() => m.mutate()}>SALVA v{c.versione.n + 1}</Bottone>
+        <Avvisi testi={[m.isError ? (m.error as Error).message : null]} />
+      </div>
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { lab, quando } from "@/lib/lab";
 import { Bottone, Nota, Pannello } from "../gex/ui";
 import { Versioni } from "./Prop";
+import { Conti } from "./Conti";
 
 export function LiveVista({ apri, impostazioni }: { apri: (slug: string) => void; impostazioni: () => void }) {
   const vl = useQuery({ queryKey: ["lab-imp", "verifica_live", undefined], queryFn: () => lab.impostazione("verifica_live") });
@@ -20,10 +21,7 @@ export function LiveVista({ apri, impostazioni }: { apri: (slug: string) => void
           {vl.data && <span className="text-[11px] text-fg-dim">v{vl.data.versione} · {vl.data.autore} · {quando(vl.data.creata_il)} · {vl.data.nota}</span>}
         </div>
       </Pannello>
-      <Pannello titolo="CONTI">
-        <Nota>Il tracking dei conti live (saldo, posizioni, drawdown, avvisi) arriva con il collegamento a MultiCharts sul
-          VPS, lo stesso dei conti prop. Per ora nessun conto è aperto.</Nota>
-      </Pannello>
+      <Conti dest="live" />
     </div>
   );
 }

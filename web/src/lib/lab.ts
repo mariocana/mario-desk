@@ -161,6 +161,22 @@ export interface Destinazione {
   versioni: VoceDest[];
 }
 
+// i conti prop e live (lab/conti.py, 02/12/2026): un corpo versionato, l'ultima versione vale; i file nel DB
+export const ESITI_CONTO = ["aperto", "pass", "fail", "fail da confermare", "funded", "funded chiuso"] as const;
+export interface CorpoConto {
+  prop: string | null; prop_eval_versione: number | null; broker: string | null; account_id: string | null;
+  book_versione: number | null; strategie: { slug: string; micro: number }[]; acquisto: string | null; inizio: string | null;
+  fine: string | null; esito: (typeof ESITI_CONTO)[number]; costo_usd: number; attivazione_usd: number; trade: number | null;
+  vinti: number | null; pnl_lordo_usd: number | null; pnl_netto_usd: number | null; payout_usd: number; nota: string;
+}
+export interface VersioneConto { n: number; corpo: CorpoConto; nota: string; autore: string; creata_il: string }
+export interface FileConto { id: number; nome: string; tipo: string; sha256: string; byte: number; autore: string; caricato_il: string }
+export interface Conto { id: string; destinazione: string; autore: string; creato_il: string; versione: VersioneConto; versioni: VersioneConto[]; file: FileConto[] }
+export interface TotaliConti {
+  conti: number; aperti: number; decisi: number; passati: number; pass_rate: number | null; costo_usd: number;
+  attivazione_usd: number; payout_usd: number; guadagno_usd: number; pnl_netto_usd: number;
+}
+
 export interface ImpostazioneBreve { tipo: string; versione: number | null; creata_il: string | null; autore: string | null; nota: string | null; superata_da: string | null }
 export interface Impostazione { tipo: string; versione: number; corpo: Record<string, unknown>; nota: string; autore: string; creata_il: string; origine: string | null; hash: string; ha_origine_testo: boolean; origine_testo?: string }
 export interface Cambio { percorso: string; prima: unknown; dopo: unknown }
@@ -204,6 +220,17 @@ export const lab = {
   nuovaProva: (d: string, slug: string, micro: number) => post<Ingresso>(`/destinazioni/${d}/${encodeURIComponent(slug)}/prova`, { micro }),
   escludi: (d: string, slug: string, esclusa: boolean, nota: string) =>
     post<{ attiva: boolean; nota: string }>(`/destinazioni/${d}/${encodeURIComponent(slug)}/esclusione`, { esclusa, nota }),
+  conti: (d: string) => get<{ conti: (Omit<Conto, "versioni" | "file"> & { file: number; versioni: number })[]; totali: TotaliConti }>(`/conti?destinazione=${d}`),
+  conto: (id: string) => get<Conto>(`/conti/${encodeURIComponent(id)}`),
+  apriConto: (id: string, destinazione: string, corpo: Partial<CorpoConto>, nota: string) => post<Conto>("/conti", { id, destinazione, corpo, nota }),
+  aggiornaConto: (id: string, corpo: CorpoConto, nota: string, base_n: number) =>
+    post<Conto>(`/conti/${encodeURIComponent(id)}`, { corpo, nota, base_n }),
+  caricaFileConto: async (id: string, f: File) => {
+    const r = await fetch(`${BASE}/conti/${encodeURIComponent(id)}/file?nome=${encodeURIComponent(f.name)}`, { method: "POST", body: f });
+    if (!r.ok) throw new Error(`${r.status}: ${JSON.stringify((await r.json().catch(() => ({}))).detail ?? r.statusText)}`);
+    return (await r.json()) as FileConto;
+  },
+  fileConto: (id: string, fid: number) => `${BASE}/conti/${encodeURIComponent(id)}/file/${fid}`,
   impostazioni: () => get<{ impostazioni: ImpostazioneBreve[] }>("/impostazioni"),
   impostazione: (tipo: string, v?: number) => get<Impostazione>(`/impostazioni/${tipo}${v ? `?versione=${v}` : ""}`),
   versioni: (tipo: string) => get<{ versioni: Omit<Impostazione, "corpo">[] }>(`/impostazioni/${tipo}/versioni`),
