@@ -167,11 +167,21 @@ export interface CorpoConto {
   prop: string | null; prop_eval_versione: number | null; broker: string | null; account_id: string | null;
   book_versione: number | null; strategie: { slug: string; micro: number }[]; acquisto: string | null; inizio: string | null;
   fine: string | null; esito: (typeof ESITI_CONTO)[number]; costo_usd: number; attivazione_usd: number; trade: number | null;
-  vinti: number | null; pnl_lordo_usd: number | null; pnl_netto_usd: number | null; payout_usd: number; nota: string;
+  vinti: number | null; pnl_lordo_usd: number | null; pnl_netto_usd: number | null; payout_usd: number;
+  picco_usd?: number | null; nota: string;
 }
 export interface VersioneConto { n: number; corpo: CorpoConto; nota: string; autore: string; creata_il: string }
 export interface FileConto { id: number; nome: string; tipo: string; sha256: string; byte: number; autore: string; caricato_il: string }
 export interface Conto { id: string; destinazione: string; autore: string; creato_il: string; versione: VersioneConto; versioni: VersioneConto[]; file: FileConto[] }
+export interface DalVivo {
+  ts: string; equity: number | null; pnl_aperto: number | null; limite: number | null; distanza: number | null;
+  picco: number | null; mll: number | null; inizio_giorno: number | null; posizioni: { simbolo: string; qta: number }[] | null; avvisi_24h?: number;
+}
+export interface AvvisoSentinella { ts: string; account: string | null; conto: string | null; livello: string; codice: string; testo: string }
+export interface StatoSentinella {
+  configurata: boolean; battito: { ts: string; mercato_aperto: boolean; regole: string; righe_cattive?: number } | null;
+  avvisi: AvvisoSentinella[]; dal_vivo: Record<string, DalVivo>;
+}
 export interface TotaliConti {
   conti: number; aperti: number; decisi: number; passati: number; pass_rate: number | null; costo_usd: number;
   attivazione_usd: number; payout_usd: number; guadagno_usd: number; pnl_netto_usd: number;
@@ -220,7 +230,9 @@ export const lab = {
   nuovaProva: (d: string, slug: string, micro: number) => post<Ingresso>(`/destinazioni/${d}/${encodeURIComponent(slug)}/prova`, { micro }),
   escludi: (d: string, slug: string, esclusa: boolean, nota: string) =>
     post<{ attiva: boolean; nota: string }>(`/destinazioni/${d}/${encodeURIComponent(slug)}/esclusione`, { esclusa, nota }),
-  conti: (d: string) => get<{ conti: (Omit<Conto, "versioni" | "file"> & { file: number; versioni: number })[]; totali: TotaliConti }>(`/conti?destinazione=${d}`),
+  conti: (d: string) => get<{ conti: (Omit<Conto, "versioni" | "file"> & { file: number; versioni: number; dal_vivo: DalVivo | null })[]; totali: TotaliConti }>(`/conti?destinazione=${d}`),
+  sentinella: () => get<StatoSentinella>("/sentinella"),
+  storiaConto: (id: string) => get<{ foto: { ts: string; equity: number; limite: number | null; distanza: number | null }[]; avvisi: AvvisoSentinella[] }>(`/conti/${encodeURIComponent(id)}/sentinella`),
   conto: (id: string) => get<Conto>(`/conti/${encodeURIComponent(id)}`),
   apriConto: (id: string, destinazione: string, corpo: Partial<CorpoConto>, nota: string) => post<Conto>("/conti", { id, destinazione, corpo, nota }),
   aggiornaConto: (id: string, corpo: CorpoConto, nota: string, base_n: number) =>

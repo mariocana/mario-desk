@@ -3,7 +3,7 @@
 // posto di multicharts/live/conti.csv. Il collegamento a MultiCharts sul VPS (saldo dal vivo, avvisi) arriverà dopo.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ESITI_CONTO, lab, quando, type Conto, type CorpoConto } from "@/lib/lab";
+import { ESITI_CONTO, lab, quando, type Conto, type CorpoConto, type DalVivo } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella } from "../gex/ui";
 
@@ -15,6 +15,44 @@ const COLORE: Record<string, string> = {
 };
 const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs focus:border-accent focus:outline-none";
 const oggi = () => new Date().toISOString().slice(0, 10);
+const LIVELLO: Record<string, string> = { info: "text-fg-muted", attenzione: "text-amber-300", pericolo: "text-orange-400", sfondato: "text-red-400" };
+const minuti = (iso: string) => Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+const fa = (iso: string) => { const m = minuti(iso); return m < 1 ? "adesso" : m < 120 ? `${m} min fa` : `${Math.round(m / 60)} ore fa`; };
+
+// il dato dal vivo della sentinella: equity e distanza dal MLL (colorata sulla quota rimasta), vecchio se > 5 min
+function Vivo({ v, mll }: { v: DalVivo | null | undefined; mll?: number | null }) {
+  if (!v) return <span className="text-fg-dim">—</span>;
+  const q = v.distanza != null && mll ? v.distanza / mll : null;
+  const col = q == null ? "text-fg-muted" : q <= 0 ? "text-red-400" : q < 0.25 ? "text-orange-400" : q < 0.5 ? "text-amber-300" : "text-green-400";
+  return (
+    <span className={cn("font-mono", minuti(v.ts) > 5 && "opacity-50")} title={`foto ${quando(v.ts)}${v.limite != null ? ` · limite ${usd(v.limite)} · picco ${usd(v.picco)}` : ""}`}>
+      {usd(v.equity)}{v.distanza != null && <span className={col}> · MLL a {usd(v.distanza)}</span>}
+      <span className="text-[10px] text-fg-dim"> · {fa(v.ts)}{v.avvisi_24h ? ` · ${v.avvisi_24h} avvisi` : ""}</span>
+    </span>
+  );
+}
+
+function StatoSentinella() {
+  const s = useQuery({ queryKey: ["lab-sentinella"], queryFn: lab.sentinella, refetchInterval: 30_000 });
+  const x = s.data;
+  if (!x) return null;
+  const b = x.battito;
+  return (
+    <div className="space-y-1 text-[11px]">
+      <div className="text-fg-muted">
+        SENTINELLA ·{" "}
+        {!x.configurata ? <span className="text-fg-dim">non collegata a questo Lab (LAB_SENTINELLA)</span>
+          : !b ? <span className="text-fg-dim">nessun battito ricevuto: la sentinella sul VPS non è ancora partita</span>
+          : <span className={minuti(b.ts) > 5 ? "text-red-400" : "text-green-400"}>
+              ● battito {fa(b.ts)}{b.mercato_aperto ? " · mercato aperto" : " · mercato chiuso"}{b.regole ? ` · regole del ${quando(b.regole)}` : ""}
+            </span>}
+      </div>
+      {x.avvisi.slice(0, 5).map((a, i) => (
+        <div key={i} className={LIVELLO[a.livello] ?? "text-fg-muted"}>{quando(a.ts)} · {a.testo}</div>
+      ))}
+    </div>
+  );
+}
 const strategieTesto = (s: { slug: string; micro: number }[]) => s.map((x) => `${x.slug} ${x.micro}`).join(", ");
 const daTesto = (t: string) => t.split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
   const [slug, micro] = x.split(/\s+/);
@@ -34,6 +72,7 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
         <Bottone className="ml-auto" onClick={() => setNuovo(!nuovo)}>{nuovo ? "ANNULLA" : "APRI UN CONTO"}</Bottone>
       </h2>
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
+      <StatoSentinella />
       {nuovo && <NuovoConto dest={dest} fatto={(id) => { setNuovo(false); setAperto(id); }} />}
       {t && t.conti > 0 && (
         <Dati voci={[
@@ -46,7 +85,7 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
         ]} />
       )}
       <div className="rounded border border-border bg-bg-panel p-2">
-        <Tabella testa={["CONTO", "ESITO", dest === "prop" ? "PROP" : "BROKER", "VERSIONI", "DAL → AL", "TRADE", "P&L NETTO", "COSTO", "PAYOUT", "FILE"]}>
+        <Tabella testa={["CONTO", "ESITO", "DAL VIVO", dest === "prop" ? "PROP" : "BROKER", "VERSIONI", "DAL → AL", "TRADE", "P&L NETTO", "COSTO", "PAYOUT", "FILE"]}>
           {(q.data?.conti ?? []).map((x) => {
             const c = x.versione.corpo;
             return (
@@ -54,6 +93,7 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
                 className={cn("cursor-pointer hover:bg-bg-elevated", aperto === x.id && "bg-bg-elevated")}>
                 <td className="font-mono text-fg">{x.id}</td>
                 <td className={cn("font-mono", COLORE[c.esito])}>{c.esito}</td>
+                <td><Vivo v={x.dal_vivo} mll={x.dal_vivo?.mll} /></td>
                 <td className="font-mono">{c.prop ?? c.broker ?? "—"}</td>
                 <td className="text-[11px] text-fg-muted">{strategieTesto(c.strategie)}{c.book_versione ? ` · book v${c.book_versione}` : ""}</td>
                 <td className="whitespace-nowrap text-fg-muted">{c.inizio ?? "—"} → {c.fine ?? "…"}</td>
@@ -168,6 +208,7 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
             ))}
           <div className="pt-2"><Bottone onClick={() => setModifica(!modifica)}>{modifica ? "ANNULLA" : "AGGIORNA (VERSIONE NUOVA)"}</Bottone></div>
           {modifica && <Aggiorna c={c} fatto={() => setModifica(false)} />}
+          <AvvisiConto id={c.id} />
           <div className="pt-3 text-[11px] text-fg-muted">VERSIONI</div>
           {[...c.versioni].reverse().map((v) => (
             <div key={v.n} className="text-[11px]"><span className="font-mono text-fg">v{v.n}</span> <span className="text-fg-dim">{quando(v.creata_il)} · {v.autore}</span> · {v.nota}
@@ -226,7 +267,8 @@ function Aggiorna({ c, fatto }: { c: Conto; fatto: () => void }) {
         {campo("trade", "trade")}{campo("vinti", "vinti")}
         {campo("P&L lordo $", "pnl_lordo_usd")}{campo("P&L netto $", "pnl_netto_usd")}
         {campo("costo $", "costo_usd")}{campo("attivazione $", "attivazione_usd")}
-        {campo("payout $ (totale)", "payout_usd")}{campo("numero del conto", "account_id", "testo")}
+        {campo("payout $ (totale)", "payout_usd")}{campo("numero del conto (Rithmic)", "account_id", "testo")}
+        {campo("picco del trailing $ (se va corretto)", "picco_usd")}
       </div>
       <label className="flex flex-col gap-1 text-[11px] text-fg-muted">nota del conto
         <input value={k.nota ?? ""} onChange={(e) => setK({ ...k, nota: e.target.value })} className={input} />
@@ -238,6 +280,19 @@ function Aggiorna({ c, fatto }: { c: Conto; fatto: () => void }) {
         <Bottone primo disabled={!nota.trim() || m.isPending} onClick={() => m.mutate()}>SALVA v{c.versione.n + 1}</Bottone>
         <Avvisi testi={[m.isError ? (m.error as Error).message : null]} />
       </div>
+    </div>
+  );
+}
+
+function AvvisiConto({ id }: { id: string }) {
+  const s = useQuery({ queryKey: ["lab-conto-sent", id], queryFn: () => lab.storiaConto(id), refetchInterval: 60_000 });
+  const x = s.data;
+  if (!x || (!x.foto.length && !x.avvisi.length)) return null;
+  const ultima = x.foto[x.foto.length - 1];
+  return (
+    <div className="pt-3 text-[11px]">
+      <div className="text-fg-muted">DALLA SENTINELLA · {x.foto.length} foto{ultima ? ` · l'ultima ${fa(ultima.ts)}: ${usd(ultima.equity)}${ultima.distanza != null ? `, MLL a ${usd(ultima.distanza)}` : ""}` : ""}</div>
+      {x.avvisi.slice(0, 10).map((a, i) => <div key={i} className={LIVELLO[a.livello] ?? "text-fg-muted"}>{quando(a.ts)} · {a.testo}</div>)}
     </div>
   );
 }
