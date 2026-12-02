@@ -29,23 +29,21 @@ async function chiama<T>(metodo: string, percorso: string, corpo?: unknown): Pro
 const get = <T,>(p: string) => chiama<T>("GET", p);
 const post = <T,>(p: string, corpo: unknown = {}) => chiama<T>("POST", p, corpo);
 
-export type Stato = "IDEA" | "TESTING" | "VALIDATED" | "LIVE" | "DEBUNKED";
-
 // Un'idea è quello che non è mai arrivato a una SPEC (nata, ipotesi, critica, misura): aperta o chiusa, è il
 // lavoro di /ricerca. Dalla SPEC in poi è una strategia. Nel DB sono la stessa tabella: cambia solo la vista.
 export const PASSI_IDEA = ["nata", "ipotesi", "critica", "misurata"];
 export const eIdea = (s: { passo: string }) => PASSI_IDEA.includes(s.passo);
 
+// Dal 02/12/2026 una strategia non ha uno stato di giudizio (niente VALIDATED, LIVE, verifiche): la costruzione
+// finisce all'OOS e restano i fatti (il passo, uccisa, ferma) e i numeri. Dove gira lo dicono i tab Prop e Live.
 export interface StatoStrategia {
-  stato: Stato;
   passo: string;
-  uccisa: { passo: string; ts: string } | null;
+  // uccisa da Mario nel Lab, o al cimitero di lab.py (storico)
+  uccisa: { passo: string; ts: string; da: "Lab" | "lab.py" } | null;
   verdetti: Record<string, string>;
   cimitero: string | null;
   repliche: Record<string, string>;
   ferma: string[];
-  // pipeline generale: la verifica prop (passa / non passa / null = da verificare) e live (per ora sempre null)
-  verifiche: { prop: string | null; prop_via: string | null; live: string | null };
   // fase 8: le strategie di lab.py importate (catena storico): stadi e verdetti sono di lab.py
   storico: { nome: string; stadi: Record<string, string>; origine: { file: string; commit: { ultimo: string } | null } } | null;
 }
@@ -56,6 +54,19 @@ export interface Numeri {
   max_dd?: number; giorno_peggiore?: number; trade_al_giorno?: number; dal?: string; al?: string;
   anni?: Record<string, number>; report_id?: number;
 }
+
+// Strategie e versioni (01/12/2026): una riga del Lab è una VERSIONE; la strategia è la radice della famiglia
+// (madre). Gli input vengono dal report rappresentativo; nome, sessione e fuso dalla scheda della versione.
+export interface Versione {
+  strategia: string; strategia_titolo: string; nome: string;
+  grafico: { simbolo: string | null; timeframe: string | null; sessione: string | null; fuso: string | null };
+  input: Record<string, string>; input_da: string | null;
+  scheda: { n: number; nome: string | null; sessione: string | null; fuso: string | null; nota: string | null; autore: string; creata_il: string } | null;
+  versioni?: { slug: string; nome: string }[];        // solo nel dettaglio: le versioni della stessa strategia
+}
+
+// il book di una prop (impostazione `book`)
+export interface Book { prop: string; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number }[] }
 
 export interface Strategia extends StatoStrategia {
   slug: string;
@@ -69,6 +80,7 @@ export interface Strategia extends StatoStrategia {
   perimetro_versione: number | null;
   nata_il: string;
   numeri: Partial<Record<"s1" | "is" | "oos", Numeri>> | null;   // i report rappresentativi (null per l'agente)
+  versione: Versione;
 }
 
 export interface VersioneDoc { versione: number; sha256: string; autore: string; creato_il: string }
@@ -157,8 +169,9 @@ export const lab = {
   nuovaRun: (slug: string, tipo: string, parametri: Record<string, unknown>) =>
     post<Run>(`/strategie/${encodeURIComponent(slug)}/run`, { tipo, parametri }),
   giudizi: (slug: string) => get<{ giudizi: Giudizio[] }>(`/strategie/${encodeURIComponent(slug)}/giudizi`),
-  live: (slug: string, attiva: boolean, nota: string) =>
-    post<StatoStrategia>(`/strategie/${encodeURIComponent(slug)}/live`, { attiva, nota }),
+  scheda: (slug: string, x: { nome: string; sessione: string; fuso: string; nota: string }) =>
+    chiama<Versione>("PUT", `/strategie/${encodeURIComponent(slug)}/versione`, x),
+  book: () => get<Impostazione & { corpo: Book }>("/impostazioni/book"),
   verbale: (id: number, esito: string | null, nota: string) =>
     post<Giudizio>(`/giudizi/${id}/verbale`, { esito: esito || null, nota: nota || null }),
   exportDove: () => get<{ cartella: string | null; montata: boolean }>("/export"),
@@ -180,7 +193,6 @@ export const lab = {
 export const quando = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" }) : "—";
 
-export const COLORE_STATO: Record<string, string> = {
-  IDEA: "text-fg-muted", TESTING: "text-sky-300", VALIDATED: "text-green-400", LIVE: "text-accent",
-  DEBUNKED: "text-red-400",
-};
+// i passi della costruzione, in ordine (lab/strategie.py PASSI): per filtrare e ordinare
+export const PASSI = ["nata", "ipotesi", "critica", "misurata", "spec", "spec bloccata", "codice", "s1", "is", "oos", "book"];
+export const indicePasso = (p: string) => PASSI.indexOf(p);

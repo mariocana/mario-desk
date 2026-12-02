@@ -1,9 +1,9 @@
 // Il simulatore delle prop (lab/simulatore.py): scegli le strategie (un report ciascuna: l'OOS se c'è), i micro,
 // le prop e una finestra; il Lab fa girare book_sim (e funded_sim, se chiesto) in background e salva il
-// risultato. Non è un verdetto: non cambia lo stato di nessuna strategia.
+// risultato. Non è un verdetto: non cambia niente delle strategie.
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { COLORE_STATO, lab, quando, type PropSim, type Simulazione, type Strategia } from "@/lib/lab";
+import { lab, quando, type PropSim, type Simulazione, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella } from "../gex/ui";
 
@@ -47,11 +47,10 @@ function Modulo({ onFatta }: { onFatta: (id: number) => void }) {
   const sezioni = Object.keys((pf.data?.corpo.programmi ?? {}) as Record<string, unknown>);
   const propDefault = ((vp.data?.corpo.gate_marginale ?? {}) as { prop?: string }).prop;
   const props = prop ?? (propDefault ? [propDefault] : []);
-  // le strategie con un report IS o OOS; prima quelle vive
-  const ordine = ["LIVE", "VALIDATED", "TESTING", "DEBUNKED", "IDEA"];
+  // le versioni con un report IS o OOS; prima le vive, poi per strategia
   const conReport = useMemo(() => (st.data?.strategie ?? [])
     .filter((s) => s.numeri?.oos?.n || s.numeri?.is?.n)
-    .sort((a, b) => ordine.indexOf(a.stato) - ordine.indexOf(b.stato) || a.slug.localeCompare(b.slug)), [st.data]);
+    .sort((a, b) => Number(!!a.uccisa) - Number(!!b.uccisa) || a.slug.localeCompare(b.slug)), [st.data]);
   const viste = conReport.filter((s) => !cerca || s.slug.includes(cerca.toLowerCase()) || s.titolo.toLowerCase().includes(cerca.toLowerCase()));
   const scelti = conReport.filter((s) => scelte[s.slug]);
 
@@ -84,7 +83,8 @@ function Modulo({ onFatta }: { onFatta: (id: number) => void }) {
               <label key={s.slug} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs hover:bg-bg-elevated">
                 <input type="checkbox" checked={!!scelte[s.slug]} onChange={() => attiva(s)} />
                 <span className="font-mono text-fg">{s.slug}</span>
-                <span className={cn("font-mono text-[10px]", COLORE_STATO[s.stato])}>{s.stato}</span>
+                {s.versione && <span className="text-[10px] text-fg-muted">{s.versione.strategia_titolo} · {s.versione.nome}</span>}
+                {s.uccisa && <span className="font-mono text-[10px] text-red-400">uccisa</span>}
                 <span className="ml-auto font-mono text-[10px] text-fg-dim">
                   {s.numeri?.oos?.n ? `OOS ${s.numeri.oos.n} trade · PF ${s.numeri.oos.pf?.toFixed(2) ?? "—"}` : `IS ${s.numeri?.is?.n} trade`}
                 </span>

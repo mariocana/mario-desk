@@ -1,8 +1,9 @@
-// La pagina di una strategia: riepilogo e stato, i numeri (come il "representative run" del Lab Terminal: IS e
+// La pagina di una versione (dal 02/12/2026 senza stato di giudizio: passo, uccisa, ferma; dove gira lo dicono i
+// tab Prop e Live): riepilogo, i numeri (come il "representative run" del Lab Terminal: IS e
 // OOS, anno per anno, equity), documenti, codice, report, run del motore, giudizi e verbali, cronologia.
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { COLORE_STATO, eIdea, lab, quando, type DettaglioStrategia, type Giudizio, type Numeri, type Run } from "@/lib/lab";
+import { eIdea, lab, quando, type DettaglioStrategia, type Giudizio, type Numeri, type Run } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella } from "../gex/ui";
 import { Equity } from "./Equity";
@@ -18,22 +19,24 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <Bottone onClick={indietro}>← STRATEGIE</Bottone>
-        <h2 className="font-mono text-sm text-fg">{slug}</h2>
-        {s && <span className={cn("font-mono text-xs", COLORE_STATO[s.stato])}>{s.stato}</span>}
+        <h2 className="font-mono text-sm text-fg">
+          {s ? <>{s.versione.strategia_titolo} <span className="text-accent">· versione {s.versione.nome}</span> <span className="text-fg-dim">({slug})</span></> : slug}
+        </h2>
+        {s && (s.uccisa
+          ? <span className="font-mono text-xs text-red-400">UCCISA</span>
+          : <span className="font-mono text-xs text-fg-muted">passo {s.passo}</span>)}
         {s && <Verdetti s={s} />}
-        {s && <InLive s={s} />}
       </div>
       <Avvisi testi={[
         q.isError ? (q.error as Error).message : null,
         s?.storico ? `Storico di lab.py (${s.storico.nome}, ${s.storico.origine.file}${s.storico.origine.commit ? " @ " + s.storico.origine.commit.ultimo : ""}). `
-          + `Stadi ${Object.entries(s.storico.stadi).map(([k, e]) => `${k}=${e}`).join(" ")}. Lo stato e i verdetti sono di lab.py, non del Lab; `
+          + `Stadi ${Object.entries(s.storico.stadi).map(([k, e]) => `${k}=${e}`).join(" ")}. I verdetti sono di lab.py, non del Lab; `
           + "è un archivio in sola lettura: un nuovo tentativo è un'idea nuova con madre." : null,
         s?.cimitero ? `Al cimitero di lab.py: la fase ${s.cimitero} non è passata. Riaprirla è un'ipotesi nuova, con madre.` : null,
-        s && !s.storico && !s.uccisa && s.verdetti.oos === "valido" && !s.verifiche.prop
-          ? "Costruita: manca la verifica prop (via A da sola, oppure contro il book). La verifica live non è ancora attiva." : null,
-        s && !s.storico && !s.uccisa && s.verifiche.prop === "non passa"
-          ? "La verifica prop non passa. La strategia resta dov'è: la uccidi tu, se vuoi." : null,
-        s?.uccisa ? `Uccisa al passo ${s.uccisa.passo} il ${quando(s.uccisa.ts)}.` : null,
+        s && !s.storico && !s.uccisa && s.verdetti.oos === "valido"
+          ? "Costruita: l'OOS è fatto. Se e dove gira (book prop, portafoglio live) si decide nei tab Prop e Live." : null,
+        s?.uccisa && !s.cimitero ? (s.uccisa.da === "lab.py" ? "Uccisa in lab.py: nello storico è DEBUNKED."
+          : `Uccisa al passo ${s.uccisa.passo} il ${quando(s.uccisa.ts)}.`) : null,
         s?.ferma.length ? `Ferma: la replica in MultiCharts di ${s.ferma.join(", ")} non regge. Finché non si capisce la differenza, la strategia non va avanti.` : null,
       ]} />
       {s && (
@@ -44,6 +47,7 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
             [s.madre ? <button className="text-accent" onClick={() => apri(s.madre!)}>{s.madre}</button> : "—", "madre"],
             [s.perimetro_versione ? `v${s.perimetro_versione}` : "—", "perimetro alla nascita"],
           ]} />
+          <VersioneVista s={s} apri={apri} />
           <NumeriVista s={s} />
           <Documenti s={s} />
           <CodiceVista s={s} />
@@ -54,6 +58,65 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
         </>
       )}
     </div>
+  );
+}
+
+// La versione: di quale strategia, le sorelle, il grafico e gli input (dal report rappresentativo). Nome, sessione
+// e fuso non stanno nei report: li scrive Mario, e ogni modifica è una riga nuova
+function VersioneVista({ s, apri }: { s: DettaglioStrategia; apri: (slug: string) => void }) {
+  const qc = useQueryClient();
+  const v = s.versione;
+  const [modifica, setModifica] = useState(false);
+  const [f, setF] = useState({ nome: "", sessione: "", fuso: "", nota: "" });
+  const salva = useMutation({
+    mutationFn: () => lab.scheda(s.slug, f),
+    onSuccess: () => { setModifica(false); qc.invalidateQueries({ queryKey: ["lab-strategia"] }); qc.invalidateQueries({ queryKey: ["lab-strategie"] }); },
+  });
+  const inizia = () => { setF({ nome: v.scheda?.nome ?? v.nome, sessione: v.grafico.sessione ?? "", fuso: v.grafico.fuso ?? "", nota: "" }); setModifica(true); };
+  const input = Object.entries(v.input);
+  const campo = "rounded border border-border bg-bg px-2 py-1 text-xs focus:border-accent focus:outline-none";
+  return (
+    <Pannello titolo={<span>VERSIONE <span className="text-fg-dim">· {v.strategia_titolo}</span></span>}>
+      <div className="mb-3 flex flex-wrap items-center gap-1">
+        <span className="mr-1 text-[11px] text-fg-dim">versioni della strategia:</span>
+        {(v.versioni ?? []).map((x) => (
+          <button key={x.slug} onClick={() => x.slug !== s.slug && apri(x.slug)}
+            className={cn("rounded border px-2 py-0.5 font-mono text-[11px]",
+              x.slug === s.slug ? "border-accent bg-bg-elevated text-fg" : "border-border text-fg-muted hover:text-fg")}>
+            {x.nome}
+          </button>
+        ))}
+        {!modifica && <Bottone className="ml-auto" onClick={inizia}>MODIFICA NOME E GRAFICO</Bottone>}
+      </div>
+      {modifica ? (
+        <div className="mb-3 space-y-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <Campo etichetta="nome della versione"><input value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} className={cn(campo, "w-32")} /></Campo>
+            <Campo etichetta="sessione del grafico"><input value={f.sessione} onChange={(e) => setF({ ...f, sessione: e.target.value })} placeholder="RTH, Globex, 24/7" className={cn(campo, "w-56")} /></Campo>
+            <Campo etichetta="fuso del grafico"><input value={f.fuso} onChange={(e) => setF({ ...f, fuso: e.target.value })} placeholder="Exchange (CT)" className={cn(campo, "w-56")} /></Campo>
+            <Campo etichetta="nota"><input value={f.nota} onChange={(e) => setF({ ...f, nota: e.target.value })} className={cn(campo, "w-64")} /></Campo>
+            <Bottone primo disabled={salva.isPending} onClick={() => salva.mutate()}>SALVA</Bottone>
+            <Bottone onClick={() => setModifica(false)}>ANNULLA</Bottone>
+          </div>
+          <Avvisi testi={[salva.isError ? (salva.error as Error).message : null]} />
+        </div>
+      ) : (
+        <Dati voci={[
+          [v.grafico.simbolo ?? "—", "simbolo"], [v.grafico.timeframe ?? "—", "timeframe"],
+          [v.grafico.sessione ?? <span className="text-amber-400">da scrivere</span>, "sessione"],
+          [v.grafico.fuso ?? <span className="text-amber-400">da scrivere</span>, "fuso"],
+          [v.scheda ? `${v.scheda.autore} · ${quando(v.scheda.creata_il)}` : "—", "scheda"],
+        ]} />
+      )}
+      {input.length > 0 ? (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-0.5 font-mono text-[11px] sm:grid-cols-3 lg:grid-cols-4">
+            {input.map(([k, x]) => <div key={k} className="flex justify-between gap-2 border-b border-border/50"><span className="text-fg-muted">{k}</span><span className="text-fg">{x}</span></div>)}
+          </div>
+          <Nota>Input del report {v.input_da}: sono quelli da mettere sul grafico in MultiCharts. Nel file del codice i default possono essere quelli di un'altra versione.</Nota>
+        </>
+      ) : <Nota>Nessun report: gli input arrivano col primo report di questa versione.</Nota>}
+    </Pannello>
   );
 }
 
@@ -109,31 +172,6 @@ function Blocco({ fase, m, nome }: { fase: string; m: Numeri; nome?: string }) {
 }
 
 // In live la mette Mario, solo se una verifica è passata; e la toglie quando vuole (per esempio se cambia il book)
-function InLive({ s }: { s: DettaglioStrategia }) {
-  const qc = useQueryClient();
-  const [nota, setNota] = useState("");
-  const [aperto, setAperto] = useState(false);
-  const live = s.stato === "LIVE";
-  const m = useMutation({
-    mutationFn: () => lab.live(s.slug, !live, nota),
-    onSuccess: () => { setAperto(false); setNota(""); qc.invalidateQueries({ queryKey: ["lab-strategia", s.slug] }); qc.invalidateQueries({ queryKey: ["lab-strategie"] }); },
-  });
-  if (s.storico || s.uccisa || (!live && s.verifiche.prop !== "passa")) return null;
-  return (
-    <span className="ml-auto flex items-center gap-2">
-      {aperto && (
-        <input value={nota} onChange={(e) => setNota(e.target.value)} placeholder={live ? "perché esce" : "perché entra (micro, book)"}
-          className="w-72 rounded border border-border bg-bg px-2 py-1 text-xs focus:border-accent focus:outline-none" />
-      )}
-      <Bottone primo={aperto} disabled={m.isPending || (aperto && !nota.trim())}
-        onClick={() => (aperto ? m.mutate() : setAperto(true))}>
-        {live ? "TOGLI DAL LIVE" : "METTI IN LIVE"}
-      </Bottone>
-      {m.isError && <span className="text-[11px] text-red-400">{(m.error as Error).message}</span>}
-    </span>
-  );
-}
-
 function Documenti({ s }: { s: DettaglioStrategia }) {
   const tipi = Object.keys(s.documenti);
   const [tipo, setTipo] = useState(tipi.includes("spec") ? "spec" : tipi[0]);

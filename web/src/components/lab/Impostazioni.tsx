@@ -11,13 +11,14 @@ const NOMI: Record<string, string> = {
   perimetro: "Perimetro della ricerca", pipeline: "Pipeline: la costruzione", verifica_prop: "Verifica prop",
   verifica_live: "Verifica live (bozza)", prop_eval: "Prop: regole delle eval", prop_funded: "Prop: regole dei funded",
   pipeline_prop: "Pipeline prop (superata)", pipeline_live: "Pipeline live (superata)",
+  book: "Book della prop",
 };
 const fmt = (x: unknown) => (x === "(assente)" ? <span className="text-fg-dim">assente</span> : JSON.stringify(x));
 
-export function Impostazioni() {
+export function Impostazioni({ iniziale }: { iniziale?: string }) {
   const qc = useQueryClient();
   const el = useQuery({ queryKey: ["lab-imp"], queryFn: lab.impostazioni });
-  const [tipo, setTipo] = useState("perimetro");
+  const [tipo, setTipo] = useState(iniziale ?? "perimetro");
   const [v, setV] = useState<number | undefined>();
   const cur = useQuery({ queryKey: ["lab-imp", tipo, v], queryFn: () => lab.impostazione(tipo, v) });
   const storia = useQuery({ queryKey: ["lab-imp-storia", tipo], queryFn: () => lab.versioni(tipo) });

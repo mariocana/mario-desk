@@ -1,21 +1,27 @@
 // L'elenco delle strategie (dalla SPEC in poi) e, a parte, delle idee (mai arrivate a una SPEC: il lavoro di
-// /ricerca, aperte o chiuse), con lo stato calcolato dagli eventi del Lab.
-import { useMemo, useState } from "react";
+// /ricerca, aperte o chiuse). Dal 02/12/2026 nessuno stato di giudizio: la costruzione finisce all'OOS e restano il
+// passo, uccisa o viva, ferma, e i numeri di IS e OOS, ordinabili. Dove gira una versione (book prop, portafoglio
+// live) lo dicono i tab Prop e Live, non questa lista. Le strategie sono raggruppate: una strategia (il codice, la
+// radice della famiglia) e sotto le sue versioni.
+import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { COLORE_STATO, eIdea, lab, quando, type Numeri, type Strategia } from "@/lib/lab";
+import { eIdea, indicePasso, lab, quando, type Numeri, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Scelta, Tabella } from "../gex/ui";
 
-const STATI = ["IDEA", "TESTING", "VALIDATED", "LIVE", "DEBUNKED"] as const;
 type Gruppo = "strategie" | "idee";
-// gli stati che hanno senso in ciascun gruppo, e quelli accesi all'inizio
-const STATI_DI: Record<Gruppo, readonly string[]> = { strategie: ["TESTING", "VALIDATED", "LIVE", "DEBUNKED"], idee: ["IDEA", "DEBUNKED"] };
-const ACCESI: Record<Gruppo, string[]> = { strategie: ["TESTING", "VALIDATED", "LIVE"], idee: ["IDEA", "DEBUNKED"] };
-// la costruzione (s1 la meccanica, is e oos validi) e le verifiche (prop, live). Per lo storico la verifica prop
-// è il book di lab.py
+type Vita = "vive" | "uccise";
+const ACCESE: Record<Gruppo, Vita[]> = { strategie: ["vive"], idee: ["vive", "uccise"] };
+const NOME_VITA: Record<Gruppo, Record<Vita, string>> = { strategie: { vive: "VIVE", uccise: "UCCISE" }, idee: { vive: "APERTE", uccise: "CHIUSE" } };
+// fin dove è arrivata la costruzione
+const PASSO_MIN: Record<string, [string, number]> = {
+  "": ["ogni passo", -1], oos: ["OOS fatto", indicePasso("oos")], is: ["almeno l'IS", indicePasso("is")],
+  s1: ["almeno lo s1", indicePasso("s1")],
+};
+// la costruzione: s1 la meccanica, IS e OOS validi
 const COSTRUZIONE = ["s1", "is", "oos"];
 
-export function Verdetti({ s }: { s: Pick<Strategia, "verdetti" | "ferma" | "verifiche"> }) {
+export function Verdetti({ s }: { s: Pick<Strategia, "verdetti" | "ferma"> }) {
   const badge = (nome: string, e: string | null | undefined, titolo: string, ferma = false) => (
     <span key={nome} title={titolo}
       className={cn("rounded px-1", !e ? "text-fg-dim" : e === "passa" || e === "valido" ? "bg-green-950 text-green-300" : "bg-red-950 text-red-300",
@@ -23,16 +29,25 @@ export function Verdetti({ s }: { s: Pick<Strategia, "verdetti" | "ferma" | "ver
       {nome}
     </span>
   );
-  const prop = s.verifiche?.prop ?? s.verdetti.prop ?? s.verdetti.book;
   return (
     <span className="flex items-center gap-1 font-mono text-[10px]">
       {COSTRUZIONE.map((f) => badge(f.toUpperCase(), s.verdetti[f], s.verdetti[f] ? `${f}: ${s.verdetti[f]}` : `${f}: nessun verdetto`, s.ferma.includes(f)))}
-      <span className="text-fg-dim">│</span>
-      {badge("PROP", prop, prop ? `verifica prop: ${prop}${s.verifiche?.prop_via ? ` (${s.verifiche.prop_via === "book" ? "con il book" : "da sola, via A"})` : ""}` : "verifica prop: da fare")}
-      {badge("LIVE", s.verifiche?.live, "verifica live: non ancora attiva")}
     </span>
   );
 }
+
+// le colonne ordinabili: [fase, campo]
+type Col = { fase: "is" | "oos"; campo: "n" | "trade_al_giorno" | "pf" | "win" | "t" };
+const COLONNE: [string, Col][] = [
+  ["IS: N", { fase: "is", campo: "n" }], ["TR/G", { fase: "is", campo: "trade_al_giorno" }], ["PF", { fase: "is", campo: "pf" }],
+  ["WIN", { fase: "is", campo: "win" }], ["t", { fase: "is", campo: "t" }], ["OOS: N", { fase: "oos", campo: "n" }],
+  ["PF", { fase: "oos", campo: "pf" }], ["WIN", { fase: "oos", campo: "win" }], ["t", { fase: "oos", campo: "t" }],
+];
+const valore = (s: Strategia, c: Col) => {
+  const m = c.fase === "is" ? s.numeri?.is ?? s.numeri?.s1 : s.numeri?.oos;
+  const x = m?.n ? m[c.campo] : undefined;
+  return typeof x === "number" ? x : null;
+};
 
 const f2 = (x: number | null | undefined, d = 2) => (x == null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const pc = (x: number | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
@@ -82,21 +97,66 @@ function Esporta() {
 export function Strategie({ apri }: { apri: (slug: string) => void }) {
   const q = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie, refetchInterval: 30_000 });
   const [gruppo, setGruppo] = useState<Gruppo>("strategie");
-  const [stati, setStati] = useState<Set<string>>(new Set(ACCESI.strategie));
+  const [vita, setVita] = useState<Set<Vita>>(new Set(ACCESE.strategie));
+  const [passoMin, setPassoMin] = useState("");
   const [catena, setCatena] = useState("lavoro");
   const [cerca, setCerca] = useState("");
+  const [ordina, setOrdina] = useState<{ i: number; giu: boolean } | null>(null);
   const tutte = q.data?.strategie ?? [];
   // "lavoro" = il registro e lo storico di lab.py (fase 8); la catena prova resta a parte
   const nella = (c: string) => !catena || (catena === "lavoro" ? c !== "prova" : c === catena);
   const nelGruppo = (s: Strategia, g: Gruppo) => (g === "idee") === eIdea(s) && nella(s.catena);
+  const vitaDi = (s: Strategia): Vita => (s.uccisa ? "uccise" : "vive");
   const perGruppo = useMemo(() => ({ strategie: tutte.filter((x) => nelGruppo(x, "strategie")).length,
                                      idee: tutte.filter((x) => nelGruppo(x, "idee")).length }), [tutte, catena]);
-  const conta = useMemo(() => Object.fromEntries(STATI.map((s) => [s, tutte.filter((x) => x.stato === s && nelGruppo(x, gruppo)).length])), [tutte, catena, gruppo]);
-  const scegli = (g: Gruppo) => { setGruppo(g); setStati(new Set(ACCESI[g])); };
+  const conta = useMemo(() => ({ vive: tutte.filter((x) => nelGruppo(x, gruppo) && !x.uccisa).length,
+                                 uccise: tutte.filter((x) => nelGruppo(x, gruppo) && !!x.uccisa).length }), [tutte, catena, gruppo]);
+  const scegli = (g: Gruppo) => { setGruppo(g); setVita(new Set(ACCESE[g])); setOrdina(null); };
   const viste = tutte
-    .filter((s) => stati.has(s.stato) && nelGruppo(s, gruppo))
-    .filter((s) => !cerca || `${s.slug} ${s.titolo}`.toLowerCase().includes(cerca.toLowerCase()))
+    .filter((s) => vita.has(vitaDi(s)) && nelGruppo(s, gruppo))
+    .filter((s) => gruppo === "idee" || indicePasso(s.passo) >= PASSO_MIN[passoMin][1])
+    .filter((s) => !cerca || `${s.slug} ${s.titolo} ${s.versione?.strategia_titolo ?? ""} ${s.versione?.nome ?? ""}`.toLowerCase().includes(cerca.toLowerCase()))
     .sort((a, b) => b.nata_il.localeCompare(a.nata_il));
+  // ordinate per una colonna dei numeri: una lista sola, senza gruppi; chi non ha il numero va in fondo
+  const ordinate = ordina && [...viste].sort((a, b) => {
+    const [x, y] = [valore(a, COLONNE[ordina.i][1]), valore(b, COLONNE[ordina.i][1])];
+    if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+    return ordina.giu ? y - x : x - y;
+  });
+  // strategie e versioni: le versioni visibili raggruppate per strategia (la radice della famiglia), la strategia
+  // con la versione più recente prima; dentro, le versioni in ordine di nascita
+  const famiglie = useMemo(() => {
+    const m = new Map<string, Strategia[]>();
+    for (const s of viste) {
+      const k = s.versione?.strategia ?? s.slug;
+      m.set(k, [...(m.get(k) ?? []), s]);
+    }
+    return [...m.entries()].map(([k, vv]) => ({ k, vv: [...vv].sort((a, b) => a.nata_il.localeCompare(b.nata_il)) }));
+  }, [viste]);
+  const versioniDi = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const s of tutte) if (nelGruppo(s, "strategie")) { const k = s.versione?.strategia ?? s.slug; m[k] = (m[k] ?? 0) + 1; }
+    return m;
+  }, [tutte, catena]);
+  // un clic: dal più alto; due: dal più basso; tre: di nuovo per strategia
+  const clicColonna = (i: number) => setOrdina((o) => (!o || o.i !== i ? { i, giu: true } : o.giu ? { i, giu: false } : null));
+  const testaNumeri: ReactNode[] = COLONNE.map(([nome], i) => (
+    <button key={i} onClick={() => clicColonna(i)} title="ordina"
+      className={cn("font-mono hover:text-fg", ordina?.i === i && "text-accent")}>
+      {nome}{ordina?.i === i ? (ordina.giu ? " ↓" : " ↑") : ""}
+    </button>
+  ));
+  type Riga = { s: Strategia; testa: string | null; figlia: boolean };
+  const righe: Riga[] = gruppo === "idee" ? viste.map((s) => ({ s, testa: null, figlia: false }))
+    : ordinate ? ordinate.map((s) => ({ s, testa: null, figlia: false }))
+    : famiglie.flatMap((f) => {
+      const tot = versioniDi[f.k] ?? f.vv.length;
+      const titolo = f.vv[0].versione?.strategia_titolo ?? f.vv[0].titolo;
+      return tot > 1
+        ? [{ s: f.vv[0], testa: `${titolo} · ${tot} versioni${f.vv.length < tot ? ` (${f.vv.length} con questi filtri)` : ""}`, figlia: false },
+           ...f.vv.map((s) => ({ s, testa: null, figlia: true }))]
+        : f.vv.map((s) => ({ s, testa: null, figlia: false }));
+    });
 
   return (
     <section className="space-y-3">
@@ -109,18 +169,25 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
           </button>
         ))}
         <span className="ml-2 text-[11px] text-fg-dim">
-          {gruppo === "strategie" ? "dalla SPEC in poi" : "mai arrivate a una SPEC: il lavoro di /ricerca, aperte e chiuse"}
+          {gruppo === "strategie" ? "dalla SPEC in poi: la costruzione finisce all'OOS; dove gira lo dicono Prop e Live"
+            : "mai arrivate a una SPEC: il lavoro di /ricerca, aperte e chiuse"}
         </span>
         <Esporta />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {STATI_DI[gruppo].map((s) => (
-          <button key={s} onClick={() => setStati((x) => { const n = new Set(x); n.has(s) ? n.delete(s) : n.add(s); return n; })}
+        {(["vive", "uccise"] as const).map((v) => (
+          <button key={v} onClick={() => setVita((x) => { const n = new Set(x); n.has(v) ? n.delete(v) : n.add(v); return n; })}
             className={cn("rounded border px-2 py-0.5 font-mono text-[11px]",
-              stati.has(s) ? "border-border-strong bg-bg-elevated" : "border-border text-fg-dim")}>
-            <span className={stati.has(s) ? COLORE_STATO[s] : ""}>{s}</span> <span className="text-fg-dim">{conta[s] ?? 0}</span>
+              vita.has(v) ? "border-border-strong bg-bg-elevated" : "border-border text-fg-dim")}>
+            <span className={vita.has(v) ? (v === "uccise" ? "text-red-400" : "text-fg") : ""}>{NOME_VITA[gruppo][v]}</span>{" "}
+            <span className="text-fg-dim">{conta[v]}</span>
           </button>
         ))}
+        {gruppo === "strategie" && (
+          <Scelta value={passoMin} onChange={(e) => setPassoMin(e.target.value)}>
+            {Object.entries(PASSO_MIN).map(([k, [nome]]) => <option key={k} value={k}>{nome}</option>)}
+          </Scelta>
+        )}
         <Scelta value={catena} onChange={(e) => setCatena(e.target.value)}>
           <option value="lavoro">registro + storico</option>
           <option value="registro">registro (nate nel Lab)</option>
@@ -128,24 +195,42 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
           <option value="prova">prova (a secco)</option>
           <option value="">tutte le catene</option>
         </Scelta>
+        {ordina && <button onClick={() => setOrdina(null)} className="text-[11px] text-accent hover:underline">raggruppa per strategia</button>}
         <input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="cerca"
           className="ml-auto rounded border border-border bg-bg px-2 py-1 font-mono text-xs focus:border-accent focus:outline-none" />
       </div>
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
       <div className="rounded border border-border bg-bg-panel p-2">
         <Tabella testa={gruppo === "idee"
-          ? ["IDEA", "STATO", "PASSO", "PORTA", "MERCATO", "DESTINAZIONE", "CATENA", "NATA"]
-          : ["STRATEGIA", "STATO", "PASSO", "INSTR", "IS: N", "TR/G", "PF", "WIN", "t", "OOS: N", "PF", "WIN", "t", "COSTRUZIONE │ VERIFICHE", "CATENA"]}>
-          {viste.map((s) => (
+          ? ["IDEA", "PASSO", "PORTA", "MERCATO", "DESTINAZIONE", "CATENA", "NATA"]
+          : ["STRATEGIA · VERSIONE", "PASSO", "INSTR", ...testaNumeri, "COSTRUZIONE", "CATENA"]}>
+          {righe.map(({ s, testa, figlia }) => testa ? (
+            <tr key={`f-${s.versione?.strategia ?? s.slug}`} className="border-t border-border-strong">
+              <td colSpan={14} className="pt-2 font-mono text-[11px] uppercase tracking-wide text-fg-muted">{testa}</td>
+            </tr>
+          ) : (
             <tr key={s.slug} onClick={() => apri(s.slug)} className="cursor-pointer hover:bg-bg-elevated">
-              <td>
-                <div className="font-mono text-fg">{s.slug}</div>
-                <div className="text-[11px] text-fg-muted">{s.titolo}{s.madre && <span className="text-fg-dim"> · variante di {s.madre}</span>}</div>
+              <td className={cn(figlia && "pl-5")}>
+                {gruppo === "idee" ? <>
+                  <div className="font-mono text-fg">{s.slug}</div>
+                  <div className="text-[11px] text-fg-muted">{s.titolo}{s.madre && <span className="text-fg-dim"> · variante di {s.madre}</span>}</div>
+                </> : <>
+                  <div className="font-mono text-fg">
+                    {figlia ? <><span className="text-fg-dim">└ </span>versione {s.versione?.nome}</>
+                      : <>{s.versione?.strategia_titolo ?? s.titolo}{ordinate && versioniDi[s.versione?.strategia ?? s.slug] > 1 && <span className="text-accent"> · {s.versione?.nome}</span>}</>}
+                  </div>
+                  <div className="text-[11px] text-fg-muted">
+                    {s.slug}{s.versione?.grafico.timeframe && <span className="text-fg-dim"> · {s.versione.grafico.timeframe}{s.versione.grafico.sessione ? ` ${s.versione.grafico.sessione}` : ""}</span>}
+                  </div>
+                </>}
               </td>
-              <td className={cn("font-mono", COLORE_STATO[s.stato])}>
-                {s.stato}{s.ferma.length > 0 && <span className="text-amber-400"> · ferma</span>}
+              <td className="whitespace-nowrap">
+                {s.uccisa
+                  ? <span className="text-red-400" title={`uccisa ${s.uccisa.da === "lab.py" ? "al cimitero di lab.py" : "da Mario"} il ${quando(s.uccisa.ts)}`}>
+                      uccisa · {s.uccisa.passo}{s.uccisa.da === "lab.py" ? " (lab.py)" : ""}</span>
+                  : <span className="text-fg-muted">{s.passo}</span>}
+                {s.ferma.length > 0 && <span className="text-amber-400"> · ferma</span>}
               </td>
-              <td className="text-fg-muted">{s.cimitero ? `cimitero (${s.cimitero})` : s.uccisa ? `uccisa (${s.uccisa.passo})` : s.passo}</td>
               {gruppo === "idee" ? (
                 <>
                   <td className="text-fg-muted">{s.porta === "researcher" ? "ricercatore" : s.porta === "user" ? "Mario" : "—"}</td>
