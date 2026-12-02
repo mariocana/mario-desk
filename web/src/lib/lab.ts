@@ -66,7 +66,7 @@ export interface Versione {
 }
 
 // il book di una prop (impostazione `book`)
-export interface Book { prop: string; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number }[] }
+export interface Book { prop: string; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number; deroga?: string }[] }
 
 export interface Strategia extends StatoStrategia {
   slug: string;
