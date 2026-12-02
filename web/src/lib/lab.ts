@@ -143,6 +143,24 @@ export interface Simulazione {
   } | null;
 }
 
+// le destinazioni (lab/ingressi.py, 02/12/2026): lo stato di ogni versione per la prop e il live, la prova d'ingresso
+export type StatoDest = "esclusa" | "attiva" | "pronta" | "non entra" | "da riprovare" | "da provare";
+export interface Ingresso {
+  id: number; destinazione: string; slug: string; book_versione: number | null; storico: boolean; esito: "passa" | "non passa";
+  via: string | null; micro: number | null; opzioni: Record<string, unknown>; metriche: Record<string, unknown>; avvisi: string[];
+  output?: string; verifica_versione: number | null; prop_eval_versione: number | null; simulazioni_prima: number;
+  nota: string | null; autore: string; creata_il: string;
+}
+export interface VoceDest {
+  slug: string; titolo: string; versione: Versione; passo: string; catena: string; stato: StatoDest;
+  micro: number | null; deroga: string | null; esclusione: { n: number; nota: string; autore: string; creata_il: string } | null;
+  ultima_prova: Ingresso | null; prove: number; simulazioni: number;
+}
+export interface Destinazione {
+  destinazione: string; stati: StatoDest[]; book: { versione: number; prop: string } | null; prova_possibile: boolean;
+  versioni: VoceDest[];
+}
+
 export interface ImpostazioneBreve { tipo: string; versione: number | null; creata_il: string | null; autore: string | null; nota: string | null; superata_da: string | null }
 export interface Impostazione { tipo: string; versione: number; corpo: Record<string, unknown>; nota: string; autore: string; creata_il: string; origine: string | null; hash: string; ha_origine_testo: boolean; origine_testo?: string }
 export interface Cambio { percorso: string; prima: unknown; dopo: unknown }
@@ -180,6 +198,12 @@ export const lab = {
   simulazioni: () => get<{ simulazioni: Simulazione[] }>("/simulazioni"),
   simulazione: (id: number) => get<Simulazione>(`/simulazioni/${id}`),
   simula: (corpo: unknown) => post<Simulazione>("/simulazioni", corpo),
+  destinazione: (d: string) => get<Destinazione>(`/destinazioni/${d}`),
+  prove: (d: string, slug?: string) => get<{ prove: Ingresso[] }>(`/destinazioni/${d}/prove${slug ? `?slug=${encodeURIComponent(slug)}` : ""}`),
+  prova: (d: string, id: number) => get<Ingresso>(`/destinazioni/${d}/prove/${id}`),
+  nuovaProva: (d: string, slug: string, micro: number) => post<Ingresso>(`/destinazioni/${d}/${encodeURIComponent(slug)}/prova`, { micro }),
+  escludi: (d: string, slug: string, esclusa: boolean, nota: string) =>
+    post<{ attiva: boolean; nota: string }>(`/destinazioni/${d}/${encodeURIComponent(slug)}/esclusione`, { esclusa, nota }),
   impostazioni: () => get<{ impostazioni: ImpostazioneBreve[] }>("/impostazioni"),
   impostazione: (tipo: string, v?: number) => get<Impostazione>(`/impostazioni/${tipo}${v ? `?versione=${v}` : ""}`),
   versioni: (tipo: string) => get<{ versioni: Omit<Impostazione, "corpo">[] }>(`/impostazioni/${tipo}/versioni`),

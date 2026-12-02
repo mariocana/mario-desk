@@ -1,0 +1,227 @@
+// Il tab Prop (02/12/2026): il book in vigore, le versioni con il loro stato per la prop (lab/ingressi.py), la
+// prova d'ingresso contro il book, le esclusioni, il simulatore libero e (più avanti) i conti. Le strategie non
+// hanno uno stato: quello che si decide qui vale solo per la prop.
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { lab, quando, type Book, type Strategia, type StatoDest, type VoceDest } from "@/lib/lab";
+import { cn } from "@/lib/cn";
+import { Avvisi, Bottone, Nota, Pannello, Tabella } from "../gex/ui";
+import { BookVista } from "./Book";
+import { Simulatore } from "./Simulatore";
+
+const COLORE: Record<StatoDest, string> = {
+  attiva: "text-green-400", pronta: "text-accent", "non entra": "text-red-400", "da riprovare": "text-amber-300",
+  "da provare": "text-fg-muted", esclusa: "text-fg-dim line-through",
+};
+const SPIEGA: Record<StatoDest, string> = {
+  attiva: "nel book in vigore",
+  pronta: "la prova d'ingresso contro il book in vigore passa: può entrare",
+  "non entra": "la prova d'ingresso contro il book in vigore non passa",
+  "da riprovare": "la prova è contro un book vecchio, o viene da lab.py",
+  "da provare": "nessuna prova d'ingresso",
+  esclusa: "esclusa da Mario per la prop",
+};
+const f2 = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 2 }));
+const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs focus:border-accent focus:outline-none";
+
+type Azione = { slug: string; tipo: "prova" | "metti" | "togli" | "escludi" | "riammetti" };
+
+export function PropVista({ apri, impostazioni }: { apri: (slug: string) => void; impostazioni: () => void }) {
+  const [sim, setSim] = useState<number | null>(null);
+  return (
+    <div className="space-y-6">
+      <section className="space-y-3">
+        <h2 className="font-mono text-xs tracking-wide text-fg-muted">IL BOOK IN VIGORE</h2>
+        <BookVista apri={apri} simulatore={(id) => { setSim(id); document.getElementById("prop-simulatore")?.scrollIntoView({ behavior: "smooth" }); }}
+                   impostazioni={impostazioni} />
+      </section>
+      <Versioni apri={apri} />
+      <section id="prop-simulatore" className="space-y-3">
+        <h2 className="font-mono text-xs tracking-wide text-fg-muted">SIMULATORE <span className="text-fg-dim">· libero: non decide niente, ma ogni simulazione si conta accanto alla prova d'ingresso</span></h2>
+        <Simulatore aperta={sim} setAperta={setSim} />
+      </section>
+      <Pannello titolo="CONTI">
+        <Nota>Il tracking dei conti prop (saldo, drawdown dalle regole della prop, avvisi) arriva con il collegamento a
+          MultiCharts sul VPS. Per ora nessun conto è aperto.</Nota>
+      </Pannello>
+    </div>
+  );
+}
+
+function Versioni({ apri }: { apri: (slug: string) => void }) {
+  const qc = useQueryClient();
+  const d = useQuery({ queryKey: ["lab-dest", "prop"], queryFn: () => lab.destinazione("prop"), refetchInterval: 60_000 });
+  const el = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie });
+  const bk = useQuery({ queryKey: ["lab-imp", "book", undefined], queryFn: () => lab.book(), retry: false });
+  const per = Object.fromEntries((el.data?.strategie ?? []).map((s) => [s.slug, s])) as Record<string, Strategia>;
+  const [azione, setAzione] = useState<Azione | null>(null);
+  const [testo, setTesto] = useState<number | null>(null);
+  const voci = [...(d.data?.versioni ?? [])].sort((a, b) =>
+    (d.data!.stati.indexOf(a.stato) - d.data!.stati.indexOf(b.stato)) || a.slug.localeCompare(b.slug));
+  const aggiorna = () => ["lab-dest", "lab-imp", "lab-strategie", "lab-prove"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+
+  return (
+    <section className="space-y-3">
+      <h2 className="font-mono text-xs tracking-wide text-fg-muted">
+        LE VERSIONI PER LA PROP {d.data?.book && <span className="text-fg-dim">· prova d'ingresso contro il book v{d.data.book.versione} su {d.data.book.prop}</span>}
+      </h2>
+      <Avvisi testi={[d.isError ? (d.error as Error).message : null]} />
+      <div className="rounded border border-border bg-bg-panel p-2">
+        <Tabella testa={["STRATEGIA · VERSIONE", "STATO", "ULTIMA PROVA", "SIMULAZIONI", "OOS: N", "PF", "t", ""]}>
+          {voci.map((v) => {
+            const o = per[v.slug]?.numeri?.oos;
+            const u = v.ultima_prova;
+            return (
+              <tr key={v.slug} className={cn("align-top", azione?.slug === v.slug && "bg-bg-elevated")}>
+                <td className="cursor-pointer" onClick={() => apri(v.slug)}>
+                  <div className="font-mono text-fg">{v.versione.strategia_titolo} <span className="text-accent">· {v.versione.nome}</span></div>
+                  <div className="text-[11px] text-fg-muted">{v.slug}{v.micro ? ` · ${v.micro} micro nel book` : ""}</div>
+                </td>
+                <td title={SPIEGA[v.stato]}>
+                  <span className={cn("font-mono", COLORE[v.stato])}>{v.stato}</span>
+                  {v.deroga && <div className="text-[11px] text-amber-300" title={v.deroga}>entrata con deroga</div>}
+                  {v.esclusione && <div className="max-w-56 text-[11px] text-fg-dim">{v.esclusione.nota}</div>}
+                </td>
+                <td>
+                  {u ? (
+                    <button onClick={() => setTesto(testo === u.id ? null : u.id)} className="text-left hover:underline">
+                      <span className={u.esito === "passa" ? "text-green-400" : "text-red-400"}>{u.esito}</span>
+                      <span className="text-fg-muted"> · {u.storico ? "lab.py" : `book v${u.book_versione}`}</span>
+                      {u.via && <span className="text-fg-dim"> · via {u.via}</span>}
+                      <div className="text-[11px] text-fg-dim">#{u.id} · {quando(u.creata_il)}{v.prove > 1 ? ` · ${v.prove} prove` : ""}</div>
+                    </button>
+                  ) : <span className="text-fg-dim">—</span>}
+                </td>
+                <td className="text-right font-mono" title="simulazioni che hanno incluso la versione">
+                  {v.simulazioni || "—"}
+                  {u && !u.storico && <div className="text-[11px] text-fg-dim">{u.simulazioni_prima} prima della prova</div>}
+                </td>
+                <td className="text-right font-mono">{o?.n ?? "—"}</td>
+                <td className="text-right font-mono">{f2(o?.pf)}</td>
+                <td className="text-right font-mono">{f2(o?.t)}</td>
+                <td className="whitespace-nowrap text-right">
+                  <Bottoni v={v} scegli={(tipo) => setAzione({ slug: v.slug, tipo })} />
+                </td>
+              </tr>
+            );
+          })}
+        </Tabella>
+        {d.isSuccess && voci.length === 0 && <p className="p-3 text-xs text-fg-dim">Nessuna versione viva con un OOS.</p>}
+        <Nota>Lo stato è del Lab, calcolato: la prova d'ingresso si fa contro il book in vigore, una volta per versione del
+          book. Una versione nuova entra nel book con una prova passata, oppure con una deroga scritta (resta sulla voce).</Nota>
+      </div>
+      {azione && bk.data && (
+        <Pannello titolo={<span>{TITOLO[azione.tipo]} · <span className="text-fg">{azione.slug}</span></span>}>
+          <Modulo key={`${azione.slug}-${azione.tipo}`} azione={azione} voce={voci.find((x) => x.slug === azione.slug)!}
+                  book={bk.data.corpo} bookVersione={bk.data.versione}
+                  chiudi={() => setAzione(null)} fatto={(id) => { aggiorna(); setAzione(null); if (id) setTesto(id); }} />
+        </Pannello>
+      )}
+      {testo !== null && <TestoProva id={testo} chiudi={() => setTesto(null)} />}
+    </section>
+  );
+}
+
+const TITOLO: Record<Azione["tipo"], string> = {
+  prova: "PROVA D'INGRESSO", metti: "METTI NEL BOOK", togli: "TOGLI DAL BOOK", escludi: "ESCLUDI DALLA PROP",
+  riammetti: "RIAMMETTI",
+};
+
+function Bottoni({ v, scegli }: { v: VoceDest; scegli: (t: Azione["tipo"]) => void }) {
+  const b = (t: Azione["tipo"], l: string, primo = false) => <Bottone key={t} primo={primo} onClick={() => scegli(t)}>{l}</Bottone>;
+  switch (v.stato) {
+    case "attiva": return <span className="flex justify-end gap-1">{b("togli", "TOGLI")}</span>;
+    case "esclusa": return <span className="flex justify-end gap-1">{b("riammetti", "RIAMMETTI")}</span>;
+    case "pronta": return <span className="flex justify-end gap-1">{b("metti", "METTI NEL BOOK", true)}{b("escludi", "ESCLUDI")}</span>;
+    case "non entra": return <span className="flex justify-end gap-1">{b("metti", "CON DEROGA")}{b("escludi", "ESCLUDI")}</span>;
+    default: return <span className="flex justify-end gap-1">{b("prova", "PROVA", true)}{b("metti", "CON DEROGA")}{b("escludi", "ESCLUDI")}</span>;
+  }
+}
+
+function Modulo({ azione, voce, book, bookVersione, chiudi, fatto }: {
+  azione: Azione; voce: VoceDest; book: Book; bookVersione: number; chiudi: () => void; fatto: (id?: number) => void;
+}) {
+  const [micro, setMicro] = useState("1");
+  const [nota, setNota] = useState("");
+  const [deroga, setDeroga] = useState("");
+  const serveDeroga = azione.tipo === "metti" && voce.stato !== "pronta";
+  const m = useMutation({
+    mutationFn: async (): Promise<number | undefined> => {
+      const n = Number(micro.replace(",", "."));
+      switch (azione.tipo) {
+        case "prova": return (await lab.nuovaProva("prop", voce.slug, n)).id;
+        case "escludi": await lab.escludi("prop", voce.slug, true, nota); return;
+        case "riammetti": await lab.escludi("prop", voce.slug, false, nota); return;
+        case "metti": {
+          const x = { slug: voce.slug, micro: n, ...(serveDeroga ? { deroga: deroga.trim() } : {}) };
+          await lab.salvaImpostazione("book", { ...book, strategie: [...book.strategie, x] }, nota, bookVersione);
+          return;
+        }
+        case "togli":
+          await lab.salvaImpostazione("book", { ...book, strategie: book.strategie.filter((x) => x.slug !== voce.slug) }, nota, bookVersione);
+          return;
+      }
+    },
+    onSuccess: (id) => fatto(id),
+  });
+  const microOk = Number(micro.replace(",", ".")) > 0;
+  const pronto = (azione.tipo === "prova" ? microOk : !!nota.trim()) && (azione.tipo !== "metti" || microOk)
+    && (!serveDeroga || !!deroga.trim()) && !(azione.tipo === "togli" && book.strategie.length < 2);
+  const spiega: Record<Azione["tipo"], string> = {
+    prova: `Contro il book v${bookVersione} (${book.strategie.map((x) => `${x.slug} ${x.micro}`).join(", ")}) su ${book.prop}: via A da sola, oppure alza il pass rate del book. Ci vuole circa un minuto; resta scritta, e contro questo book non si rifà. ${voce.simulazioni} simulazioni l'avevano già inclusa.`,
+    metti: serveDeroga
+      ? `Il book diventa v${bookVersione + 1}. La versione non ha una prova passata contro il book v${bookVersione}: serve una deroga, che resta scritta sulla voce (entrata senza criterio).`
+      : `Il book diventa v${bookVersione + 1}: la prova d'ingresso contro il book v${bookVersione} passa.`,
+    togli: book.strategie.length < 2 ? "È l'unica versione del book: un book vuoto non si salva." : `Il book diventa v${bookVersione + 1}, senza ${voce.slug}. Le altre versioni restano come sono.`,
+    escludi: "Per la prop no: non si prova e non entra finché non la riammetti. Non cambia niente della strategia.",
+    riammetti: "Torna fra le versioni che si possono provare per la prop.",
+  };
+  return (
+    <div className="space-y-3">
+      <Nota>{spiega[azione.tipo]}</Nota>
+      <div className="flex flex-wrap items-end gap-2">
+        {(azione.tipo === "prova" || azione.tipo === "metti") && (
+          <label className="flex flex-col gap-1 text-[11px] text-fg-muted">micro
+            <input value={micro} onChange={(e) => setMicro(e.target.value)} className={cn(input, "w-20")} />
+          </label>
+        )}
+        {azione.tipo !== "prova" && (
+          <label className="flex min-w-72 flex-1 flex-col gap-1 text-[11px] text-fg-muted">nota{azione.tipo === "metti" || azione.tipo === "togli" ? " (la nota della versione nuova del book)" : ""}
+            <input value={nota} onChange={(e) => setNota(e.target.value)} className={input} />
+          </label>
+        )}
+        {serveDeroga && (
+          <label className="flex min-w-72 flex-1 flex-col gap-1 text-[11px] text-amber-300">deroga: perché entra senza una prova passata
+            <input value={deroga} onChange={(e) => setDeroga(e.target.value)} className={input} />
+          </label>
+        )}
+        <Bottone primo disabled={!pronto || m.isPending} onClick={() => m.mutate()}>
+          {m.isPending ? (azione.tipo === "prova" ? "PROVA IN CORSO…" : "…") : "CONFERMA"}
+        </Bottone>
+        <Bottone onClick={chiudi} disabled={m.isPending}>ANNULLA</Bottone>
+      </div>
+      <Avvisi testi={[m.isError ? (m.error as Error).message : null]} />
+    </div>
+  );
+}
+
+function TestoProva({ id, chiudi }: { id: number; chiudi: () => void }) {
+  const p = useQuery({ queryKey: ["lab-prove", id], queryFn: () => lab.prova("prop", id) });
+  const x = p.data;
+  return (
+    <Pannello titolo={<span>PROVA D'INGRESSO #{id} {x && <>· {x.slug} · <span className={x.esito === "passa" ? "text-green-400" : "text-red-400"}>{x.esito}</span></>}
+      <button onClick={chiudi} className="ml-3 text-fg-dim hover:text-fg">chiudi</button></span>}>
+      <Avvisi testi={[p.isError ? (p.error as Error).message : null, ...(x?.avvisi ?? [])]} />
+      {x && (
+        <>
+          <p className="mb-2 text-[11px] text-fg-muted">
+            {x.storico ? "lab.py (storico)" : `contro il book v${x.book_versione}`} · {x.micro ? `${x.micro} micro · ` : ""}
+            {x.autore} · {quando(x.creata_il)}{!x.storico && ` · dopo ${x.simulazioni_prima} simulazioni con la versione`}
+          </p>
+          {x.nota && <p className="mb-2 text-xs text-fg">{x.nota}</p>}
+          {x.output && <pre className="max-h-[480px] overflow-auto whitespace-pre rounded bg-bg p-3 font-mono text-[11px] text-fg-muted scrollbar-thin">{x.output}</pre>}
+        </>
+      )}
+    </Pannello>
+  );
+}

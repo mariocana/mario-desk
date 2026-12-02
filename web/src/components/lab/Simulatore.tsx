@@ -15,8 +15,10 @@ const STATO_SIM: Record<string, string> = { fatta: "text-green-400", errore: "te
 
 type Scelta_ = { fase: "oos" | "is"; micro: string };
 
-export function Simulatore() {
-  const [aperta, setAperta] = useState<number | null>(null);
+export function Simulatore(p: { aperta?: number | null; setAperta?: (id: number | null) => void }) {
+  const [interna, setInterna] = useState<number | null>(null);
+  const aperta = p.setAperta ? (p.aperta ?? null) : interna;
+  const setAperta = p.setAperta ?? setInterna;
   return (
     <div className="space-y-4">
       <Modulo onFatta={setAperta} />
@@ -70,7 +72,7 @@ function Modulo({ onFatta }: { onFatta: (id: number) => void }) {
   });
   const m = useMutation({
     mutationFn: () => lab.simula(corpo()),
-    onSuccess: (d) => { qc.invalidateQueries({ queryKey: ["lab-sim"] }); onFatta(d.id); },
+    onSuccess: (d) => { qc.invalidateQueries({ queryKey: ["lab-sim"] }); qc.invalidateQueries({ queryKey: ["lab-dest"] }); onFatta(d.id); },
   });
 
   return (
