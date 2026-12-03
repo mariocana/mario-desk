@@ -1,6 +1,7 @@
 // L'elenco delle strategie (dalla SPEC in poi) e, a parte, delle idee (mai arrivate a una SPEC: il lavoro di
 // /ricerca, aperte o chiuse). Dal 02/12/2026 nessuno stato di giudizio: la costruzione finisce all'OOS e restano il
-// passo, uccisa o viva, ferma, e i numeri di IS e OOS, ordinabili. Dove gira una versione (book prop, portafoglio
+// passo, uccisa o viva, ferma, e i numeri di IS e OOS, ordinabili. Dal 03/12/2026 le strategie si vedono tutte, vive
+// e uccise insieme (l'uccisa si riconosce nella colonna PASSO); le idee si filtrano ancora fra aperte e chiuse. Dove gira una versione (book prop, portafoglio
 // live) lo dicono i tab Prop e Live, non questa lista. Le strategie sono raggruppate: una strategia (il codice, la
 // radice della famiglia) e sotto le sue versioni.
 import { useMemo, useState, type ReactNode } from "react";
@@ -11,8 +12,7 @@ import { Avvisi, Scelta, Tabella } from "../gex/ui";
 
 type Gruppo = "strategie" | "idee";
 type Vita = "vive" | "uccise";
-const ACCESE: Record<Gruppo, Vita[]> = { strategie: ["vive"], idee: ["vive", "uccise"] };
-const NOME_VITA: Record<Gruppo, Record<Vita, string>> = { strategie: { vive: "VIVE", uccise: "UCCISE" }, idee: { vive: "APERTE", uccise: "CHIUSE" } };
+const NOME_VITA: Record<Vita, string> = { vive: "APERTE", uccise: "CHIUSE" };
 // fin dove è arrivata la costruzione
 const PASSO_MIN: Record<string, [string, number]> = {
   "": ["ogni passo", -1], oos: ["OOS fatto", indicePasso("oos")], is: ["almeno l'IS", indicePasso("is")],
@@ -97,7 +97,7 @@ function Esporta() {
 export function Strategie({ apri }: { apri: (slug: string) => void }) {
   const q = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie, refetchInterval: 30_000 });
   const [gruppo, setGruppo] = useState<Gruppo>("strategie");
-  const [vita, setVita] = useState<Set<Vita>>(new Set(ACCESE.strategie));
+  const [vita, setVita] = useState<Set<Vita>>(new Set(["vive", "uccise"]));
   const [passoMin, setPassoMin] = useState("");
   const [catena, setCatena] = useState("lavoro");
   const [cerca, setCerca] = useState("");
@@ -109,11 +109,11 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
   const vitaDi = (s: Strategia): Vita => (s.uccisa ? "uccise" : "vive");
   const perGruppo = useMemo(() => ({ strategie: tutte.filter((x) => nelGruppo(x, "strategie")).length,
                                      idee: tutte.filter((x) => nelGruppo(x, "idee")).length }), [tutte, catena]);
-  const conta = useMemo(() => ({ vive: tutte.filter((x) => nelGruppo(x, gruppo) && !x.uccisa).length,
-                                 uccise: tutte.filter((x) => nelGruppo(x, gruppo) && !!x.uccisa).length }), [tutte, catena, gruppo]);
-  const scegli = (g: Gruppo) => { setGruppo(g); setVita(new Set(ACCESE[g])); setOrdina(null); };
+  const conta = useMemo(() => ({ vive: tutte.filter((x) => nelGruppo(x, "idee") && !x.uccisa).length,
+                                 uccise: tutte.filter((x) => nelGruppo(x, "idee") && !!x.uccisa).length }), [tutte, catena]);
+  const scegli = (g: Gruppo) => { setGruppo(g); setVita(new Set(["vive", "uccise"])); setOrdina(null); };
   const viste = tutte
-    .filter((s) => vita.has(vitaDi(s)) && nelGruppo(s, gruppo))
+    .filter((s) => nelGruppo(s, gruppo) && (gruppo === "strategie" || vita.has(vitaDi(s))))
     .filter((s) => gruppo === "idee" || indicePasso(s.passo) >= PASSO_MIN[passoMin][1])
     .filter((s) => !cerca || `${s.slug} ${s.titolo} ${s.versione?.strategia_titolo ?? ""} ${s.versione?.nome ?? ""}`.toLowerCase().includes(cerca.toLowerCase()))
     .sort((a, b) => b.nata_il.localeCompare(a.nata_il));
@@ -175,11 +175,11 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
         <Esporta />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {(["vive", "uccise"] as const).map((v) => (
+        {gruppo === "idee" && (["vive", "uccise"] as const).map((v) => (
           <button key={v} onClick={() => setVita((x) => { const n = new Set(x); n.has(v) ? n.delete(v) : n.add(v); return n; })}
             className={cn("rounded border px-2 py-0.5 font-mono text-[11px]",
               vita.has(v) ? "border-border-strong bg-bg-elevated" : "border-border text-fg-dim")}>
-            <span className={vita.has(v) ? (v === "uccise" ? "text-red-400" : "text-fg") : ""}>{NOME_VITA[gruppo][v]}</span>{" "}
+            <span className={vita.has(v) ? (v === "uccise" ? "text-red-400" : "text-fg") : ""}>{NOME_VITA[v]}</span>{" "}
             <span className="text-fg-dim">{conta[v]}</span>
           </button>
         ))}
