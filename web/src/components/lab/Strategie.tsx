@@ -1,7 +1,7 @@
 // L'elenco delle strategie (dalla SPEC in poi) e, a parte, delle idee (mai arrivate a una SPEC: il lavoro di
 // /ricerca, aperte o chiuse). Dal 02/12/2026 nessuno stato di giudizio: la costruzione finisce all'OOS e restano il
-// passo, uccisa o viva, ferma, e i numeri di IS e OOS, ordinabili. Dal 03/12/2026 le strategie si vedono tutte, vive
-// e uccise insieme (l'uccisa si riconosce nella colonna PASSO); le idee si filtrano ancora fra aperte e chiuse. Dove gira una versione (book prop, portafoglio
+// passo, ferma, e i numeri di IS e OOS, ordinabili. Dal 03/12/2026 qui non si dice se una strategia è uccisa: si
+// toglie da un book o da un portafoglio nei tab Prop e Live. Le idee si filtrano ancora fra aperte e chiuse. Dove gira una versione (book prop, portafoglio
 // live) lo dicono i tab Prop e Live, non questa lista. Le strategie sono raggruppate: una strategia (il codice, la
 // radice della famiglia) e sotto le sue versioni.
 import { useMemo, useState, type ReactNode } from "react";
@@ -225,9 +225,8 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
                 </>}
               </td>
               <td className="whitespace-nowrap">
-                {s.uccisa
-                  ? <span className="text-red-400" title={`uccisa ${s.uccisa.da === "lab.py" ? "al cimitero di lab.py" : "da Mario"} il ${quando(s.uccisa.ts)}`}>
-                      uccisa · {s.uccisa.passo}{s.uccisa.da === "lab.py" ? " (lab.py)" : ""}</span>
+                {gruppo === "idee" && s.uccisa
+                  ? <span className="text-red-400" title={`chiusa il ${quando(s.uccisa.ts)}`}>chiusa · {s.uccisa.passo}</span>
                   : <span className="text-fg-muted">{s.passo}</span>}
                 {s.ferma.length > 0 && <span className="text-amber-400"> · ferma</span>}
               </td>

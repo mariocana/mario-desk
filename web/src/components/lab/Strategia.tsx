@@ -1,5 +1,5 @@
-// La pagina di una versione (dal 02/12/2026 senza stato di giudizio: passo, uccisa, ferma; dove gira lo dicono i
-// tab Prop e Live): riepilogo, i numeri (come il "representative run" del Lab Terminal: IS e
+// La pagina di una versione (dal 02/12/2026 senza stato di giudizio: passo e ferma; dove gira, e se è tolta, lo
+// dicono i tab Prop e Live; "chiusa" vale solo per le idee): riepilogo, i numeri (come il "representative run" del Lab Terminal: IS e
 // OOS, anno per anno, equity), documenti, codice, report, run del motore, giudizi e verbali, cronologia.
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,8 +22,8 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
         <h2 className="font-mono text-sm text-fg">
           {s ? <>{s.versione.strategia_titolo} <span className="text-accent">· versione {s.versione.nome}</span> <span className="text-fg-dim">({slug})</span></> : slug}
         </h2>
-        {s && (s.uccisa
-          ? <span className="font-mono text-xs text-red-400">UCCISA</span>
+        {s && (eIdea(s) && s.uccisa
+          ? <span className="font-mono text-xs text-red-400">CHIUSA</span>
           : <span className="font-mono text-xs text-fg-muted">passo {s.passo}</span>)}
         {s && <Verdetti s={s} />}
       </div>
@@ -32,11 +32,9 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
         s?.storico ? `Storico di lab.py (${s.storico.nome}, ${s.storico.origine.file}${s.storico.origine.commit ? " @ " + s.storico.origine.commit.ultimo : ""}). `
           + `Stadi ${Object.entries(s.storico.stadi).map(([k, e]) => `${k}=${e}`).join(" ")}. I verdetti sono di lab.py, non del Lab; `
           + "è un archivio in sola lettura: un nuovo tentativo è un'idea nuova con madre." : null,
-        s?.cimitero ? `Al cimitero di lab.py: la fase ${s.cimitero} non è passata. Riaprirla è un'ipotesi nuova, con madre.` : null,
-        s && !s.storico && !s.uccisa && s.verdetti.oos === "valido"
+        s && !s.storico && s.verdetti.oos === "valido"
           ? "Costruita: l'OOS è fatto. Se e dove gira (book prop, portafoglio live) si decide nei tab Prop e Live." : null,
-        s?.uccisa && !s.cimitero ? (s.uccisa.da === "lab.py" ? "Uccisa in lab.py: nello storico è DEBUNKED."
-          : `Uccisa al passo ${s.uccisa.passo} il ${quando(s.uccisa.ts)}.`) : null,
+        s && eIdea(s) && s.uccisa ? `Chiusa al passo ${s.uccisa.passo} il ${quando(s.uccisa.ts)}.` : null,
         s?.ferma.length ? `Ferma: la replica in MultiCharts di ${s.ferma.join(", ")} non regge. Finché non si capisce la differenza, la strategia non va avanti.` : null,
       ]} />
       {s && (
