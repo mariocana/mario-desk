@@ -88,12 +88,32 @@ export interface Lavoro {
   id: string;
   nome: string;
   descrizione: string;
+  gruppo: string;
   modi: string[];
   /** l'orario in vigore: scelto dalla scheda Raccolta, o quello di partenza del codice */
   orario: Orario;
+  /** le impostazioni della fonte (strumenti, date...), modificabili dalla scheda */
+  campi: Campo[];
+  /** le variabili d'ambiente che servono, e se ci sono nelle Variables di datalake (mai il valore) */
+  chiavi: { nome: string; presente: boolean }[];
   chiavi_mancanti: string[];
   in_corso: boolean;
   ultimo: { avviato: string; secondi: number; esito: "ok" | "errore"; origine: string; modo: string } | null;
+}
+
+export type ValoreCampo = string | number | boolean | string[];
+
+export interface Campo {
+  chiave: string;
+  etichetta: string;
+  /** numero = intero; data = AAAA-MM-GG; lista = testi liberi; scelta = alcune fra le opzioni */
+  tipo: "testo" | "numero" | "data" | "lista" | "scelta" | "si_no";
+  aiuto: string;
+  opzioni: string[];
+  predefinito: ValoreCampo;
+  valore: ValoreCampo;
+  /** diverso dal valore di partenza (salvato in DATA_ROOT/raccolta/impostazioni.json) */
+  cambiato: boolean;
 }
 
 export interface Orario {
@@ -104,6 +124,8 @@ export interface Orario {
 }
 
 export interface Raccolta {
+  /** l'ordine dei gruppi nella scheda */
+  gruppi: string[];
   lavori: Lavoro[];
   in_corso: { id: string; avviato: string } | null;
   /** false dove il pianificatore è spento (in locale): tutto parte dal bottone */
@@ -150,6 +172,9 @@ export const api = {
     send<{ avviato: string }>("POST", `/api/raccolta/${id}${modo ? `?modo=${encodeURIComponent(modo)}` : ""}`),
   raccoltaOrario: (id: string, o: Omit<Orario, "modificato">) =>
     send<Orario>("PUT", `/api/raccolta/${id}/orario`, JSON.stringify(o), { "Content-Type": "application/json" }),
+  raccoltaImpostazioni: (id: string, valori: Record<string, ValoreCampo>) =>
+    send<Record<string, ValoreCampo>>("PUT", `/api/raccolta/${id}/impostazioni`, JSON.stringify({ valori }),
+                                      { "Content-Type": "application/json" }),
   caricaMultiCharts: (f: File) =>
     send<{ nome: string; mb: number }>("PUT", `/api/raccolta/multicharts/file/${encodeURIComponent(f.name)}`, f),
 
