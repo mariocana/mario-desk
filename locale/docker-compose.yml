@@ -43,6 +43,16 @@ services:
       DATALAKE_SCHEDULER: "0"
       SEC_USER_AGENT: ${SEC_USER_AGENT:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # le chiavi delle altre fonti della scheda Raccolta: vuote, la scheda dice quali mancano e tiene spento AVVIA
+      FRED_API_KEY: ${FRED_API_KEY:-}
+      CAPITAL_API_KEY: ${CAPITAL_API_KEY:-}
+      CAPITAL_LOGIN: ${CAPITAL_LOGIN:-}
+      CAPITAL_PASSWORD: ${CAPITAL_PASSWORD:-}
+      DUNE_API_KEY: ${DUNE_API_KEY:-}
+      OWL_API_KEY: ${OWL_API_KEY:-}
+      NASS_API_KEY: ${NASS_API_KEY:-}
+      HL_DESK_URL: ${HL_DESK_URL:-}
+      HL_DESK_PASSWORD: ${HL_DESK_PASSWORD:-}
     volumes:
       - datalake:/data
     healthcheck:

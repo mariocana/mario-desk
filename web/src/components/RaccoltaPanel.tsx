@@ -3,7 +3,7 @@
 // ora), chiavi che servono, impostazioni (strumenti, date...), ultimo esito; per MultiCharts anche il caricamento
 // dei CSV. A destra il log della fonte scelta.
 // Backend: datalake/src/datalake/raccolta.py (via /api/raccolta). In locale il pianificatore è spento:
-// gli orari si salvano ma parte tutto dal bottone. Le chiavi stanno nelle Variables di datalake su Railway:
+// gli orari si salvano ma parte tutto dal bottone. Le chiavi stanno nel .env di mario-desk/locale (le passa il compose):
 // qui si vede solo se ci sono.
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -227,7 +227,7 @@ function SchedaFonte({ l, aperta, pianificatore, occupato, onApri, onAvvia, mult
                   </span>
                 ))}
               </div>
-              {manca.length > 0 && <div className="mt-1 text-[10px] text-fg-dim">Si mettono in Railway → datalake → Variables: qui non si scrivono.</div>}
+              {manca.length > 0 && <div className="mt-1 text-[10px] text-fg-dim">Si mettono in mario-desk/locale/.env, poi docker compose up -d datalake: qui non si scrivono.</div>}
             </Riga>
           )}
           {l.campi.length > 0 && <Riga titolo="IMPOSTAZIONI"><Impostazioni l={l} /></Riga>}

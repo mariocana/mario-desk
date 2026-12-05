@@ -54,7 +54,7 @@ docker compose down               # ferma tutto; i dati restano nei volumi (pg, 
   sola, in che giorni e a che ora: si salva nel volume di datalake e vale dove il pianificatore è acceso. Qui ogni
   fonte parte dal bottone AVVIA.
 - **I dati già raccolti su Railway** (volume di datalake) non vengono copiati: il volume locale parte vuoto, e al
-  primo avvio parte `daily`. Lo storico che le fonti non danno più va copiato a mano dal volume di Railway.
+  primo avvio non parte niente da solo. Lo storico che le fonti non danno più va copiato a mano dal volume di Railway.
 - **GEX dipende da Railway:** cboe-gex su Railway ha un dominio pubblico protetto da `GEX_TOKEN` (nelle sue
   Variables, e lo stesso valore nel `.env`). `GEX_REMOTO` e `GEX_TOKEN` sono facoltative: se le lasci vuote, la
   scheda GEX risponde "non configurato" e tutto il resto funziona.
