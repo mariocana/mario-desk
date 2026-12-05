@@ -221,6 +221,11 @@ export const lab = {
   exportDove: () => get<{ cartella: string | null; montata: boolean }>("/export"),
   esportaRepo: () => post<{ cartella: string; nuovi: string[]; cambiati: string[]; uguali: number; estranei: string[] }>("/export"),
   exportZip: `${BASE}/export.zip`,
+  // l'export del database (lab/esporta_db.py): Settings del desk
+  dbExport: () => get<StatoExportDb>("/db/export"),
+  esportaDb: () => post<ExportDb & { tabelle: number; cartella: string }>("/db/export"),
+  dbExportScarica: `${BASE}/db/export.dump`,
+  dbExportFile: (nome: string) => `${BASE}/db/export/${encodeURIComponent(nome)}`,
   simulazioni: () => get<{ simulazioni: Simulazione[] }>("/simulazioni"),
   simulazione: (id: number) => get<Simulazione>(`/simulazioni/${id}`),
   simula: (corpo: unknown) => post<Simulazione>("/simulazioni", corpo),
@@ -252,6 +257,9 @@ export const lab = {
   salvaImpostazione: (tipo: string, corpo: unknown, nota: string, base: number) =>
     post<Impostazione>(`/impostazioni/${tipo}`, { corpo, nota, base_versione: base }),
 };
+
+export type ExportDb = { nome: string; byte: number; il: string };
+export type StatoExportDb = { cartella: string | null; montata: boolean; export: ExportDb[] };
 
 export const quando = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" }) : "—";

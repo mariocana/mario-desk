@@ -1,5 +1,6 @@
 // Top-level tabs of Mario Desk: the ones drawn here (Dati, Raccolta, GEX, Lab) and the desks datalake
-// mounts as pages (GET /api/apps: COT, Equity, shown in iframes).
+// mounts as pages (GET /api/apps: COT, Equity, shown in iframes). Settings (the gear at the top right) is a page
+// too, without a tab of its own: the desk's utilities, starting with the database export.
 // The active tab lives in the URL hash.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -13,6 +14,9 @@ const NATIVE = [{ key: "data", label: "Dati" }, { key: "raccolta", label: "Racco
                 { key: "lab", label: "Lab" }];
 
 // "#gex/live" -> tab "gex" (the part after the slash is the tab's own view)
+// pages reached from elsewhere than the tab row (the gear)
+const HIDDEN = ["settings"];
+
 const fromHash = () => window.location.hash.replace(/^#/, "").split("/")[0] || "data";
 
 export function useDeskTab() {
@@ -33,7 +37,7 @@ export function useDeskTab() {
   }, []);
   // a hash for a desk that is not mounted falls back to the data tab
   useEffect(() => {
-    if ((appsQuery.isSuccess || appsQuery.isError) && !NATIVE.some((n) => n.key === tab) && !apps.some((a) => a.key === tab)) setTab("data");
+    if ((appsQuery.isSuccess || appsQuery.isError) && !NATIVE.some((n) => n.key === tab) && !HIDDEN.includes(tab) && !apps.some((a) => a.key === tab)) setTab("data");
   }, [appsQuery.isSuccess, appsQuery.isError, tab]);
   return { tab, setTab, apps, visited };
 }
@@ -57,6 +61,11 @@ export function TopTabs({ tab, apps, onChange }: { tab: string; apps: DeskApp[];
         </button>
       ))}
       <Spie onApri={onChange} />
+      <button onClick={() => onChange("settings")} title="Settings" aria-label="Settings"
+        className={cn("ml-3 rounded px-2 py-1 text-sm leading-none transition-colors",
+          tab === "settings" ? "bg-accent text-bg" : "text-fg-muted hover:bg-bg-elevated hover:text-fg")}>
+        ⚙
+      </button>
     </nav>
   );
 }

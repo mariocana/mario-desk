@@ -10,6 +10,7 @@ I backend stanno nei loro repo e non hanno una pagina pubblica loro.
 | COT, Equity | i desk di datalake (pagine loro, in un iframe) | `/cot/`, `/equity/` |
 | GEX | cboe-gex: livelli, live, replay, storico, contesto, disegnati qui dalla sua API JSON | `/gex/api/*` |
 | Lab | il Lab (backtest-engine/lab), con i tab Strategie (costruzione: SPEC, codice, report, run, giudizi), Prop e Live (stato per versione, prova d'ingresso, book, conti con il dal vivo della sentinella), Impostazioni (con le regole in vigore), Integrità | `/lab/api/*` |
+| Settings (⚙ in alto a destra) | le utility del desk, una sezione ciascuna; per ora l'export del database del Lab (`pg_dump`, nella cartella del Mac `~/Documents/trading-lab-backup`) | `/lab/api/db/export` |
 
 ## Com'è fatto
 
