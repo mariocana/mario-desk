@@ -48,6 +48,10 @@ services:
       CAPITAL_API_KEY: ${CAPITAL_API_KEY:-}
       CAPITAL_LOGIN: ${CAPITAL_LOGIN:-}
       CAPITAL_PASSWORD: ${CAPITAL_PASSWORD:-}
+      # il bridge VPS-Mac su Railway (live-sentinel/bridge): ogni 10 minuti prende i CSV di MultiCharts arrivati dal
+      # VPS e fa partire «Barre MultiCharts» (datalake/bridge.py). Vuote: i CSV si caricano a mano come prima
+      BRIDGE_URL: ${BRIDGE_URL:-}
+      BRIDGE_TOKEN: ${BRIDGE_TOKEN_MAC:-}
       DUNE_API_KEY: ${DUNE_API_KEY:-}
       OWL_API_KEY: ${OWL_API_KEY:-}
       NASS_API_KEY: ${NASS_API_KEY:-}
@@ -82,16 +86,16 @@ services:
       # il bottone ESPORTA della scheda Lab scrive qui SPEC, codice e stato delle strategie (lab/esporta.py);
       # il commit lo fa Mario, nel repo multicharts
       LAB_EXPORT_DIR: /export
-      # la sentinella dei conti (live-sentinel): dal_lab/regole.json va al VPS, verso_mac/ arriva dal VPS
-      # (le due cartelle Syncthing); il Lab le sincronizza ogni 15 secondi (lab/sentinella.py)
-      LAB_SENTINELLA: /sentinella
+      # la sentinella dei conti (live-sentinel), attraverso il bridge VPS-Mac su Railway: ogni 15 secondi il Lab
+      # carica regole.json se è cambiato e prende il diario (lab/sentinella.py). Vuote: niente sentinella
+      LAB_BRIDGE_URL: ${BRIDGE_URL:-}
+      LAB_BRIDGE_TOKEN: ${BRIDGE_TOKEN_MAC:-}
       # l'export del database (Settings del desk, lab/esporta_db.py): i .dump finiscono nella cartella del Mac
       # LAB_BACKUP_HOST_DIR, di default ~/Documents/trading-lab-backup (fuori dai repo: un dump non si committa)
       LAB_BACKUP_DIR: /backup
     volumes:
       - lab:/data
       - ../../multicharts/lab:/export
-      - ${LAB_SENTINELLA_DIR:-${HOME}/live-sentinel-sync}:/sentinella
       - ${LAB_BACKUP_HOST_DIR:-${HOME}/Documents/trading-lab-backup}:/backup
     ports:
       - "127.0.0.1:8010:8080"

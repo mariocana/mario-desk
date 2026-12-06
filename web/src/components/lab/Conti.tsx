@@ -41,7 +41,7 @@ function StatoSentinella() {
     <div className="space-y-1 text-[11px]">
       <div className="text-fg-muted">
         SENTINELLA ·{" "}
-        {!x.configurata ? <span className="text-fg-dim">non collegata a questo Lab (LAB_SENTINELLA)</span>
+        {!x.configurata ? <span className="text-fg-dim">non collegata a questo Lab (BRIDGE_URL e BRIDGE_TOKEN_MAC nel .env)</span>
           : !b ? <span className="text-fg-dim">nessun battito ricevuto: la sentinella sul VPS non è ancora partita</span>
           : <span className={minuti(b.ts) > 5 ? "text-red-400" : "text-green-400"}>
               ● battito {fa(b.ts)}{b.mercato_aperto ? " · mercato aperto" : " · mercato chiuso"}{b.regole ? ` · regole del ${quando(b.regole)}` : ""}

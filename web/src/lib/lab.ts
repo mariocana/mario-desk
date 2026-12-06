@@ -178,6 +178,14 @@ export interface DalVivo {
   picco: number | null; mll: number | null; inizio_giorno: number | null; posizioni: { simbolo: string; qta: number }[] | null; avvisi_24h?: number;
 }
 export interface AvvisoSentinella { ts: string; account: string | null; conto: string | null; livello: string; codice: string; testo: string }
+export interface StatoBridge {
+  configurato: boolean;
+  /** vuoto = tutto a posto */
+  problemi: string[];
+  stato: { diario: { righe: number; ultima_arrivata: string | null }; barre: { nome: string; caricato_il: string }[];
+           regole: { sha256: string } | null } | null;
+  lab: { ts: string; errore: string | null } | null;
+}
 export interface StatoSentinella {
   configurata: boolean; battito: { ts: string; mercato_aperto: boolean; regole: string; righe_cattive?: number } | null;
   avvisi: AvvisoSentinella[]; dal_vivo: Record<string, DalVivo>;
@@ -237,6 +245,7 @@ export const lab = {
     post<{ attiva: boolean; nota: string }>(`/destinazioni/${d}/${encodeURIComponent(slug)}/esclusione`, { esclusa, nota }),
   conti: (d: string) => get<{ conti: (Omit<Conto, "versioni" | "file"> & { file: number; versioni: number; dal_vivo: DalVivo | null })[]; totali: TotaliConti }>(`/conti?destinazione=${d}`),
   sentinella: () => get<StatoSentinella>("/sentinella"),
+  bridge: () => get<StatoBridge>("/bridge"),
   storiaConto: (id: string) => get<{ foto: { ts: string; equity: number; limite: number | null; distanza: number | null }[]; avvisi: AvvisoSentinella[] }>(`/conti/${encodeURIComponent(id)}/sentinella`),
   conto: (id: string) => get<Conto>(`/conti/${encodeURIComponent(id)}`),
   apriConto: (id: string, destinazione: string, corpo: Partial<CorpoConto>, nota: string) => post<Conto>("/conti", { id, destinazione, corpo, nota }),

@@ -131,6 +131,17 @@ export interface Raccolta {
   /** false dove il pianificatore è spento (in locale): tutto parte dal bottone */
   pianificatore: boolean;
   multicharts: { nome: string; simbolo: string; recente: boolean; mb: number | null; caricato: string | null }[];
+  /** le barre dal bridge su Railway (datalake/bridge.py) */
+  bridge: BridgeDatalake;
+}
+
+export interface BridgeDatalake {
+  configurato: boolean;
+  file: Record<string, { sha256: string; byte: number; caricato_il: string; arrivato: string }>;
+  /** storici riesportati arrivati dal bridge: aspettano «sostituisci» */
+  da_sostituire: string[];
+  ultimo: { ts: string; arrivati: string[]; saltati: string[]; lavoro: string | null } | null;
+  errore: string | null;
 }
 
 async function send<T>(method: string, url: string, body?: BodyInit, headers?: HeadersInit): Promise<T> {

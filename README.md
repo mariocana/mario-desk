@@ -24,7 +24,10 @@ I backend stanno nei loro repo e non hanno una pagina pubblica loro.
 ## Spie
 
 In alto a destra, controllate ogni minuto mentre la pagina è aperta: **GEX** (feed CBOE e scatti di
-oggi di cboe-gex) e **RACCOLTA** (datalake raggiungibile, nessuna fonte con l'ultimo giro in errore).
+oggi di cboe-gex), **RACCOLTA** (datalake raggiungibile, nessuna fonte con l'ultimo giro in errore) e
+**BRIDGE** (il bridge VPS-Mac su Railway risponde, la sentinella sul VPS manda il diario, le barre di
+MultiCharts arrivano a mercato aperto, il datalake le prende, nessuno storico aspetta «sostituisci»; grigia
+se `BRIDGE_URL` e `BRIDGE_TOKEN_MAC` non sono nel `.env`).
 Verde ok, rosso problema (il testo nel tooltip), grigio servizio giù. Con un problema il titolo della
 scheda del browser comincia con ⚠. Non manda notifiche: quelle dei conti le manda su Telegram la sentinella
 (`live-sentinel`, sul VPS).

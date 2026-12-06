@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Play, Upload } from "lucide-react";
-import { api, type Campo, type Lavoro, type Orario, type ValoreCampo } from "@/lib/api";
+import { api, type BridgeDatalake, type Campo, type Lavoro, type Orario, type ValoreCampo } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
 const GIORNI = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
@@ -152,7 +152,8 @@ export function RaccoltaPanel() {
                     <SchedaFonte key={l.id} l={l} aperta={logId === l.id} pianificatore={d.pianificatore}
                                  occupato={!!occupato} onApri={() => setAperto(aperto === l.id ? null : l.id)}
                                  onAvvia={(modo) => avvia.mutate({ id: l.id, modo })}
-                                 multicharts={l.id === "multicharts" ? d.multicharts : undefined} />
+                                 multicharts={l.id === "multicharts" ? d.multicharts : undefined}
+                                 bridge={l.id === "multicharts" ? d.bridge : undefined} />
                   ))}
                 </div>
               )}
@@ -174,10 +175,11 @@ export function RaccoltaPanel() {
 }
 
 // Una fonte: in testa nome, esito e AVVIA; aperta, tutto il resto.
-function SchedaFonte({ l, aperta, pianificatore, occupato, onApri, onAvvia, multicharts }: {
+function SchedaFonte({ l, aperta, pianificatore, occupato, onApri, onAvvia, multicharts, bridge }: {
   l: Lavoro; aperta: boolean; pianificatore: boolean; occupato: boolean;
   onApri: () => void; onAvvia: (modo?: string) => void;
   multicharts?: { nome: string; mb: number | null; caricato: string | null }[];
+  bridge?: BridgeDatalake;
 }) {
   const [modo, setModo] = useState(l.modi[0] ?? "");
   const esito = esitoDi(l);
@@ -231,7 +233,7 @@ function SchedaFonte({ l, aperta, pianificatore, occupato, onApri, onAvvia, mult
             </Riga>
           )}
           {l.campi.length > 0 && <Riga titolo="IMPOSTAZIONI"><Impostazioni l={l} /></Riga>}
-          {multicharts && <CaricaMultiCharts file={multicharts} />}
+          {multicharts && <CaricaMultiCharts file={multicharts} bridge={bridge} />}
         </div>
       )}
     </div>
@@ -338,7 +340,9 @@ function CampoInput({ c, v, onChange }: { c: Campo; v: ValoreCampo; onChange: (v
                 placeholder={c.tipo === "lista" ? "separati da virgola" : ""} />;
 }
 
-function CaricaMultiCharts({ file }: { file: { nome: string; mb: number | null; caricato: string | null }[] }) {
+function CaricaMultiCharts({ file, bridge }: {
+  file: { nome: string; mb: number | null; caricato: string | null }[]; bridge?: BridgeDatalake;
+}) {
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [stato, setStato] = useState<string | null>(null);
@@ -361,7 +365,18 @@ function CaricaMultiCharts({ file }: { file: { nome: string; mb: number | null; 
   return (
     <div className="border-t border-border pt-3">
       <h2 className="mb-1 font-mono text-[10px] tracking-wide text-fg-dim">CSV MULTICHARTS</h2>
-      <p className="mb-3 text-xs text-fg-dim">I file esportati da ExportBars sul VPS. Si caricano qui, poi «Barre MultiCharts» li porta nel datalake.</p>
+      <p className="mb-3 text-xs text-fg-dim">
+        I file esportati da ExportBars sul VPS. {bridge?.configurato
+          ? "Arrivano dal bridge da soli (ogni 10 minuti, se il Mac è acceso) e «Barre MultiCharts» parte da sé; il caricamento a mano resta per le emergenze."
+          : "Si caricano qui, poi «Barre MultiCharts» li porta nel datalake (il bridge non è configurato: BRIDGE_URL, BRIDGE_TOKEN)."}
+      </p>
+      {!!bridge?.da_sostituire.length && (
+        <div className="mb-3 rounded border border-red-500/40 bg-red-500/10 px-2 py-1.5 text-xs text-red-300">
+          Storico nuovo dal VPS ({bridge.da_sostituire.join(", ")}): il motore del Lab lo usa già, ma per bronze/silver/gold
+          lancia «sostituisci» qui sopra. Fino ad allora gli aggiornamenti automatici aspettano.
+        </div>
+      )}
+      {bridge?.errore && <div className="mb-3 text-xs text-red-400">bridge: {bridge.errore}</div>}
       <table className="mb-3 w-full text-xs">
         <tbody>
           {file.map((f) => (
@@ -369,6 +384,9 @@ function CaricaMultiCharts({ file }: { file: { nome: string; mb: number | null; 
               <td className="py-1.5 font-mono">{f.nome}</td>
               <td className="py-1.5 font-mono text-fg-muted">{f.mb === null ? "non caricato" : `${f.mb} MB`}</td>
               <td className="py-1.5 font-mono text-fg-dim">{quando(f.caricato)}</td>
+              {bridge?.configurato && (
+                <td className="py-1.5 font-mono text-fg-dim">{bridge.file[f.nome] ? "dal bridge" : ""}</td>
+              )}
             </tr>
           ))}
         </tbody>
