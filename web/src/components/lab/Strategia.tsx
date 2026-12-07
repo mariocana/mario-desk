@@ -40,7 +40,7 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
       {s && (
         <>
           <Dati voci={[
-            [s.titolo, "titolo"], [s.passo, "passo più avanti"], [s.mercato ?? "—", "mercato"], [s.orizzonte ?? "—", "orizzonte"],
+            [s.titolo, "titolo", true], [s.passo, "passo più avanti"], [s.mercato ?? "—", "mercato"], [s.orizzonte ?? "—", "orizzonte"],
             [s.catena, "catena"],
             [s.madre ? <button className="text-accent" onClick={() => apri(s.madre!)}>{s.madre}</button> : "—", "madre"],
             [s.perimetro_versione ? `v${s.perimetro_versione}` : "—", "perimetro alla nascita"],

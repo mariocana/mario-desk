@@ -11,12 +11,14 @@ export function Pannello({ titolo, children, className }: { titolo?: ReactNode; 
   );
 }
 
-export function Dati({ voci }: { voci: [ReactNode, ReactNode][] }) {
+// voci: [valore, etichetta, largo?]; largo prende due colonne (testi lunghi come un titolo). I valori lunghi senza
+// spazi (uno slug) vanno a capo dentro la loro colonna invece di finire sopra quella accanto.
+export function Dati({ voci }: { voci: [ReactNode, ReactNode, boolean?][] }) {
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3 rounded border border-border bg-bg-panel p-4">
-      {voci.map(([v, l], i) => (
-        <div key={i}>
-          <div className="font-mono text-lg text-fg">{v}</div>
+      {voci.map(([v, l, largo], i) => (
+        <div key={i} className={largo ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+          <div className="font-mono text-lg text-fg [overflow-wrap:anywhere]">{v}</div>
           <div className="text-[11px] text-fg-muted">{l}</div>
         </div>
       ))}
