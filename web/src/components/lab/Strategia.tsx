@@ -41,11 +41,12 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
         <>
           <Dati voci={[
             [s.titolo, "titolo"], [s.passo, "passo più avanti"], [s.mercato ?? "—", "mercato"], [s.orizzonte ?? "—", "orizzonte"],
-            ...(eIdea(s) ? [[s.destinazione ?? "—", "destinazione (della ricerca)"] as [string, string]] : []), [s.catena, "catena"],
+            [s.catena, "catena"],
             [s.madre ? <button className="text-accent" onClick={() => apri(s.madre!)}>{s.madre}</button> : "—", "madre"],
             [s.perimetro_versione ? `v${s.perimetro_versione}` : "—", "perimetro alla nascita"],
           ]} />
           <VersioneVista s={s} apri={apri} />
+          {eIdea(s) && <MotoreIdea s={s} />}
           <NumeriVista s={s} />
           <Documenti s={s} />
           <CodiceVista s={s} />
@@ -118,7 +119,7 @@ function VersioneVista({ s, apri }: { s: DettaglioStrategia; apri: (slug: string
   );
 }
 
-const FASE_NOME: Record<string, string> = { s1: "S1 · 100 giorni", is: "IN-SAMPLE", oos: "OUT-OF-SAMPLE" };
+const FASE_NOME: Record<string, string> = { s1: "S1 · 100 giorni", is: "IN-SAMPLE", oos: "OUT-OF-SAMPLE", misura: "MISURA · in-sample del perimetro" };
 const usd = (x: number | null | undefined) => (x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 0 })}`);
 
 function NumeriVista({ s }: { s: DettaglioStrategia }) {
@@ -132,7 +133,7 @@ function NumeriVista({ s }: { s: DettaglioStrategia }) {
   );
 }
 
-function Blocco({ fase, m, nome }: { fase: string; m: Numeri; nome?: string }) {
+function Blocco({ fase, m, nome, sotto }: { fase: string; m: Numeri; nome?: string; sotto?: ReactNode }) {
   const r = useQuery({ queryKey: ["lab-report", m.report_id], queryFn: () => lab.report(m.report_id!), enabled: !!m.report_id });
   const anni = Object.entries(m.anni ?? {});
   const max = Math.max(1, ...anni.map(([, v]) => Math.abs(v)));
@@ -152,8 +153,9 @@ function Blocco({ fase, m, nome }: { fase: string; m: Numeri; nome?: string }) {
         {voce(num(m.trade_al_giorno, 2), "TRADE/GIORNO")}
       </div>
       <div className="mt-2 text-[11px] text-fg-muted">
-        media {usd(m.media)} a trade · giorno peggiore {usd(m.giorno_peggiore)} · 1 contratto, costi del report
+        media {usd(m.media)} a trade · giorno peggiore {usd(m.giorno_peggiore)} · 1 contratto, {fase === "misura" ? "costi del motore" : "costi del report"}
       </div>
+      {sotto}
       {anni.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1">
           {anni.map(([a, v]) => (
@@ -165,6 +167,99 @@ function Blocco({ fase, m, nome }: { fase: string; m: Numeri; nome?: string }) {
         </div>
       )}
       {r.data?.trade && <div className="mt-3"><Equity trade={r.data.trade} /></div>}
+    </Pannello>
+  );
+}
+
+// L'idea (07/12/2026): i numeri delle run del motore a vista, come quelli di IS e OOS nei tab Prop e Live. La misura
+// ha gli stessi numeri del report (PF, netto, max DD, anno per anno; le run di prima no) più i suoi (errori standard,
+// $ al giorno per micro) e le destinazioni di cui passa i minimi; la meccanica dice cosa fa, non se guadagna.
+function MotoreIdea({ s }: { s: DettaglioStrategia }) {
+  const q = useQuery({
+    queryKey: ["lab-run", s.slug], queryFn: () => lab.run(s.slug),
+    refetchInterval: (x) => (x.state.data?.run.some((r) => r.stato === "in coda" || r.stato === "in corso") ? 3000 : false),
+  });
+  const fatte = (q.data?.run ?? []).filter((r) => r.stato === "fatta" && r.metriche);
+  const misura = fatte.filter((r) => r.tipo === "misura").at(-1);
+  const mecc = fatte.filter((r) => r.tipo === "meccanica" && !r.metriche!.giorno).at(-1);
+  if (!misura && !mecc) return null;
+  return (
+    <div className={cn("grid gap-4", misura && mecc && "xl:grid-cols-2")}>
+      {misura && <Misura r={misura} s={s} />}
+      {mecc && <Meccanica r={mecc} />}
+    </div>
+  );
+}
+
+function Misura({ r, s }: { r: Run; s: DettaglioStrategia }) {
+  const m = r.metriche as Record<string, unknown> & { numeri?: Numeri };
+  const ev = s.cronologia.find((e) => e.kind === "measure" && e.run_id === r.id) as
+    { sopra_per?: string[]; sotto_soglia?: string[]; da_guardare?: string[] } | undefined;
+  const t = (x: unknown) => num(x, 2);
+  const soglie = ev && (ev.sopra_per
+    ? (ev.sopra_per.length ? <span className="text-green-400">sopra i minimi di: {ev.sopra_per.join(", ")}</span>
+      : <span className="text-red-400">sotto i minimi di ogni destinazione: {ev.sotto_soglia?.join("; ")}</span>)
+    : (ev.sotto_soglia?.length ? <span className="text-red-400">sotto soglia: {ev.sotto_soglia.join("; ")}</span>
+      : <span className="text-green-400">sopra soglia</span>));
+  const sotto = (
+    <div className="mt-2 space-y-1 text-[11px] text-fg-muted">
+      <div>
+        errori standard <span className="font-mono text-fg">{t(m.errori_standard)}</span> · eccesso <span className="font-mono text-fg">{t(m.eccesso_pp)}</span> pp
+        · <span className="font-mono text-fg">${t(m.dollari_al_giorno_per_micro)}</span> al giorno per micro · media <span className="font-mono text-fg">${t(m.media_per_trade)}</span> a trade
+        · {String(m.simbolo ?? "")}, ${t(m.commissione_per_lato)} a lato · run #{r.id}
+      </div>
+      {soglie && <div>{soglie}</div>}
+      {ev?.da_guardare?.length ? <div className="text-fg-dim">da guardare: {ev.da_guardare.join("; ")}</div> : null}
+    </div>
+  );
+  if (m.numeri?.n) return <Blocco fase="misura" m={m.numeri} nome={`run #${r.id}`} sotto={sotto} />;
+  const voce = (v: ReactNode, l: string) => <div><div className="font-mono text-base text-fg">{v}</div><div className="text-[10px] tracking-wide text-fg-dim">{l}</div></div>;
+  return (
+    <Pannello titolo={<span>{FASE_NOME.misura} <span className="text-fg-dim">· run #{r.id} · {r.dal} → {r.al}</span></span>}>
+      <div className="grid grid-cols-4 gap-3 sm:grid-cols-6">
+        {voce(num(m.trade, 0), "N")}
+        {voce(t(m.t), "t")}
+        {voce(m.wr == null ? "—" : `${((m.wr as number) * 100).toFixed(1)}%`, "WIN")}
+        {voce(t(m.rr), "R:R")}
+        {voce(t(m.trade_al_giorno), "TRADE/GIORNO")}
+        {voce(num(m.giorni, 0), "GIORNI")}
+      </div>
+      {sotto}
+      <Nota>Run fatta prima del 07/12/2026: PF, netto, drawdown e anno per anno ci sono dalle misure nuove.</Nota>
+    </Pannello>
+  );
+}
+
+function Meccanica({ r }: { r: Run }) {
+  const m = r.metriche as Record<string, unknown>;
+  const anni = Object.entries((m.per_anno ?? {}) as Record<string, number>);
+  const max = Math.max(1, ...anni.map(([, v]) => v));
+  const voce = (v: ReactNode, l: string) => <div><div className="font-mono text-base text-fg">{v}</div><div className="text-[10px] tracking-wide text-fg-dim">{l}</div></div>;
+  const orari = ((m.ingressi_orari_piu_frequenti ?? []) as [string, number][]).map(([o, n]) => `${o} (${n})`).join(", ");
+  return (
+    <Pannello titolo={<span>MECCANICA <span className="text-fg-dim">· run #{r.id} · {r.dal} → {r.al} · cosa fa, non se guadagna</span></span>}>
+      <div className="grid grid-cols-4 gap-3 sm:grid-cols-6">
+        {voce(num(m.trade, 0), "TRADE")}
+        {voce(`${num(m.long, 0)} / ${num(m.short, 0)}`, "LONG / SHORT")}
+        {voce(`${num(m.giorni_con_trade, 0)} / ${num(m.giorni_di_mercato, 0)}`, "GIORNI CON TRADE")}
+        {voce(num(m.massimo_in_un_giorno, 0), "MAX IN UN GIORNO")}
+        {voce(`${m.ingresso_primo ?? "—"}–${m.ingresso_ultimo ?? "—"}`, "INGRESSI")}
+        {voce(`${m.uscita_prima ?? "—"}–${m.uscita_ultima ?? "—"}`, "USCITE")}
+      </div>
+      <div className="mt-2 text-[11px] text-fg-muted">
+        durata da {String(m.durata_piu_corta ?? "—")} a {String(m.durata_piu_lunga ?? "—")} · a cavallo di due date {num(m.a_cavallo_di_due_date, 0)}
+        {orari && <> · ingressi più frequenti {orari}</>}
+      </div>
+      {anni.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1">
+          {anni.map(([a, v]) => (
+            <div key={a} title={`${a}: ${v} trade`} className="min-w-[52px] rounded px-1.5 py-1 text-center font-mono text-[10px]"
+              style={{ background: `rgba(96,165,250,${0.15 + 0.5 * v / max})` }}>
+              <div className="text-fg">{a}</div><div className="text-fg-muted">{v}</div>
+            </div>
+          ))}
+        </div>
+      )}
     </Pannello>
   );
 }

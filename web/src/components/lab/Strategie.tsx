@@ -202,7 +202,7 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
       <div className="rounded border border-border bg-bg-panel p-2">
         <Tabella testa={gruppo === "idee"
-          ? ["IDEA", "PASSO", "PORTA", "MERCATO", "DESTINAZIONE", "CATENA", "NATA"]
+          ? ["IDEA", "PASSO", "PORTA", "MERCATO", "CATENA", "NATA"]
           : ["STRATEGIA · VERSIONE", "PASSO", "INSTR", ...testaNumeri, "COSTRUZIONE", "CATENA"]}>
           {righe.map(({ s, testa, figlia }) => testa ? (
             <tr key={`f-${s.versione?.strategia ?? s.slug}`} className="border-t border-border-strong">
@@ -234,7 +234,6 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
                 <>
                   <td className="text-fg-muted">{s.porta === "researcher" ? "ricercatore" : s.porta === "user" ? "Mario" : "—"}</td>
                   <td className="font-mono">{s.mercato ?? "—"}</td>
-                  <td>{s.destinazione ?? "—"}</td>
                   <td className="text-fg-muted">{s.catena}</td>
                   <td className="whitespace-nowrap text-fg-muted">{quando(s.nata_il)}</td>
                 </>
