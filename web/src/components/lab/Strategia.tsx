@@ -133,7 +133,7 @@ function NumeriVista({ s }: { s: DettaglioStrategia }) {
   );
 }
 
-function Blocco({ fase, m, nome, sotto }: { fase: string; m: Numeri; nome?: string; sotto?: ReactNode }) {
+function Blocco({ fase, m, nome, sotto, curva }: { fase: string; m: Numeri; nome?: string; sotto?: ReactNode; curva?: [string, number][] }) {
   const r = useQuery({ queryKey: ["lab-report", m.report_id], queryFn: () => lab.report(m.report_id!), enabled: !!m.report_id });
   const anni = Object.entries(m.anni ?? {});
   const max = Math.max(1, ...anni.map(([, v]) => Math.abs(v)));
@@ -167,6 +167,7 @@ function Blocco({ fase, m, nome, sotto }: { fase: string; m: Numeri; nome?: stri
         </div>
       )}
       {r.data?.trade && <div className="mt-3"><Equity trade={r.data.trade} /></div>}
+      {curva?.length ? <div className="mt-3"><Equity trade={curva.map(([t, d], i) => ({ n: i + 1, t_in: t, profitto: d }))} /></div> : null}
     </Pannello>
   );
 }
@@ -193,6 +194,9 @@ function MotoreIdea({ s }: { s: DettaglioStrategia }) {
 
 function Misura({ r, s }: { r: Run; s: DettaglioStrategia }) {
   const m = r.metriche as Record<string, unknown> & { numeri?: Numeri };
+  // la curva (un punto per trade) non è nell'elenco delle run: si legge la run intera solo se ce l'ha
+  const una = useQuery({ queryKey: ["lab-run-una", r.id], queryFn: () => lab.runUna(r.id), enabled: !!m.curva_punti, staleTime: Infinity });
+  const curva = (una.data?.metriche as { curva?: [string, number][] } | null)?.curva;
   const ev = s.cronologia.find((e) => e.kind === "measure" && e.run_id === r.id) as
     { sopra_per?: string[]; sotto_soglia?: string[]; da_guardare?: string[] } | undefined;
   const t = (x: unknown) => num(x, 2);
@@ -211,9 +215,10 @@ function Misura({ r, s }: { r: Run; s: DettaglioStrategia }) {
       </div>
       {soglie && <div>{soglie}</div>}
       {ev?.da_guardare?.length ? <div className="text-fg-dim">da guardare: {ev.da_guardare.join("; ")}</div> : null}
+      {m.numeri?.n && !m.curva_punti ? <div className="text-fg-dim">la curva equity c'è dalle misure nuove: rimisura l'idea per vederla</div> : null}
     </div>
   );
-  if (m.numeri?.n) return <Blocco fase="misura" m={m.numeri} nome={`run #${r.id}`} sotto={sotto} />;
+  if (m.numeri?.n) return <Blocco fase="misura" m={m.numeri} nome={`run #${r.id}`} sotto={sotto} curva={curva} />;
   const voce = (v: ReactNode, l: string) => <div><div className="font-mono text-base text-fg">{v}</div><div className="text-[10px] tracking-wide text-fg-dim">{l}</div></div>;
   return (
     <Pannello titolo={<span>{FASE_NOME.misura} <span className="text-fg-dim">· run #{r.id} · {r.dal} → {r.al}</span></span>}>

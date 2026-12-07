@@ -218,6 +218,7 @@ export const lab = {
   report: (id: number) => get<Report>(`/report/${id}`),
   xlsx: (id: number) => `${BASE}/report/${id}/xlsx`,
   run: (slug: string) => get<{ run: Run[] }>(`/strategie/${encodeURIComponent(slug)}/run`),
+  runUna: (id: number) => get<Run>(`/run/${id}`),
   nuovaRun: (slug: string, tipo: string, parametri: Record<string, unknown>) =>
     post<Run>(`/strategie/${encodeURIComponent(slug)}/run`, { tipo, parametri }),
   giudizi: (slug: string) => get<{ giudizi: Giudizio[] }>(`/strategie/${encodeURIComponent(slug)}/giudizi`),

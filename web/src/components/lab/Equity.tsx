@@ -2,7 +2,7 @@
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Trade } from "@/lib/lab";
 
-export function Equity({ trade }: { trade: Trade[] }) {
+export function Equity({ trade }: { trade: Pick<Trade, "n" | "t_in" | "profitto">[] }) {
   let cum = 0, picco = 0;
   const dati = trade.map((t) => {
     cum += t.profitto;
