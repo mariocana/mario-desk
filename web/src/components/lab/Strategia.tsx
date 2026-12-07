@@ -206,7 +206,8 @@ function Misura({ r, s }: { r: Run; s: DettaglioStrategia }) {
       <div>
         errori standard <span className="font-mono text-fg">{t(m.errori_standard)}</span> · eccesso <span className="font-mono text-fg">{t(m.eccesso_pp)}</span> pp
         · <span className="font-mono text-fg">${t(m.dollari_al_giorno_per_micro)}</span> al giorno per micro · media <span className="font-mono text-fg">${t(m.media_per_trade)}</span> a trade
-        · {String(m.simbolo ?? "")}, ${t(m.commissione_per_lato)} a lato · run #{r.id}
+        · {String(m.simbolo ?? "")}, ${t(m.commissione_per_lato)} a lato
+        {m.slippage_tick_per_lato != null && <>, slippage {String(m.slippage_tick_per_lato)} tick a lato</>} · run #{r.id}
       </div>
       {soglie && <div>{soglie}</div>}
       {ev?.da_guardare?.length ? <div className="text-fg-dim">da guardare: {ev.da_guardare.join("; ")}</div> : null}
