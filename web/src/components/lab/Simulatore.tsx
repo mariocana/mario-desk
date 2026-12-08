@@ -203,7 +203,9 @@ function Risultato({ id }: { id: number }) {
       {r?.funded && <Funded f={r.funded} />}
       {r && <Nota>Pass rate iid: giorni ricampionati con reimmissione (tentativi indipendenti); contiguo: finestre vere dello
         storico; edge zero: gli stessi trade senza la media (quanto viene dalla fortuna). gg = giorni mediani al pass;
-        $/funded = prezzo dell'eval / pass rate + attivazione. Non è un verdetto.</Nota>}
+        $/funded = prezzo dell'eval / pass rate + attivazione. I giorni sono feriali, anche senza trade: la scadenza di
+        una prop è di calendario. Le simulazioni prima dell'8/12/2026 contavano solo i giorni con trade, e per le
+        strategie che operano poco erano ottimiste. Non è un verdetto.</Nota>}
     </Pannello>
   );
 }
@@ -213,7 +215,7 @@ function TabellaProp({ p, nomi }: { p: PropSim; nomi: string[] }) {
   return (
     <div className="mb-4">
       <div className="mb-1 text-xs text-fg">
-        {p.nome} <span className="text-fg-muted">· {p.giorni} giorni {p.dal} → {p.al} · {usd(p.costo_tentativo)} a tentativo
+        {p.nome} <span className="text-fg-muted">· {p.giorni} {p.calendario === "feriali" ? "feriali" : "giorni con trade"} {p.dal} → {p.al} · {usd(p.costo_tentativo)} a tentativo
           · DLL {usd(p.dll)} · automazione {p.automazione}{p.max_micro ? ` · max ${p.max_micro} micro` : ""}</span>
       </div>
       <Tabella testa={[nomi.join(" / "), "NETTO", "t", "MAX DD", "GIORNO PEGGIORE", "PASS IID (95%)", "CONTIGUO", "EDGE 0", "GG", "$/FUNDED", ""]}>
@@ -242,7 +244,7 @@ function Funded({ f }: { f: NonNullable<NonNullable<Simulazione["risultato"]>["f
   return (
     <div className="mb-4">
       <div className="mb-1 text-xs text-fg">
-        FUNDED {f.nome} <span className="text-fg-muted">· split {(100 * f.split).toFixed(0)}% · {f.orizzonte_giorni} giorni ·
+        FUNDED {f.nome} <span className="text-fg-muted">· split {(100 * f.split).toFixed(0)}% · {f.orizzonte_giorni} {f.calendario === "feriali" ? "feriali" : "giorni con trade"} ·
           EV = $ incassati dal trader per conto, con la soglia di payout migliore</span>
       </div>
       <Tabella testa={["MICRO", "PASS EVAL", "SOGLIA", "EV", "MEDIANA", "≥1 PAYOUT", "BRUCIATI", "TUTTI I PAYOUT", "1° PAYOUT (GG)", "EV A TENTATIVO"]}>

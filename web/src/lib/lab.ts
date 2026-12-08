@@ -127,6 +127,7 @@ export interface RigaSim {
 export interface PropSim {
   nome: string; automazione: string; max_micro: number | null; dll: number | null; costo_tentativo: number | null;
   attivazione: number | null; giorni: number; dal: string; al: string; giorni_max: number; righe: RigaSim[];
+  calendario?: "feriali";   // assente nelle simulazioni prima dell'8/12/2026: contavano solo i giorni con trade
 }
 export interface SogliaFunded { soglia: number; ev: number; mediana: number; almeno1: number; bruciati: number; tutti: number; primo: number }
 export interface Simulazione {
@@ -139,7 +140,7 @@ export interface Simulazione {
   };
   risultato?: {
     prop: Record<string, PropSim>; correlazioni: { a: string; b: string; r: number }[] | null;
-    funded: { sezione: string; nome: string; split: number; orizzonte_giorni: number;
+    funded: { sezione: string; nome: string; split: number; orizzonte_giorni: number; calendario?: "feriali";
               righe: { micro: number[]; pass_iid: number; soglie: SogliaFunded[]; migliore: SogliaFunded; ev_tentativo: number }[] } | null;
   } | null;
 }
