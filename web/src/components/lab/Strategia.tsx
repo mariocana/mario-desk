@@ -155,7 +155,7 @@ function Blocco({ fase, m, nome, sotto, curva }: { fase: string; m: Numeri; nome
       <div className="mt-2 text-[11px] text-fg-muted">
         media {usd(m.media)} a trade · giorno peggiore {usd(m.giorno_peggiore)} · 1 contratto, {fase === "misura" ? "costi del motore" : "costi del report"}
       </div>
-      {m.migliori_tolti != null && (
+      {m.migliori_tolti != null && fase !== "misura" && (
         <div className="mt-1 text-[11px] text-fg-muted" title="Le code: un t che regge solo grazie a pochi trade anomali non è un vantaggio. Nel perimetro v6 il t senza i migliori deve restare sopra zero.">
           senza i {m.migliori_tolti} trade migliori (1%): t{" "}
           <span className={cn("font-mono", (m.t_senza_migliori ?? -1) > 0 ? "text-fg" : "text-red-400")}>{num(m.t_senza_migliori, 2)}</span>
@@ -205,7 +205,7 @@ function Misura({ r, s }: { r: Run; s: DettaglioStrategia }) {
   const una = useQuery({ queryKey: ["lab-run-una", r.id], queryFn: () => lab.runUna(r.id), enabled: !!m.curva_punti, staleTime: Infinity });
   const curva = (una.data?.metriche as { curva?: [string, number][] } | null)?.curva;
   const ev = s.cronologia.find((e) => e.kind === "measure" && e.run_id === r.id) as
-    { sopra_per?: string[]; sotto_soglia?: string[]; da_guardare?: string[] } | undefined;
+    { sopra_per?: string[]; sotto_soglia?: string[]; da_guardare?: string[]; statistica?: string } | undefined;
   const t = (x: unknown) => num(x, 2);
   const soglie = ev && (ev.sopra_per
     ? (ev.sopra_per.length ? <span className="text-green-400">sopra i minimi di: {ev.sopra_per.join(", ")}</span>
@@ -217,23 +217,40 @@ function Misura({ r, s }: { r: Run; s: DettaglioStrategia }) {
   const grosso = (v: ReactNode, l: string, c?: string) => (
     <div><div className={cn("font-mono text-xl", c ?? "text-fg")}>{v}</div><div className="text-[10px] tracking-wide text-fg-dim">{l}</div></div>
   );
-  // 07/12/2026: la soglia del Lab è sugli errori standard del win rate, non sul t della media in dollari (riga sopra):
-  // tutti e due grossi, con il loro nome, se no un t 1,70 accanto a un "1,99" sotto non si capisce
+  // 08/12/2026: in grande la statistica che ha deciso la misura (l'evento measure lo dice: il t dal perimetro v6, gli
+  // errori standard prima); l'altra resta, in piccolo, come diagnosi
+  const colPassa = passa == null ? undefined : passa ? "text-green-400" : "text-red-400";
+  const colT = (x: unknown) => (typeof x === "number" && x > 0 ? "text-fg" : "text-red-400");
+  const decideT = ev?.statistica === "t";
   const sotto = (
     <div className="mt-2 space-y-1 text-[11px] text-fg-muted">
       <div className="mb-2 grid grid-cols-2 gap-3 rounded border border-border/60 p-2 sm:grid-cols-4">
-        {grosso(t(es), "ERRORI STANDARD · WIN RATE (soglia)", passa == null ? undefined : passa ? "text-green-400" : "text-red-400")}
-        {grosso(`${(es ?? 0) >= 0 ? "+" : ""}${t(m.eccesso_pp)} pp`, "ECCESSO SUL CASO")}
-        {grosso(m.null == null ? "—" : `${((m.null as number) * 100).toFixed(1)}%`, "IL CASO · 1/(1+R:R)")}
+        {decideT ? <>
+          {grosso(t(m.t), "t · MEDIA PER TRADE (soglia)", colPassa)}
+          {grosso(t(m.t_senza_migliori), `t SENZA I ${String(m.migliori_tolti ?? "")} MIGLIORI (sopra 0)`, colT(m.t_senza_migliori))}
+          {grosso(num(m.trade, 0), "TRADE NELL'IS")}
+        </> : <>
+          {grosso(t(es), "ERRORI STANDARD · WIN RATE (soglia)", colPassa)}
+          {grosso(`${(es ?? 0) >= 0 ? "+" : ""}${t(m.eccesso_pp)} pp`, "ECCESSO SUL CASO")}
+          {grosso(m.null == null ? "—" : `${((m.null as number) * 100).toFixed(1)}%`, "IL CASO · 1/(1+R:R)")}
+        </>}
         {grosso(`$${t(m.dollari_al_giorno_per_micro)}`, "AL GIORNO PER MICRO")}
       </div>
-      <div className="text-fg-dim">
-        errori standard = (win − caso) ÷ errore standard del win rate: conta vinto o perso. Il t sopra è sulla media in
-        dollari: conta anche quanto è grande ogni trade, e scende quando i trade sono molto diversi fra loro.
-      </div>
+      {decideT ? (
+        <div className="text-fg-dim">
+          diagnosi, non soglia: errori standard <span className="font-mono text-fg-muted">{t(es)}</span> · eccesso sul caso{" "}
+          <span className="font-mono text-fg-muted">{(es ?? 0) >= 0 ? "+" : ""}{t(m.eccesso_pp)}</span> pp · caso{" "}
+          {m.null == null ? "—" : `${((m.null as number) * 100).toFixed(1)}%`}. Dicono da dove viene il vantaggio (quanti
+          trade si vincono rispetto a vinto e perso medi); decide il t, che conta anche quanto è grande ogni trade.
+        </div>
+      ) : (
+        <div className="text-fg-dim">
+          misura con un perimetro fino al v5: decidevano gli errori standard = (win − caso) ÷ errore standard del win rate.
+          Il t sopra è sulla media in dollari: conta anche quanto è grande ogni trade.
+        </div>
+      )}
       <div>
-        errore standard <span className="font-mono text-fg">{t(m.errore_standard_pp)}</span> pp
-        · media <span className="font-mono text-fg">${t(m.media_per_trade)}</span> a trade
+        media <span className="font-mono text-fg">${t(m.media_per_trade)}</span> a trade
         · {String(m.simbolo ?? "")}, ${t(m.commissione_per_lato)} a lato
         {m.slippage_tick_per_lato != null && <>, slippage {String(m.slippage_tick_per_lato)} tick a lato</>} · run #{r.id}
       </div>
