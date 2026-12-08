@@ -147,7 +147,7 @@ function Blocco({ fase, m, nome, sotto, curva }: { fase: string; m: Numeri; nome
         {voce(num(m.pf, 2), "PF", (m.pf ?? 0) >= 1 ? "text-green-400" : "text-red-400")}
         {voce(m.win == null ? "—" : `${(m.win * 100).toFixed(1)}%`, "WIN")}
         {voce(num(m.rr, 2), "R:R")}
-        {voce(num(m.t, 2), "t", (m.t ?? 0) >= 2 ? "text-green-400" : (m.t ?? 0) > 0 ? "text-fg" : "text-red-400")}
+        {voce(num(m.t, 2), "t · MEDIA $", (m.t ?? 0) >= 2 ? "text-green-400" : (m.t ?? 0) > 0 ? "text-fg" : "text-red-400")}
         {voce(usd(m.netto), "NETTO", (m.netto ?? 0) >= 0 ? "text-green-400" : "text-red-400")}
         {voce(usd(m.max_dd), "MAX DD")}
         {voce(num(m.trade_al_giorno, 2), "TRADE/GIORNO")}
@@ -155,6 +155,13 @@ function Blocco({ fase, m, nome, sotto, curva }: { fase: string; m: Numeri; nome
       <div className="mt-2 text-[11px] text-fg-muted">
         media {usd(m.media)} a trade · giorno peggiore {usd(m.giorno_peggiore)} · 1 contratto, {fase === "misura" ? "costi del motore" : "costi del report"}
       </div>
+      {m.migliori_tolti != null && (
+        <div className="mt-1 text-[11px] text-fg-muted" title="Le code: un t che regge solo grazie a pochi trade anomali non è un vantaggio. Nel perimetro v6 il t senza i migliori deve restare sopra zero.">
+          senza i {m.migliori_tolti} trade migliori (1%): t{" "}
+          <span className={cn("font-mono", (m.t_senza_migliori ?? -1) > 0 ? "text-fg" : "text-red-400")}>{num(m.t_senza_migliori, 2)}</span>
+          {m.quota_netto_migliori != null && <> · quei trade fanno il <span className={cn("font-mono", m.quota_netto_migliori > 0.5 ? "text-amber-400" : "text-fg")}>{Math.round(m.quota_netto_migliori * 100)}%</span> del netto</>}
+        </div>
+      )}
       {sotto}
       {anni.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1">
@@ -205,11 +212,28 @@ function Misura({ r, s }: { r: Run; s: DettaglioStrategia }) {
       : <span className="text-red-400">sotto i minimi di ogni destinazione: {ev.sotto_soglia?.join("; ")}</span>)
     : (ev.sotto_soglia?.length ? <span className="text-red-400">sotto soglia: {ev.sotto_soglia.join("; ")}</span>
       : <span className="text-green-400">sopra soglia</span>));
+  const es = typeof m.errori_standard === "number" ? m.errori_standard : null;
+  const passa = ev?.sopra_per ? ev.sopra_per.length > 0 : ev ? !ev.sotto_soglia?.length : null;
+  const grosso = (v: ReactNode, l: string, c?: string) => (
+    <div><div className={cn("font-mono text-xl", c ?? "text-fg")}>{v}</div><div className="text-[10px] tracking-wide text-fg-dim">{l}</div></div>
+  );
+  // 07/12/2026: la soglia del Lab è sugli errori standard del win rate, non sul t della media in dollari (riga sopra):
+  // tutti e due grossi, con il loro nome, se no un t 1,70 accanto a un "1,99" sotto non si capisce
   const sotto = (
     <div className="mt-2 space-y-1 text-[11px] text-fg-muted">
+      <div className="mb-2 grid grid-cols-2 gap-3 rounded border border-border/60 p-2 sm:grid-cols-4">
+        {grosso(t(es), "ERRORI STANDARD · WIN RATE (soglia)", passa == null ? undefined : passa ? "text-green-400" : "text-red-400")}
+        {grosso(`${(es ?? 0) >= 0 ? "+" : ""}${t(m.eccesso_pp)} pp`, "ECCESSO SUL CASO")}
+        {grosso(m.null == null ? "—" : `${((m.null as number) * 100).toFixed(1)}%`, "IL CASO · 1/(1+R:R)")}
+        {grosso(`$${t(m.dollari_al_giorno_per_micro)}`, "AL GIORNO PER MICRO")}
+      </div>
+      <div className="text-fg-dim">
+        errori standard = (win − caso) ÷ errore standard del win rate: conta vinto o perso. Il t sopra è sulla media in
+        dollari: conta anche quanto è grande ogni trade, e scende quando i trade sono molto diversi fra loro.
+      </div>
       <div>
-        errori standard <span className="font-mono text-fg">{t(m.errori_standard)}</span> · eccesso <span className="font-mono text-fg">{t(m.eccesso_pp)}</span> pp
-        · <span className="font-mono text-fg">${t(m.dollari_al_giorno_per_micro)}</span> al giorno per micro · media <span className="font-mono text-fg">${t(m.media_per_trade)}</span> a trade
+        errore standard <span className="font-mono text-fg">{t(m.errore_standard_pp)}</span> pp
+        · media <span className="font-mono text-fg">${t(m.media_per_trade)}</span> a trade
         · {String(m.simbolo ?? "")}, ${t(m.commissione_per_lato)} a lato
         {m.slippage_tick_per_lato != null && <>, slippage {String(m.slippage_tick_per_lato)} tick a lato</>} · run #{r.id}
       </div>
@@ -224,7 +248,7 @@ function Misura({ r, s }: { r: Run; s: DettaglioStrategia }) {
     <Pannello titolo={<span>{FASE_NOME.misura} <span className="text-fg-dim">· run #{r.id} · {r.dal} → {r.al}</span></span>}>
       <div className="grid grid-cols-4 gap-3 sm:grid-cols-6">
         {voce(num(m.trade, 0), "N")}
-        {voce(t(m.t), "t")}
+        {voce(t(m.t), "t · MEDIA $")}
         {voce(m.wr == null ? "—" : `${((m.wr as number) * 100).toFixed(1)}%`, "WIN")}
         {voce(t(m.rr), "R:R")}
         {voce(t(m.trade_al_giorno), "TRADE/GIORNO")}

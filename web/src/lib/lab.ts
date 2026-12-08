@@ -53,6 +53,7 @@ export interface Numeri {
   n: number; netto?: number; media?: number; pf?: number | null; win?: number; rr?: number | null; t?: number | null;
   max_dd?: number; giorno_peggiore?: number; trade_al_giorno?: number; dal?: string; al?: string;
   anni?: Record<string, number>; report_id?: number;
+  migliori_tolti?: number; t_senza_migliori?: number | null; quota_netto_migliori?: number | null;
 }
 
 // Strategie e versioni (01/12/2026): una riga del Lab è una VERSIONE; la strategia è la radice della famiglia
