@@ -9,9 +9,9 @@ import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella } from "../gex/
 const pre = "max-h-[520px] overflow-auto rounded border border-border bg-bg p-3 font-mono text-[11px] leading-relaxed scrollbar-thin";
 const NOMI: Record<string, string> = {
   perimetro: "Perimetro della ricerca", pipeline: "Pipeline: la costruzione", verifica_prop: "Verifica prop",
-  verifica_live: "Verifica live (bozza)", prop_eval: "Prop: regole delle eval", prop_funded: "Prop: regole dei funded",
+  verifica_live: "Verifica live", prop_eval: "Prop: regole delle eval", prop_funded: "Prop: regole dei funded",
   pipeline_prop: "Pipeline prop (superata)", pipeline_live: "Pipeline live (superata)",
-  book: "Book della prop",
+  book: "Book della prop", portafoglio_live: "Portafoglio live",
 };
 const fmt = (x: unknown) => (x === "(assente)" ? <span className="text-fg-dim">assente</span> : JSON.stringify(x));
 

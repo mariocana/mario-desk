@@ -68,6 +68,8 @@ export interface Versione {
 
 // il book di una prop (impostazione `book`)
 export interface Book { prop: string; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number; deroga?: string }[] }
+// il portafoglio live (fase 7, 09/12/2026): il conto personale, size piena e scalino di ogni versione
+export interface PortafoglioLive { conto: number; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number; scalino: number; deroga?: string }[] }
 
 export interface Strategia extends StatoStrategia {
   slug: string;
@@ -176,11 +178,11 @@ export interface Ingresso {
 }
 export interface VoceDest {
   slug: string; titolo: string; versione: Versione; passo: string; catena: string; stato: StatoDest;
-  micro: number | null; deroga: string | null; esclusione: { n: number; nota: string; autore: string; creata_il: string } | null;
+  micro: number | null; scalino?: number | null; deroga: string | null; esclusione: { n: number; nota: string; autore: string; creata_il: string } | null;
   ultima_prova: Ingresso | null; prove: number; simulazioni: number;
 }
 export interface Destinazione {
-  destinazione: string; stati: StatoDest[]; book: { versione: number; prop: string } | null; prova_possibile: boolean;
+  destinazione: string; stati: StatoDest[]; book: { versione: number; prop?: string; conto?: number } | null; prova_possibile: boolean;
   versioni: VoceDest[];
 }
 
@@ -248,6 +250,7 @@ export const lab = {
   scheda: (slug: string, x: { nome: string; sessione: string; fuso: string; nota: string }) =>
     chiama<Versione>("PUT", `/strategie/${encodeURIComponent(slug)}/versione`, x),
   book: () => get<Impostazione & { corpo: Book }>("/impostazioni/book"),
+  portafoglio: () => get<Impostazione & { corpo: PortafoglioLive }>("/impostazioni/portafoglio_live"),
   verbale: (id: number, esito: string | null, nota: string) =>
     post<Giudizio>(`/giudizi/${id}/verbale`, { esito: esito || null, nota: nota || null }),
   exportDove: () => get<{ cartella: string | null; montata: boolean }>("/export"),

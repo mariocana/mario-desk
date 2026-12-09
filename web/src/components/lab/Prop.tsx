@@ -3,7 +3,7 @@
 // hanno uno stato: quello che si decide qui vale solo per la prop.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lab, quando, type Book, type Strategia, type StatoDest, type VoceDest } from "@/lib/lab";
+import { lab, quando, type Book, type PortafoglioLive, type Strategia, type StatoDest, type VoceDest } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Nota, Pannello, Tabella } from "../gex/ui";
 import { BookVista } from "./Book";
@@ -53,6 +53,9 @@ export function Versioni({ apri, dest }: { apri: (slug: string) => void; dest: "
   const d = useQuery({ queryKey: ["lab-dest", dest], queryFn: () => lab.destinazione(dest), refetchInterval: 60_000 });
   const el = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie });
   const bk = useQuery({ queryKey: ["lab-imp", "book", undefined], queryFn: () => lab.book(), retry: false, enabled: dest === "prop" });
+  const pf = useQuery({ queryKey: ["lab-imp", "portafoglio_live", undefined], queryFn: () => lab.portafoglio(), retry: false, enabled: dest === "live" });
+  const vl = useQuery({ queryKey: ["lab-imp", "verifica_live", undefined], queryFn: () => lab.impostazione("verifica_live"), enabled: dest === "live" });
+  const contoMin = ((vl.data?.corpo ?? {}) as { rischio?: { conto_min?: number } }).rischio?.conto_min ?? 100000;
   const per = Object.fromEntries((el.data?.strategie ?? []).map((s) => [s.slug, s])) as Record<string, Strategia>;
   const [azione, setAzione] = useState<Azione | null>(null);
   const [testo, setTesto] = useState<number | null>(null);
@@ -64,7 +67,8 @@ export function Versioni({ apri, dest }: { apri: (slug: string) => void; dest: "
     <section className="space-y-3">
       <h2 className="font-mono text-xs tracking-wide text-fg-muted">
         LE VERSIONI PER {dest === "prop" ? "LA PROP" : "IL LIVE"}{" "}
-        {d.data?.book && <span className="text-fg-dim">· prova d'ingresso contro il book v{d.data.book.versione} su {d.data.book.prop}</span>}
+        {dest === "prop" && d.data?.book && <span className="text-fg-dim">· prova d'ingresso contro il book v{d.data.book.versione} su {d.data.book.prop}</span>}
+        {dest === "live" && d.data?.prova_possibile && <span className="text-fg-dim">· prova d'ingresso contro il portafoglio {d.data.book ? `v${d.data.book.versione}` : "v0 (vuoto)"}</span>}
         {d.data && !d.data.prova_possibile && <span className="text-fg-dim">· la prova d'ingresso non si fa ancora (verifica_live è una bozza)</span>}
       </h2>
       <Avvisi testi={[d.isError ? (d.error as Error).message : null]} />
@@ -77,7 +81,7 @@ export function Versioni({ apri, dest }: { apri: (slug: string) => void; dest: "
               <tr key={v.slug} className={cn("align-top", azione?.slug === v.slug && "bg-bg-elevated")}>
                 <td className="cursor-pointer" onClick={() => apri(v.slug)}>
                   <div className="font-mono text-fg">{v.versione.strategia_titolo} <span className="text-accent">· {v.versione.nome}</span></div>
-                  <div className="text-[11px] text-fg-muted">{v.slug}{v.micro ? ` · ${v.micro} micro nel book` : ""}{v.passo !== "oos" ? ` · passo ${v.passo}` : ""}</div>
+                  <div className="text-[11px] text-fg-muted">{v.slug}{v.micro ? ` · ${v.micro} micro nel ${dest === "prop" ? "book" : `portafoglio, scalino ${v.scalino ?? 1}`}` : ""}{v.passo !== "oos" ? ` · passo ${v.passo}` : ""}</div>
                 </td>
                 <td title={SPIEGA[v.stato]}>
                   <span className={cn("font-mono", COLORE[v.stato])}>{v.stato}</span>
@@ -88,7 +92,7 @@ export function Versioni({ apri, dest }: { apri: (slug: string) => void; dest: "
                   {u ? (
                     <button onClick={() => setTesto(testo === u.id ? null : u.id)} className="text-left hover:underline">
                       <span className={u.esito === "passa" ? "text-green-400" : "text-red-400"}>{u.esito}</span>
-                      <span className="text-fg-muted"> · {u.storico ? "lab.py" : `book v${u.book_versione}`}</span>
+                      <span className="text-fg-muted"> · {u.storico ? "lab.py" : `${dest === "prop" ? "book" : "portafoglio"} v${u.book_versione}`}</span>
                       {u.via && <span className="text-fg-dim"> · via {u.via}</span>}
                       <div className="text-[11px] text-fg-dim">#{u.id} · {quando(u.creata_il)}{v.prove > 1 ? ` · ${v.prove} prove` : ""}</div>
                     </button>
@@ -113,12 +117,13 @@ export function Versioni({ apri, dest }: { apri: (slug: string) => void; dest: "
         {d.isSuccess && voci.length === 0 && <p className="p-3 text-xs text-fg-dim">Nessuna versione viva con un OOS.</p>}
         <Nota>{dest === "prop"
           ? "Lo stato è del Lab, calcolato: la prova d'ingresso si fa contro il book in vigore, una volta per versione del book. Una versione nuova entra nel book con una prova passata, oppure con una deroga scritta (resta sulla voce)."
-          : "Lo stato per il live è del Lab, calcolato, ed è indipendente da quello per la prop: una versione può essere attiva nel book e da provare (o esclusa) per il live. Finché la verifica live è una bozza si può solo escludere o riammettere."}</Nota>
+          : "Lo stato per il live è del Lab, calcolato, ed è indipendente da quello per la prop: una versione può essere attiva nel book e da provare (o esclusa) per il live. La prova d'ingresso live si fa contro il portafoglio in vigore (v0 se non c'è): edge sull'IS, dal vivo della fase 3, bilancio di rischio sul conto. Una versione entra nel portafoglio con una prova passata, oppure con una deroga scritta."}</Nota>
       </div>
-      {azione && (dest === "live" || bk.data) && (
+      {azione && (dest === "live" ? !pf.isLoading : bk.data) && (
         <Pannello titolo={<span>{TITOLO[azione.tipo]} · <span className="text-fg">{azione.slug}</span></span>}>
           <Modulo key={`${azione.slug}-${azione.tipo}`} azione={azione} voce={voci.find((x) => x.slug === azione.slug)!} dest={dest}
-                  book={bk.data?.corpo ?? null} bookVersione={bk.data?.versione ?? 0}
+                  book={dest === "prop" ? (bk.data?.corpo ?? null) : null} bookVersione={dest === "prop" ? (bk.data?.versione ?? 0) : (pf.data?.versione ?? 0)}
+                  portafoglio={dest === "live" ? (pf.data?.corpo ?? { conto: contoMin, deciso_il: new Date().toISOString().slice(0, 10), attivo_dal: null, strategie: [] }) : null}
                   chiudi={() => setAzione(null)} fatto={(id) => { aggiorna(); setAzione(null); if (id) setTesto(id); }} />
         </Pannello>
       )}
@@ -134,14 +139,23 @@ const TITOLO: Record<Azione["tipo"], string> = {
 
 function Bottoni({ v, dest, prova, scegli }: { v: VoceDest; dest: string; prova: boolean; scegli: (t: Azione["tipo"]) => void }) {
   const b = (t: Azione["tipo"], l: string, primo = false) => <Bottone key={t} primo={primo} onClick={() => scegli(t)}>{l}</Bottone>;
-  if (dest === "live") {                 // niente book: per ora solo escludere e riammettere
+  if (dest === "live" && !prova && v.stato !== "attiva") {     // verifica_live bozza: solo escludere e riammettere
     return (
       <span className="flex justify-end gap-1">
         {v.stato === "esclusa" ? b("riammetti", "RIAMMETTI") : <>
-          <Bottone disabled={!prova} title={prova ? undefined : "verifica_live è una bozza"} onClick={() => scegli("prova")}>PROVA</Bottone>
+          <Bottone disabled title="verifica_live è una bozza">PROVA</Bottone>
           {b("escludi", "ESCLUDI")}</>}
       </span>
     );
+  }
+  if (dest === "live") {
+    switch (v.stato) {
+      case "attiva": return <span className="flex justify-end gap-1">{b("togli", "TOGLI")}</span>;
+      case "esclusa": return <span className="flex justify-end gap-1">{b("riammetti", "RIAMMETTI")}</span>;
+      case "pronta": return <span className="flex justify-end gap-1">{b("metti", "METTI NEL PORTAFOGLIO", true)}{b("escludi", "ESCLUDI")}</span>;
+      case "non entra": return <span className="flex justify-end gap-1">{b("metti", "CON DEROGA")}{b("escludi", "ESCLUDI")}</span>;
+      default: return <span className="flex justify-end gap-1">{b("prova", "PROVA", true)}{b("metti", "CON DEROGA")}{b("escludi", "ESCLUDI")}</span>;
+    }
   }
   switch (v.stato) {
     case "attiva": return <span className="flex justify-end gap-1">{b("togli", "TOGLI")}</span>;
@@ -152,12 +166,15 @@ function Bottoni({ v, dest, prova, scegli }: { v: VoceDest; dest: string; prova:
   }
 }
 
-function Modulo({ azione, voce, dest, book: libro, bookVersione, chiudi, fatto }: {
-  azione: Azione; voce: VoceDest; dest: "prop" | "live"; book: Book | null; bookVersione: number; chiudi: () => void;
-  fatto: (id?: number) => void;
+function Modulo({ azione, voce, dest, book: libro, bookVersione, portafoglio, chiudi, fatto }: {
+  azione: Azione; voce: VoceDest; dest: "prop" | "live"; book: Book | null; bookVersione: number;
+  portafoglio: PortafoglioLive | null; chiudi: () => void; fatto: (id?: number) => void;
 }) {
   const book: Book = libro ?? { prop: "", deciso_il: "", attivo_dal: null, strategie: [] };   // il live non ha book
-  const [micro, setMicro] = useState("1");
+  const live = dest === "live";
+  const pf: PortafoglioLive = portafoglio ?? { conto: 0, deciso_il: "", attivo_dal: null, strategie: [] };
+  const voci = live ? pf.strategie : book.strategie;
+    const [micro, setMicro] = useState("1");
   const [nota, setNota] = useState("");
   const [deroga, setDeroga] = useState("");
   const serveDeroga = azione.tipo === "metti" && voce.stato !== "pronta";
@@ -169,12 +186,14 @@ function Modulo({ azione, voce, dest, book: libro, bookVersione, chiudi, fatto }
         case "escludi": await lab.escludi(dest, voce.slug, true, nota); return;
         case "riammetti": await lab.escludi(dest, voce.slug, false, nota); return;
         case "metti": {
-          const x = { slug: voce.slug, micro: n, ...(serveDeroga ? { deroga: deroga.trim() } : {}) };
-          await lab.salvaImpostazione("book", { ...book, strategie: [...book.strategie, x] }, nota, bookVersione);
+          const x = { slug: voce.slug, micro: n, ...(live ? { scalino: 1 } : {}), ...(serveDeroga ? { deroga: deroga.trim() } : {}) };
+          if (live) await lab.salvaImpostazione("portafoglio_live", { ...pf, strategie: [...pf.strategie, x] }, nota, bookVersione);
+          else await lab.salvaImpostazione("book", { ...book, strategie: [...book.strategie, x] }, nota, bookVersione);
           return;
         }
         case "togli":
-          await lab.salvaImpostazione("book", { ...book, strategie: book.strategie.filter((x) => x.slug !== voce.slug) }, nota, bookVersione);
+          if (live) await lab.salvaImpostazione("portafoglio_live", { ...pf, strategie: pf.strategie.filter((x) => x.slug !== voce.slug) }, nota, bookVersione);
+          else await lab.salvaImpostazione("book", { ...book, strategie: book.strategie.filter((x) => x.slug !== voce.slug) }, nota, bookVersione);
           return;
       }
     },
@@ -182,8 +201,16 @@ function Modulo({ azione, voce, dest, book: libro, bookVersione, chiudi, fatto }
   });
   const microOk = Number(micro.replace(",", ".")) > 0;
   const pronto = (azione.tipo === "prova" ? microOk : !!nota.trim()) && (azione.tipo !== "metti" || microOk)
-    && (!serveDeroga || !!deroga.trim()) && !(azione.tipo === "togli" && book.strategie.length < 2);
-  const spiega: Record<Azione["tipo"], string> = {
+    && (!serveDeroga || !!deroga.trim()) && !(azione.tipo === "togli" && voci.length < 2);
+  const spiega: Record<Azione["tipo"], string> = live ? {
+    prova: `Contro il portafoglio v${bookVersione}${voci.length ? ` (${voci.map((x) => `${x.slug} ${x.micro}`).join(", ")})` : " (vuoto)"} sul conto da ${pf.conto.toLocaleString("it-IT")} $: edge sull'IS, dal vivo della fase 3, bilancio di rischio con il portafoglio a size piena. Resta scritta, e contro questo portafoglio non si rifà. ${voce.simulazioni} simulazioni del conto personale l'avevano già inclusa.`,
+    metti: serveDeroga
+      ? `Il portafoglio diventa v${bookVersione + 1}. La versione non ha una prova live passata contro il portafoglio v${bookVersione}: serve una deroga, che resta scritta sulla voce. Parte dallo scalino 1.`
+      : `Il portafoglio diventa v${bookVersione + 1}: la prova live contro il portafoglio v${bookVersione} passa. I micro sono la size piena; parte dallo scalino 1.`,
+    togli: voci.length < 2 ? "È l'unica versione del portafoglio: un portafoglio vuoto non si salva." : `Il portafoglio diventa v${bookVersione + 1}, senza ${voce.slug}.`,
+    escludi: "Per il live no: non si prova e non entra finché non la riammetti. Non cambia niente della strategia né della prop.",
+    riammetti: "Torna fra le versioni che si possono provare per il live.",
+  } : {
     prova: `Contro il book v${bookVersione} (${book.strategie.map((x) => `${x.slug} ${x.micro}`).join(", ")}) su ${book.prop}: via A da sola, oppure alza il pass rate del book. Ci vuole circa un minuto; resta scritta, e contro questo book non si rifà. ${voce.simulazioni} simulazioni l'avevano già inclusa.`,
     metti: serveDeroga
       ? `Il book diventa v${bookVersione + 1}. La versione non ha una prova passata contro il book v${bookVersione}: serve una deroga, che resta scritta sulla voce (entrata senza criterio).`
@@ -202,7 +229,7 @@ function Modulo({ azione, voce, dest, book: libro, bookVersione, chiudi, fatto }
           </label>
         )}
         {azione.tipo !== "prova" && (
-          <label className="flex min-w-72 flex-1 flex-col gap-1 text-[11px] text-fg-muted">nota{azione.tipo === "metti" || azione.tipo === "togli" ? " (la nota della versione nuova del book)" : ""}
+          <label className="flex min-w-72 flex-1 flex-col gap-1 text-[11px] text-fg-muted">nota{azione.tipo === "metti" || azione.tipo === "togli" ? ` (la nota della versione nuova del${live ? " portafoglio" : " book"})` : ""}
             <input value={nota} onChange={(e) => setNota(e.target.value)} className={input} />
           </label>
         )}
@@ -231,7 +258,7 @@ function TestoProva({ id, dest, chiudi }: { id: number; dest: string; chiudi: ()
       {x && (
         <>
           <p className="mb-2 text-[11px] text-fg-muted">
-            {x.storico ? "lab.py (storico)" : `contro il book v${x.book_versione}`} · {x.micro ? `${x.micro} micro · ` : ""}
+            {x.storico ? "lab.py (storico)" : `contro ${dest === "live" ? "il portafoglio" : "il book"} v${x.book_versione}`} · {x.micro ? `${x.micro} micro · ` : ""}
             {x.autore} · {quando(x.creata_il)}{!x.storico && ` · dopo ${x.simulazioni_prima} simulazioni con la versione`}
           </p>
           {x.nota && <p className="mb-2 text-xs text-fg">{x.nota}</p>}
