@@ -62,6 +62,32 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
 
 // La versione: di quale strategia, le sorelle, il grafico e gli input (dal report rappresentativo). Nome, sessione
 // e fuso non stanno nei report: li scrive Mario, e ogni modifica è una riga nuova
+// Gli export di MultiCharts a colpo d'occhio (09/12/2026): per s1, IS e OOS la replica ok (verde), non ok (rosso),
+// l'export caricato ma la replica non ancora fatta (ambra), o l'export che manca (grigio).
+function ReplicaMC({ s }: { s: DettaglioStrategia }) {
+  const caricati = new Set((s.report ?? []).filter((r) => r.fonte === "mc").map((r) => r.fase));
+  const fasi: [string, string][] = [["s1", "S1"], ["is", "IS"], ["oos", "OOS"]];
+  const stati = fasi.map(([f, nome]) => {
+    const e = s.repliche[f];
+    return e === "ok" ? { f, nome, segno: "✓", testo: "replica ok", c: "border-green-500/60 bg-green-500/15 text-green-300" }
+      : e === "non ok" ? { f, nome, segno: "✗", testo: "replica non ok", c: "border-red-500/60 bg-red-500/15 text-red-300" }
+      : caricati.has(f) ? { f, nome, segno: "…", testo: "caricato, replica da fare", c: "border-amber-500/60 bg-amber-500/15 text-amber-300" }
+      : { f, nome, segno: "—", testo: "export da caricare", c: "border-border bg-bg text-fg-muted" };
+  });
+  const tutte = stati.every((x) => x.segno === "✓");
+  return (
+    <div className={cn("flex flex-wrap items-center gap-3 rounded-md border-2 p-3",
+      tutte ? "border-green-500/50" : "border-amber-500/50")}>
+      <span className="font-mono text-sm font-semibold text-fg">REPLICA MULTICHARTS</span>
+      {stati.map((x) => (
+        <span key={x.f} className={cn("rounded border px-3 py-1.5 font-mono text-sm font-semibold", x.c)}>
+          {x.nome} {x.segno} <span className="text-xs font-normal opacity-80">{x.testo}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function VersioneVista({ s, apri }: { s: DettaglioStrategia; apri: (slug: string) => void }) {
   const qc = useQueryClient();
   const v = s.versione;
@@ -380,6 +406,7 @@ function Reports({ s }: { s: DettaglioStrategia }) {
   if (!s.report?.length) return null;
   return (
     <Pannello titolo="REPORT">
+      {!eIdea(s) && !s.storico && <div className="mb-3"><ReplicaMC s={s} /></div>}
       <Tabella testa={["#", "FASE", "FILE", "N", "PF", "WIN", "t", "NETTO", "MAX DD", "FONTE", ""]}>
         {s.report.map((x) => (
           <tr key={x.id} onClick={() => setId(x.id === id ? null : x.id)} className={cn("cursor-pointer hover:bg-bg-elevated", x.id === id && "bg-bg-elevated")}>
