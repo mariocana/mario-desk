@@ -9,6 +9,7 @@ import { Avvisi, Bottone, Nota, Pannello, Tabella } from "../gex/ui";
 import { BookVista } from "./Book";
 import { Simulatore } from "./Simulatore";
 import { Conti } from "./Conti";
+import { DalVivo } from "./DalVivo";
 
 const COLORE: Record<StatoDest, string> = {
   attiva: "text-green-400", pronta: "text-accent", "non entra": "text-red-400", "da riprovare": "text-amber-300",
@@ -36,6 +37,7 @@ export function PropVista({ apri, impostazioni }: { apri: (slug: string) => void
         <BookVista apri={apri} simulatore={(id) => { setSim(id); document.getElementById("prop-simulatore")?.scrollIntoView({ behavior: "smooth" }); }}
                    impostazioni={impostazioni} />
       </section>
+      <DalVivo />
       <Versioni apri={apri} dest="prop" />
       <section id="prop-simulatore" className="space-y-3">
         <h2 className="font-mono text-xs tracking-wide text-fg-muted">SIMULATORE <span className="text-fg-dim">· libero: non decide niente, ma ogni simulazione si conta accanto alla prova d'ingresso</span></h2>

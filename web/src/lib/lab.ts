@@ -268,7 +268,33 @@ export const lab = {
       Object.entries({ da, a }).filter(([, x]) => x).map(([k, x]) => [k, String(x)]))}`),
   salvaImpostazione: (tipo: string, corpo: unknown, nota: string, base: number) =>
     post<Impostazione>(`/impostazioni/${tipo}`, { corpo, nota, base_versione: base }),
+  dalVivo: (dest: "prop") => get<DalVivo>(`/dal-vivo/${dest}`),
 };
+
+// Il dal vivo contro il backtest (fase 3 del piano del live, lab/dal_vivo.py): il modello in avanti di ogni
+// strategia del book contro i percorsi ricampionati del suo OOS, in dollari per 1 micro della prop.
+export type StatoVivo = "rodaggio" | "buona" | "avviso" | "critica";
+export interface SoglieVivo {
+  rodaggio_trade: number; finestra_trade: number; avviso_percentile: number; critico_percentile: number;
+  drawdown_avviso_percentile: number; drawdown_critico_percentile: number; blocco_trade: number; blocco_sessioni: number;
+}
+export interface RiepilogoVivo { trade: number; vinti_pct: number | null; media: number | null; netto: number; pf: number | null; dd_peggiore: number }
+export interface DettagliVivo {
+  slug: string; dal: string; al: string; trade: number; stato: StatoVivo | null; errore?: string;
+  soglie: SoglieVivo | null; blocco_trade: number; blocco_sessioni: number; prop: string; micro_nel_book: number | null;
+  oos: { report_id: number; nome_file: string; fonte: string; costo_micro: number; avviso: string | null };
+  riepilogo: { vivo: RiepilogoVivo; oos: RiepilogoVivo };
+  finestre: { n: number; vivo: number; p5: number; mediana: number; p95: number; percentile: number }[];
+  finestra?: { n: number; soglia_avviso: number; soglia_critica: number };
+  drawdown: { attuale: number; massimo: number; percentile?: number; p95?: number; p99?: number; linea_avviso?: number; linea_critica?: number };
+  sana?: { avviso_pct: number; critica_pct: number };
+  ventaglio?: { giorni: string[]; modello: number[]; p5: number[]; p25: number[]; p50: number[]; p75: number[]; p95: number[]; percentile: number };
+}
+export interface DalVivo {
+  destinazione: string; perimetro_versione: number | null; book_versione: number | null; soglie: SoglieVivo | null;
+  strategie: { slug: string; dal: string; stato: StatoVivo | null; prima?: StatoVivo | null; il?: string;
+               perimetro_versione?: number; book_versione?: number; dettagli: DettagliVivo | null }[];
+}
 
 export type ExportDb = { nome: string; byte: number; il: string };
 export type StatoExportDb = { cartella: string | null; montata: boolean; export: ExportDb[] };
