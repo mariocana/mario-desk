@@ -3,7 +3,8 @@
 // risultato. Non è un verdetto: non cambia niente delle strategie.
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lab, quando, type PropSim, type Simulazione, type Strategia } from "@/lib/lab";
+import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { lab, quando, type PropSim, type RovinaSim, type Simulazione, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella } from "../gex/ui";
 
@@ -14,21 +15,25 @@ const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs fo
 const STATO_SIM: Record<string, string> = { fatta: "text-green-400", errore: "text-red-400", "in corso": "text-accent", "in coda": "text-fg-muted" };
 
 type Scelta_ = { fase: "oos" | "is"; micro: string };
+type Modo = "prop" | "personale";
 
-export function Simulatore(p: { aperta?: number | null; setAperta?: (id: number | null) => void }) {
+// modo "prop" nel tab Prop; "personale" (fase 5, il rischio di rovina del conto personale) nel tab Live
+export function Simulatore(p: { aperta?: number | null; setAperta?: (id: number | null) => void; modo?: Modo }) {
+  const modo = p.modo ?? "prop";
   const [interna, setInterna] = useState<number | null>(null);
   const aperta = p.setAperta ? (p.aperta ?? null) : interna;
   const setAperta = p.setAperta ?? setInterna;
   return (
     <div className="space-y-4">
-      <Modulo onFatta={setAperta} />
-      <Elenco aperta={aperta} apri={setAperta} />
+      <Modulo onFatta={setAperta} modo={modo} />
+      <Elenco aperta={aperta} apri={setAperta} modo={modo} />
       {aperta !== null && <Risultato id={aperta} />}
     </div>
   );
 }
 
-function Modulo({ onFatta }: { onFatta: (id: number) => void }) {
+function Modulo({ onFatta, modo }: { onFatta: (id: number) => void; modo: Modo }) {
+  const personale = modo === "personale";
   const qc = useQueryClient();
   const st = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie });
   const pe = useQuery({ queryKey: ["lab-imp", "prop_eval", undefined], queryFn: () => lab.impostazione("prop_eval") });
@@ -44,11 +49,22 @@ function Modulo({ onFatta }: { onFatta: (id: number) => void }) {
   const [funded, setFunded] = useState(false);
   const [sezione, setSezione] = useState("");
   const [titolo, setTitolo] = useState("");
+  const vl = useQuery({ queryKey: ["lab-imp", "verifica_live", undefined], queryFn: () => lab.impostazione("verifica_live"), enabled: personale });
+  const [pers, setPers] = useState<Record<string, string>>({});
 
   const programmi = (pe.data?.corpo.programmi ?? {}) as Record<string, { nome: string }>;
   const sezioni = Object.keys((pf.data?.corpo.programmi ?? {}) as Record<string, unknown>);
   const propDefault = ((vp.data?.corpo.gate_marginale ?? {}) as { prop?: string }).prop;
   const props = prop ?? (propDefault ? [propDefault] : []);
+  // il conto personale: i valori di partenza dalla bozza di verifica_live e le commissioni di MNQ della prop di default
+  const rischio = ((vl.data?.corpo ?? {}) as { rischio?: { conto_min?: number; dd_stop_programma_pct?: number } }).rischio;
+  const pd = (programmi as Record<string, { comm_micro_rt?: number }>)[propDefault ?? ""];
+  const valori: Record<string, string> = {
+    conto: String(rischio?.conto_min ?? 100000), rovina_pct: String(rischio?.dd_stop_programma_pct ?? 15), rischio_pct: "5",
+    mesi: "12", margine_micro: "100", commissione_micro_rt: String(pd?.comm_micro_rt ?? 1.5), size_max: "20", n_sim: "2000",
+    dal_massimo: "si", ...pers,
+  };
+  const numero = (k: string) => Number(valori[k]);
   // le versioni con un report IS o OOS; prima le vive, poi per strategia
   const conReport = useMemo(() => (st.data?.strategie ?? [])
     .filter((s) => s.numeri?.oos?.n || s.numeri?.is?.n)
@@ -59,10 +75,18 @@ function Modulo({ onFatta }: { onFatta: (id: number) => void }) {
   const attiva = (s: Strategia) => setScelte((x) => {
     const n = { ...x };
     if (n[s.slug]) delete n[s.slug];
-    else n[s.slug] = { fase: s.numeri?.oos?.n ? "oos" : "is", micro: "0,1,2" };
+    else n[s.slug] = { fase: s.numeri?.oos?.n ? "oos" : "is", micro: personale ? "1" : "0,1,2" };
     return n;
   });
-  const corpo = () => ({
+  const corpo = () => personale ? ({
+    modo: "personale", titolo,
+    strategie: scelti.map((s) => ({ slug: s.slug, report_id: s.numeri?.[scelte[s.slug].fase]?.report_id,
+                                    micro: [Number(scelte[s.slug].micro.split(",")[0].trim())] })),
+    dal: dal || null, al: al || null,
+    personale: { conto: numero("conto"), rovina_pct: numero("rovina_pct"), rischio_pct: numero("rischio_pct"),
+                 dal_massimo: valori.dal_massimo === "si", mesi: numero("mesi"), margine_micro: numero("margine_micro"),
+                 commissione_micro_rt: numero("commissione_micro_rt"), size_max: numero("size_max"), n_sim: numero("n_sim") },
+  }) : ({
     titolo,
     strategie: scelti.map((s) => ({ slug: s.slug, report_id: s.numeri?.[scelte[s.slug].fase]?.report_id,
                                     micro: scelte[s.slug].micro.split(",").map((x) => Number(x.trim())) })),
@@ -76,7 +100,8 @@ function Modulo({ onFatta }: { onFatta: (id: number) => void }) {
   });
 
   return (
-    <Pannello titolo="SIMULATORE DELLE PROP · scegli le strategie, i micro, le prop">
+    <Pannello titolo={personale ? "CONTO PERSONALE · il rischio di rovina per size: scegli le strategie e i micro della size ×1"
+                                 : "SIMULATORE DELLE PROP · scegli le strategie, i micro, le prop"}>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-2">
           <input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="cerca una strategia" className={cn(input, "w-full")} />
@@ -96,7 +121,7 @@ function Modulo({ onFatta }: { onFatta: (id: number) => void }) {
         </div>
         <div className="space-y-3">
           {scelti.length > 0 && (
-            <Tabella testa={["STRATEGIA", "REPORT", "MICRO (griglia)"]}>
+            <Tabella testa={["STRATEGIA", "REPORT", personale ? "MICRO (×1)" : "MICRO (griglia)"]}>
               {scelti.map((s) => (
                 <tr key={s.slug}>
                   <td className="font-mono">{s.slug}</td>
@@ -112,19 +137,39 @@ function Modulo({ onFatta }: { onFatta: (id: number) => void }) {
               ))}
             </Tabella>
           )}
+          {personale && (
+            <div className="flex flex-wrap items-end gap-3">
+              {([["conto", "conto $"], ["rovina_pct", "rovina: drawdown del %"], ["rischio_pct", "rischio accettato %"],
+                 ["mesi", "mesi"], ["margine_micro", "margine $ per micro"], ["commissione_micro_rt", "commissione $ a micro (a/r)"],
+                 ["size_max", "size fino a ×"], ["n_sim", "percorsi"]] as const).map(([k, et]) => (
+                <Campo key={k} etichetta={et}>
+                  <input value={valori[k]} onChange={(e) => setPers((x) => ({ ...x, [k]: e.target.value }))} className={cn(input, "w-24")} />
+                </Campo>
+              ))}
+              <Campo etichetta="drawdown misurato dal">
+                <Scelta value={valori.dal_massimo} onChange={(e) => setPers((x) => ({ ...x, dal_massimo: e.target.value }))}>
+                  <option value="si">saldo più alto</option><option value="no">saldo iniziale</option>
+                </Scelta>
+              </Campo>
+            </div>
+          )}
           <div className="flex flex-wrap items-end gap-3">
+            {!personale && (
             <Campo etichetta="combinazioni (al posto della griglia)">
               <input value={combo} onChange={(e) => setCombo(e.target.value)} placeholder="2/1/1, 1/1/1" className={cn(input, "w-40")} />
             </Campo>
+            )}
             <Campo etichetta="dal"><input type="date" value={dal} onChange={(e) => setDal(e.target.value)} className={input} /></Campo>
             <Campo etichetta="al"><input type="date" value={al} onChange={(e) => setAl(e.target.value)} className={input} /></Campo>
+            {!personale && (
             <Campo etichetta="simulazioni">
               <Scelta value={nSim} onChange={(e) => setNSim(Number(e.target.value))}>
                 {[2000, 10000, 20000].map((n) => <option key={n} value={n}>{n.toLocaleString("it-IT")}</option>)}
               </Scelta>
             </Campo>
+            )}
           </div>
-          <div className="flex flex-wrap gap-x-3 gap-y-1">
+          {!personale && <div className="flex flex-wrap gap-x-3 gap-y-1">
             {Object.entries(programmi).map(([k, p]) => (
               <label key={k} className="flex items-center gap-1 text-xs">
                 <input type="checkbox" checked={props.includes(k)}
@@ -132,34 +177,39 @@ function Modulo({ onFatta }: { onFatta: (id: number) => void }) {
                 {p.nome}
               </label>
             ))}
-          </div>
+          </div>}
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex items-center gap-1 text-xs">
+            {!personale && <label className="flex items-center gap-1 text-xs">
               <input type="checkbox" checked={funded} onChange={() => setFunded(!funded)} /> anche il conto funded (EV dei payout)
-            </label>
-            {funded && (
+            </label>}
+            {!personale && funded && (
               <Scelta value={sezione} onChange={(e) => setSezione(e.target.value)}>
                 {sezioni.map((x) => <option key={x} value={x}>{x}</option>)}
               </Scelta>
             )}
             <input value={titolo} onChange={(e) => setTitolo(e.target.value)} placeholder="titolo (facoltativo)" className={cn(input, "w-56")} />
-            <Bottone primo disabled={!scelti.length || !props.length || m.isPending} onClick={() => m.mutate()}>SIMULA</Bottone>
+            <Bottone primo disabled={!scelti.length || (!personale && !props.length) || m.isPending} onClick={() => m.mutate()}>SIMULA</Bottone>
           </div>
           <Avvisi testi={[m.isError ? (m.error as Error).message : null]} />
-          <Nota>Senza combinazioni si prova la griglia: tutti i micro di ciascuna, almeno una accesa. Le size scelte guardando
-            queste tabelle sono scelte sugli stessi dati: il pass rate vero sarà più basso.</Nota>
+          {personale
+            ? <Nota>I valori di partenza vengono dalla bozza di verifica_live (conto e rovina) e la commissione da quella di MNQ
+                della prop {propDefault ?? ""}: scrivi quella del tuo broker. Lo slippage è quello del perimetro. 2.000 anni
+                possibili a blocchi di 5 sessioni su tutti i feriali, tutte le size sugli stessi percorsi; la rovina si misura
+                nel punto peggiore dentro la giornata e un conto in rovina smette di operare. La simulazione si conta per il live.</Nota>
+            : <Nota>Senza combinazioni si prova la griglia: tutti i micro di ciascuna, almeno una accesa. Le size scelte guardando
+            queste tabelle sono scelte sugli stessi dati: il pass rate vero sarà più basso.</Nota>}
         </div>
       </div>
     </Pannello>
   );
 }
 
-function Elenco({ aperta, apri }: { aperta: number | null; apri: (id: number) => void }) {
+function Elenco({ aperta, apri, modo }: { aperta: number | null; apri: (id: number) => void; modo: Modo }) {
   const q = useQuery({
     queryKey: ["lab-sim"], queryFn: lab.simulazioni,
     refetchInterval: (x) => (x.state.data?.simulazioni.some((s) => s.stato === "in coda" || s.stato === "in corso") ? 3000 : 30000),
   });
-  const el = q.data?.simulazioni ?? [];
+  const el = (q.data?.simulazioni ?? []).filter((s) => (s.richiesta.modo ?? "prop") === modo);
   if (!el.length) return null;
   return (
     <Pannello titolo="SIMULAZIONI">
@@ -189,7 +239,8 @@ function Risultato({ id }: { id: number }) {
     <Pannello titolo={`SIMULAZIONE #${s.id} · ${s.titolo}`}>
       <div className="mb-2 space-y-0.5 text-[11px] text-fg-muted">
         {s.richiesta.strategie.map((p) => <div key={p.nome}><span className="font-mono text-fg">{p.nome}</span>: {p.nome_file} ({p.fase.toUpperCase()})</div>)}
-        <div>{s.richiesta.n_sim.toLocaleString("it-IT")} simulazioni per combinazione · prop_eval v{s.prop_eval_versione}
+        {s.richiesta.personale && <div>conto {usd(s.richiesta.personale.conto)} · rovina {s.richiesta.personale.rovina_pct}% dal saldo {s.richiesta.personale.dal_massimo ? "più alto" : "iniziale"} · rischio accettato {s.richiesta.personale.rischio_pct}% · {s.richiesta.personale.mesi} mesi · commissione {usd(s.richiesta.personale.commissione_micro_rt)} a micro + slippage del perimetro</div>}
+        <div>{s.richiesta.modo === "personale" ? `${s.richiesta.personale?.n_sim.toLocaleString("it-IT")} percorsi` : `${s.richiesta.n_sim.toLocaleString("it-IT")} simulazioni per combinazione · prop_eval v${s.prop_eval_versione}`}
           {s.richiesta.dal || s.richiesta.al ? ` · finestra ${s.richiesta.dal ?? "inizio"} → ${s.richiesta.al ?? "fine"}` : ""}</div>
       </div>
       <Avvisi testi={[...s.richiesta.avvisi, s.errore]} />
@@ -201,7 +252,8 @@ function Risultato({ id }: { id: number }) {
       )}
       {r && Object.entries(r.prop).map(([k, p]) => <TabellaProp key={k} p={p} nomi={s.richiesta.strategie.map((x) => x.nome)} />)}
       {r?.funded && <Funded f={r.funded} />}
-      {r && <Nota>Pass rate iid: giorni ricampionati con reimmissione (tentativi indipendenti); contiguo: finestre vere dello
+      {r?.personale && <Rovina r={r.personale} rischio={s.richiesta.personale?.rischio_pct ?? 5} conto={s.richiesta.personale?.conto ?? 0} />}
+      {r && !r.personale && <Nota>Pass rate iid: giorni ricampionati con reimmissione (tentativi indipendenti); contiguo: finestre vere dello
         storico; edge zero: gli stessi trade senza la media (quanto viene dalla fortuna). gg = giorni mediani al pass;
         $/funded = prezzo dell'eval / pass rate + attivazione. I giorni sono feriali, anche senza trade: la scadenza di
         una prop è di calendario. Le simulazioni prima dell'8/12/2026 contavano solo i giorni con trade, e per le
@@ -212,20 +264,36 @@ function Risultato({ id }: { id: number }) {
 
 function TabellaProp({ p, nomi }: { p: PropSim; nomi: string[] }) {
   const migliore = Math.max(...p.righe.map((x) => x.iid));
+  const scenari = p.righe.some((x) => x.atteso != null);
+  const prop = p.proposta != null ? p.righe[p.proposta] : null;
   return (
     <div className="mb-4">
       <div className="mb-1 text-xs text-fg">
         {p.nome} <span className="text-fg-muted">· {p.giorni} {p.calendario === "feriali" ? "feriali" : "giorni con trade"} {p.dal} → {p.al} · {usd(p.costo_tentativo)} a tentativo
           · DLL {usd(p.dll)} · automazione {p.automazione}{p.max_micro ? ` · max ${p.max_micro} micro` : ""}</span>
       </div>
-      <Tabella testa={[nomi.join(" / "), "NETTO", "t", "MAX DD", "GIORNO PEGGIORE", "PASS IID (95%)", "CONTIGUO", "EDGE 0", "GG", "$/FUNDED", ""]}>
-        {p.righe.map((x) => (
-          <tr key={x.micro.join("/")} className={cn(x.iid === migliore && "bg-bg-elevated")}>
-            <td className="font-mono text-fg">{x.micro.join(" / ")}</td>
+      {prop && (
+        <div className="mb-1 text-xs">
+          <span className="font-mono text-accent">PROPOSTA {prop.micro.join(" / ")}</span>
+          <span className="text-fg-muted"> · {prop.costo != null ? `il costo per funded più basso, ${usd(prop.costo)}` : "il pass rate più alto"} senza le righe oltre il DLL o i micro della prop ·
+            pass {pc(prop.iid)} [{pc(prop.iid_lo, 0)}–{pc(prop.iid_hi, 0)}] · scelta sugli stessi dati: il pass rate vero sarà più basso</span>
+        </div>
+      )}
+      <Tabella testa={[nomi.join(" / "), "NETTO", "t", "MAX DD", "GIORNO PEGGIORE", ...(scenari ? ["DENTRO IL GIORNO", "GIORNO 5° · ATTESO · 95°", "MIGLIORE"] : []),
+                       "PASS IID (95%)", "CONTIGUO", "EDGE 0", "GG", "$/FUNDED", ""]}>
+        {p.righe.map((x, i) => (
+          <tr key={x.micro.join("/")} className={cn((i === p.proposta || (p.proposta == null && x.iid === migliore)) && "bg-bg-elevated")}>
+            <td className="font-mono text-fg">{x.micro.join(" / ")}{i === p.proposta && <span className="ml-1 text-[10px] text-accent">proposta</span>}</td>
             <td className={cn("text-right font-mono", x.net >= 0 ? "text-green-400" : "text-red-400")}>{usd(x.net)}</td>
             <td className="text-right font-mono">{x.t.toFixed(2)}</td>
             <td className="text-right font-mono">{usd(x.dd)}</td>
             <td className={cn("text-right font-mono", x.oltre_dll && "text-red-400")}>{usd(x.peggiore)}</td>
+            {scenari && <>
+              <td className="text-right font-mono text-fg-muted" title="il punto più basso dentro la giornata peggiore">{usd(x.peggiore_dentro)}</td>
+              <td className="whitespace-nowrap text-right font-mono" title="su tutti i feriali, anche senza trade">
+                <span className="text-red-400">{usd(x.giorno_p5)}</span> · {usd(x.atteso)} · <span className="text-green-400">{usd(x.giorno_p95)}</span></td>
+              <td className="text-right font-mono text-green-400">{usd(x.migliore)}</td>
+            </>}
             <td className={cn("text-right font-mono", x.iid === migliore && "text-accent")}>
               {pc(x.iid)} <span className="text-fg-dim">[{pc(x.iid_lo, 0)}–{pc(x.iid_hi, 0)}]</span></td>
             <td className="text-right font-mono">{pc(x.contiguo)}</td>
@@ -236,21 +304,38 @@ function TabellaProp({ p, nomi }: { p: PropSim; nomi: string[] }) {
           </tr>
         ))}
       </Tabella>
+      {scenari && <Nota>Gli scenari della giornata sono sui giorni del book con queste size, su tutti i feriali (anche senza trade):
+        il giorno peggiore e il migliore sono uno solo dello storico; il 5° e il 95° (un giorno su 20) sono quelli su cui
+        conviene ragionare. "Dentro il giorno" è il punto più basso della giornata peggiore, trade dopo trade.</Nota>}
     </div>
   );
 }
 
+const REGOLE: [string, string][] = [["conto", "conto"], ["mll", "MLL"], ["lock_sopra_conto", "blocco sopra il conto"],
+  ["dll", "DLL"], ["giorni_qual", "giorni qualificanti"], ["giorno_min", "minimo di un giorno qualificante"],
+  ["payout_min", "payout minimo"], ["payout_max", "payout massimo"], ["payout_n", "payout prima del live"]];
+
 function Funded({ f }: { f: NonNullable<NonNullable<Simulazione["risultato"]>["funded"]> }) {
+  const [riga, setRiga] = useState<number | null>(null);
+  const aperta = riga ?? f.proposta ?? null;
+  const m = aperta != null ? f.righe[aperta]?.migliore : null;
   return (
     <div className="mb-4">
       <div className="mb-1 text-xs text-fg">
         FUNDED {f.nome} <span className="text-fg-muted">· split {(100 * f.split).toFixed(0)}% · {f.orizzonte_giorni} {f.calendario === "feriali" ? "feriali" : "giorni con trade"} ·
           EV = $ incassati dal trader per conto, con la soglia di payout migliore</span>
       </div>
+      {f.regole && (
+        <div className="mb-1 text-[11px] text-fg-muted">
+          {f.attivazione ? `attivazione ${usd(f.attivazione)} · ` : ""}
+          {REGOLE.filter(([k]) => f.regole![k] != null).map(([k, n]) => `${n} ${k.startsWith("giorni") || k === "payout_n" ? f.regole![k] : usd(f.regole![k])}`).join(" · ")}
+          {f.regole.payout_quota != null && ` · si chiede il ${(100 * f.regole.payout_quota).toFixed(0)}% del profitto`}
+        </div>
+      )}
       <Tabella testa={["MICRO", "PASS EVAL", "SOGLIA", "EV", "MEDIANA", "≥1 PAYOUT", "BRUCIATI", "TUTTI I PAYOUT", "1° PAYOUT (GG)", "EV A TENTATIVO"]}>
-        {f.righe.map((x) => (
-          <tr key={x.micro.join("/")}>
-            <td className="font-mono text-fg">{x.micro.join(" / ")}</td>
+        {f.righe.map((x, i) => (
+          <tr key={x.micro.join("/")} onClick={() => setRiga(i)} className={cn("cursor-pointer", i === aperta && "bg-bg-elevated")}>
+            <td className="font-mono text-fg">{x.micro.join(" / ")}{i === f.proposta && <span className="ml-1 text-[10px] text-accent">proposta</span>}</td>
             <td className="text-right font-mono">{pc(x.pass_iid)}</td>
             <td className="text-right font-mono">{usd(x.migliore.soglia)}</td>
             <td className="text-right font-mono text-green-400">{usd(x.migliore.ev)}</td>
@@ -263,6 +348,87 @@ function Funded({ f }: { f: NonNullable<NonNullable<Simulazione["risultato"]>["f
           </tr>
         ))}
       </Tabella>
+      {m?.passi && aperta != null && (
+        <div className="mt-2">
+          <div className="mb-1 text-xs text-fg">
+            PASSO PER PASSO · {f.righe[aperta].micro.join(" / ")} <span className="text-fg-muted">· soglia {usd(m.soglia)} ·
+              {m.bruciati_prima != null && ` il ${pc(m.bruciati_prima, 1)} brucia il conto prima del primo payout`}</span>
+          </div>
+          <Tabella testa={["PAYOUT", "CI ARRIVA", "GIORNO MEDIANO", "INCASSO MEDIANO (AL TRADER)"]}>
+            {m.passi.map((x) => (
+              <tr key={x.n}>
+                <td className="font-mono">{x.n}°</td>
+                <td className="text-right font-mono">{pc(x.pct)}</td>
+                <td className="text-right font-mono">{x.giorno.toFixed(0)}</td>
+                <td className="text-right font-mono text-green-400">{usd(x.incasso)}</td>
+              </tr>
+            ))}
+          </Tabella>
+          {!m.passi.length && <p className="text-xs text-fg-dim">Nessun conto arriva al primo payout.</p>}
+        </div>
+      )}
+      {f.proposta != null && <Nota>La proposta per il funded è la riga con l'EV a tentativo più alto (pass dell'eval × EV del
+        funded − prezzo del tentativo). Clicca una riga per il suo passo per passo.</Nota>}
+    </div>
+  );
+}
+
+function Rovina({ r, rischio, conto }: { r: RovinaSim; rischio: number; conto: number }) {
+  const sicura = r.righe.find((x) => x.size === r.size_sicura);
+  const x1 = r.righe[0];
+  const pct = (x: number) => (conto ? ` · ${((100 * x) / conto).toFixed(1)}%` : "");
+  const kpi: [string, string, string][] = [
+    ["SIZE PIÙ GRANDE SICURA", r.size_sicura ? `×${r.size_sicura}` : "nessuna", sicura ? `${sicura.micro} micro al massimo insieme · rischio ${pc(sicura.rischio)}` : `già ×1 ha un rischio di ${pc(x1.rischio)}`],
+    ["RISCHIO DI ROVINA", sicura ? pc(sicura.rischio) : pc(x1.rischio), `limite ${pc(rischio, 0)} · perdere ${usd(r.rovina)} in ${Math.round(r.orizzonte / 21)} mesi`],
+    ["12 MESI TIPICI", usd((sicura ?? x1).tipico), `percorso mediano${pct((sicura ?? x1).tipico)}`],
+    ["CASO BRUTTO (1 SU 20)", usd((sicura ?? x1).cattivo), `caso buono ${usd((sicura ?? x1).buono)}`],
+    ["DRAWDOWN PEGGIORE TIPICO", usd((sicura ?? x1).dd_tipico), "nel punto peggiore dentro la giornata"],
+    ["CONTO MINIMO PER ×1", usd(r.conto_min_x1), `con questa rovina e questo rischio`],
+  ];
+  return (
+    <div className="mb-4 space-y-3">
+      <div className="text-xs text-fg-muted">CONTO PERSONALE · {r.giorni} feriali {r.dal} → {r.al} · {r.percorsi.toLocaleString("it-IT")} percorsi di {r.orizzonte} feriali a blocchi di {r.blocco} · size ×1 = {r.base.join(" / ")} micro</div>
+      <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {kpi.map(([t, v, d]) => (
+          <div key={t} className="rounded border border-border bg-bg p-2">
+            <div className="text-[10px] tracking-wide text-fg-muted">{t}</div>
+            <div className="font-mono text-lg text-fg">{v}</div>
+            <div className="text-[10px] text-fg-dim">{d}</div>
+          </div>
+        ))}
+      </div>
+      <div className="h-48">
+        <ResponsiveContainer>
+          <BarChart data={r.righe} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+            <XAxis dataKey="size" tickFormatter={(k) => `×${k}`} stroke="#52525b" fontSize={10} tickLine={false} />
+            <YAxis stroke="#52525b" fontSize={10} tickLine={false} width={40} tickFormatter={(v) => `${v}%`} />
+            <Tooltip contentStyle={{ background: "#111113", border: "1px solid #2a2a30", fontSize: 11 }}
+                     formatter={(v: number) => pc(v)} labelFormatter={(k) => `×${k}`} />
+            <ReferenceLine y={rischio} stroke="#f59e0b" strokeDasharray="4 3" label={{ value: `il tuo limite ${rischio}%`, fill: "#f59e0b", fontSize: 10, position: "insideTopRight" }} />
+            <Bar dataKey="rischio" isAnimationActive={false}>
+              {r.righe.map((x) => <Cell key={x.size} fill={x.rischio <= rischio ? "#4ade80" : "#f87171"} />)}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <Tabella testa={["SIZE", "MICRO INSIEME (AL MASSIMO)", "ROVINA", "12 MESI TIPICI", "CASO BRUTTO (1 SU 20)", "CASO BUONO (1 SU 20)", "CHIUDE IN PERDITA", "DRAWDOWN PEGGIORE TIPICO", "MARGINE DEL GIORNO"]}>
+        {r.righe.map((x) => (
+          <tr key={x.size} className={cn(x.size === r.size_sicura && "bg-bg-elevated")}>
+            <td className="font-mono">×{x.size}</td>
+            <td className="text-right font-mono">{x.micro}</td>
+            <td className={cn("text-right font-mono", x.rischio <= rischio ? "text-green-400" : "text-red-400")}>{pc(x.rischio)}</td>
+            <td className="text-right font-mono">{usd(x.tipico)}</td>
+            <td className="text-right font-mono text-red-400">{usd(x.cattivo)}</td>
+            <td className="text-right font-mono text-green-400">{usd(x.buono)}</td>
+            <td className="text-right font-mono">{pc(x.giu)}</td>
+            <td className="text-right font-mono">{usd(x.dd_tipico)}</td>
+            <td className="text-right font-mono">{usd(x.margine)}</td>
+          </tr>
+        ))}
+      </Tabella>
+      <Nota>Size ×k vuol dire ogni strategia a k volte i micro della size ×1, su gli stessi percorsi. Un conto in rovina smette
+        di operare e chiude al livello di stop. I micro insieme sono un massimo (tutte le strategie dentro nello stesso
+        momento). Le size scelte su questa tabella sono scelte sugli stessi dati: il rischio vero sarà più alto.</Nota>
     </div>
   );
 }

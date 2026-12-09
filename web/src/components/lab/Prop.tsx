@@ -69,7 +69,7 @@ export function Versioni({ apri, dest }: { apri: (slug: string) => void; dest: "
       </h2>
       <Avvisi testi={[d.isError ? (d.error as Error).message : null]} />
       <div className="rounded border border-border bg-bg-panel p-2">
-        <Tabella testa={["STRATEGIA · VERSIONE", "STATO", "ULTIMA PROVA", ...(dest === "prop" ? ["SIMULAZIONI"] : []), "OOS: N", "PF", "t", ""]}>
+        <Tabella testa={["STRATEGIA · VERSIONE", "STATO", "ULTIMA PROVA", "SIMULAZIONI", "OOS: N", "PF", "t", ""]}>
           {voci.map((v) => {
             const o = per[v.slug]?.numeri?.oos;
             const u = v.ultima_prova;
@@ -94,8 +94,8 @@ export function Versioni({ apri, dest }: { apri: (slug: string) => void; dest: "
                     </button>
                   ) : <span className="text-fg-dim">—</span>}
                 </td>
-                {dest === "prop" && (                  // il simulatore è delle prop: per il live il contatore non c'è
-                  <td className="text-right font-mono" title="simulazioni che hanno incluso la versione">
+                {(                                     // prop: le simulazioni delle prop; live: quelle del conto personale
+                  <td className="text-right font-mono" title={dest === "prop" ? "simulazioni delle prop che hanno incluso la versione" : "simulazioni del conto personale che hanno incluso la versione"}>
                     {v.simulazioni || "—"}
                     {u && !u.storico && <div className="text-[11px] text-fg-dim">{u.simulazioni_prima} prima della prova</div>}
                   </td>

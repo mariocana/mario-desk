@@ -123,17 +123,36 @@ export interface Giudizio {
 export interface RigaSim {
   micro: number[]; net: number; t: number; dd: number; peggiore: number; iid: number; iid_lo: number; iid_hi: number;
   contiguo: number; edge0: number; gg: number; costo: number | null; oltre_dll: boolean; oltre_max_micro: boolean;
+  // gli scenari della giornata (fase 5b, 09/12/2026): assenti nelle simulazioni di prima
+  migliore?: number; atteso?: number; giorno_p5?: number; giorno_p95?: number; peggiore_dentro?: number;
 }
 export interface PropSim {
   nome: string; automazione: string; max_micro: number | null; dll: number | null; costo_tentativo: number | null;
   attivazione: number | null; giorni: number; dal: string; al: string; giorni_max: number; righe: RigaSim[];
   calendario?: "feriali";   // assente nelle simulazioni prima dell'8/12/2026: contavano solo i giorni con trade
+  proposta?: number | null; // l'indice della riga proposta (fase 5b)
 }
-export interface SogliaFunded { soglia: number; ev: number; mediana: number; almeno1: number; bruciati: number; tutti: number; primo: number }
+export interface PassoFunded { n: number; pct: number; giorno: number; incasso: number }
+export interface SogliaFunded {
+  soglia: number; ev: number; mediana: number; almeno1: number; bruciati: number; tutti: number; primo: number;
+  bruciati_prima?: number; passi?: PassoFunded[];
+}
+export interface RigaRovina {
+  size: number; micro: number; rischio: number; tipico: number; cattivo: number; buono: number; giu: number; dd_tipico: number; margine: number;
+}
+export interface Personale {
+  conto: number; rovina_pct: number; rischio_pct: number; dal_massimo: boolean; mesi: number; margine_micro: number;
+  commissione_micro_rt: number; size_max: number; n_sim: number;
+}
+export interface RovinaSim {
+  righe: RigaRovina[]; size_sicura: number | null; rovina: number; conto_min_x1: number | null; dd_x1_p95: number;
+  percorsi: number; orizzonte: number; blocco: number; giorni: number; dal: string; al: string; base: number[];
+}
 export interface Simulazione {
   id: number; titolo: string; stato: string; autore: string; chiesta_il: string; finita_il: string | null;
   durata_s: number | null; errore: string | null; prop_eval_versione: number; prop_funded_versione: number;
   richiesta: {
+    modo?: "prop" | "personale"; personale?: Personale | null;
     strategie: { nome: string; slug: string; titolo: string; report_id: number; fase: string; nome_file: string }[];
     micro: number[][]; prop: string[]; dal: string | null; al: string | null; n_sim: number; avvisi: string[];
     funded: { sezione: string; prop: string } | null;
@@ -141,7 +160,9 @@ export interface Simulazione {
   risultato?: {
     prop: Record<string, PropSim>; correlazioni: { a: string; b: string; r: number }[] | null;
     funded: { sezione: string; nome: string; split: number; orizzonte_giorni: number; calendario?: "feriali";
+              regole?: Record<string, number>; attivazione?: number | null; proposta?: number | null;
               righe: { micro: number[]; pass_iid: number; soglie: SogliaFunded[]; migliore: SogliaFunded; ev_tentativo: number }[] } | null;
+    personale?: RovinaSim | null;
   } | null;
 }
 

@@ -6,6 +6,7 @@ import { lab, quando } from "@/lib/lab";
 import { Bottone, Nota, Pannello } from "../gex/ui";
 import { Versioni } from "./Prop";
 import { Conti } from "./Conti";
+import { Simulatore } from "./Simulatore";
 
 export function LiveVista({ apri, impostazioni }: { apri: (slug: string) => void; impostazioni: () => void }) {
   const vl = useQuery({ queryKey: ["lab-imp", "verifica_live", undefined], queryFn: () => lab.impostazione("verifica_live") });
@@ -21,6 +22,10 @@ export function LiveVista({ apri, impostazioni }: { apri: (slug: string) => void
           {vl.data && <span className="text-[11px] text-fg-dim">v{vl.data.versione} · {vl.data.autore} · {quando(vl.data.creata_il)} · {vl.data.nota}</span>}
         </div>
       </Pannello>
+      <section className="space-y-3">
+        <h2 className="font-mono text-xs tracking-wide text-fg-muted">CONTO PERSONALE <span className="text-fg-dim">· il rischio di rovina per size: libero, non decide niente, ma ogni simulazione si conta per il live</span></h2>
+        <Simulatore modo="personale" />
+      </section>
       <Conti dest="live" />
     </div>
   );
