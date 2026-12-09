@@ -290,6 +290,7 @@ export const lab = {
   salvaImpostazione: (tipo: string, corpo: unknown, nota: string, base: number) =>
     post<Impostazione>(`/impostazioni/${tipo}`, { corpo, nota, base_versione: base }),
   dalVivo: (dest: "prop") => get<DalVivo>(`/dal-vivo/${dest}`),
+  robustezza: (slug: string) => get<Robustezza>(`/strategie/${encodeURIComponent(slug)}/robustezza`),
 };
 
 // Il dal vivo contro il backtest (fase 3 del piano del live, lab/dal_vivo.py): il modello in avanti di ogni
@@ -326,3 +327,26 @@ export const quando = (iso: string | null | undefined) =>
 // i passi della costruzione, in ordine (lab/strategie.py PASSI): per filtrare e ordinare
 export const PASSI = ["nata", "ipotesi", "critica", "misurata", "spec", "spec bloccata", "codice", "s1", "is", "oos", "book"];
 export const indicePasso = (p: string) => PASSI.indexOf(p);
+
+// la robustezza della versione (lab/robustezza.py, fase 6, 09/12/2026): i controlli senza griglia sui trade dell'IS
+export interface CostiK { k: number; netto: number; media: number; t: number | null; pf: number | null }
+export interface Robustezza {
+  slug: string; report_id: number; nome_file: string; fonte: string; trade: number; dal: string; al: string;
+  perimetro_versione: number | null; slippage_tick_per_lato: number; commissione_rt: number; costo_per_trade: number;
+  avviso: string | null;
+  costi_x1: CostiK; costi_x2: CostiK; costi_x4: CostiK;
+  senza_migliori: { tolti: number; pf: number | null; netto: number; t: number | null };
+  permutazione: { p: number; permutazioni: number };
+  anni: { anno: string; trade: number; netto: number; t: number | null }[];
+  dsr: { dsr: number | null; sharpe: number | null; sharpe_caso: number | null; prove: number };
+  esiti: Record<string, boolean | null> | null; passati: number | null; controlli: number;
+  is_spec_versione: number | null; griglia: GrigliaEsito | null;
+}
+export interface GrigliaEsito {
+  run_id: number; codice_versione: number; spec_versione: number | null; punti: number; esiti_griglia: Record<string, boolean | null> | null;
+  intervalli: Record<string, number[]>; spec: Record<string, number>;
+  heatmap: { p: Record<string, number>; netto: number; t: number | null; trade: number }[];
+  vicini: { quota: number | null; n: number }; quota_in_guadagno: number;
+  wf: { anni: { anno: string; scelti: Record<string, number>; netto: number }[]; netto: number; t: number | null; quota_anni: number | null } | null;
+  pbo: number | null;
+}

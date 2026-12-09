@@ -3,7 +3,7 @@
 // OOS, anno per anno, equity), documenti, codice, report, run del motore, giudizi e verbali, cronologia.
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { eIdea, lab, quando, type DettaglioStrategia, type Giudizio, type Numeri, type Run } from "@/lib/lab";
+import { eIdea, lab, quando, type DettaglioStrategia, type Giudizio, type Numeri, type Robustezza, type Run } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella } from "../gex/ui";
 import { Equity } from "./Equity";
@@ -48,6 +48,7 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
           <VersioneVista s={s} apri={apri} />
           {eIdea(s) && <MotoreIdea s={s} />}
           <NumeriVista s={s} />
+          {s.numeri?.is?.n ? <RobustezzaVista slug={slug} /> : null}
           <Documenti s={s} />
           <CodiceVista s={s} />
           <Reports s={s} />
@@ -147,6 +148,114 @@ function VersioneVista({ s, apri }: { s: DettaglioStrategia; apri: (slug: string
 
 const FASE_NOME: Record<string, string> = { s1: "S1 · 100 giorni", is: "IN-SAMPLE", oos: "OUT-OF-SAMPLE", misura: "MISURA · in-sample del perimetro" };
 const usd = (x: number | null | undefined) => (x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 0 })}`);
+
+// La robustezza (fase 6, 09/12/2026): gli 11 controlli, solo sull'IS. Informativa: senza le soglie nel perimetro
+// (blocco "robustezza") i numeri senza esito; non ferma la prova d'ingresso.
+function RobustezzaVista({ slug }: { slug: string }) {
+  const q = useQuery({ queryKey: ["lab-robustezza", slug], queryFn: () => lab.robustezza(slug), retry: false });
+  const r = q.data;
+  const usd = (x: number | null | undefined) => (x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(Math.round(x)).toLocaleString("it-IT")}`);
+  const esito = (k: string, gr = false) => {
+    const e = gr ? r?.griglia?.esiti_griglia?.[k] : r?.esiti?.[k];
+    return e == null ? <span className="text-fg-dim">—</span> : e ? <span className="text-green-400">passa</span> : <span className="text-red-400">non passa</span>;
+  };
+  if (q.isError) return <Pannello titolo="ROBUSTEZZA"><p className="text-xs text-fg-dim">{(q.error as Error).message}</p></Pannello>;
+  if (!r) return null;
+  const pos = r.anni.filter((a) => a.netto > 0).length;
+  const g = r.griglia;
+  const righe: [string, ReactNode, string, ReactNode][] = [
+    ["1 · costi ×2", <>{usd(r.costi_x2.netto)} · t {num(r.costi_x2.t)}</>, "ancora in guadagno con commissioni e slippage raddoppiati", esito("costi_x2")],
+    ["2 · costi ×4", <>{usd(r.costi_x4.netto)} · t {num(r.costi_x4.t)}</>, "da vedere: quanto margine sui costi", esito("costi_x4")],
+    [`3 · senza i ${r.senza_migliori.tolti} trade migliori`, <>PF {num(r.senza_migliori.pf)} · {usd(r.senza_migliori.netto)}</>, "profit factor senza le code", esito("senza_migliori")],
+    ["4 · permutazione del segno", <>p {num(r.permutazione.p, 4)}</>, `${r.permutazione.permutazioni.toLocaleString("it-IT")} volte il segno dei trade a caso: quante fanno almeno il netto vero`, esito("permutazione")],
+    ["5 · anni dell'IS", <>{pos} su {r.anni.length} in guadagno</>, r.anni.map((a) => `${a.anno} ${usd(a.netto)}`).join(" · "), esito("anni")],
+    ["6 · DSR", <>{num(r.dsr.dsr, 3)}</>, `Sharpe per trade ${num(r.dsr.sharpe, 3)} contro ${num(r.dsr.sharpe_caso, 3)} atteso dal caso dopo ${r.dsr.prove} ${r.dsr.prove === 1 ? "prova" : "prove"} (le versioni della famiglia${g ? " × i punti della griglia" : ""})`, esito("dsr")],
+    ["7 · parametri vicini", g ? <>{g.vicini.quota == null ? "—" : `${num(100 * g.vicini.quota, 0)}%`} di {g.vicini.n} in guadagno</> : "—", g ? "i punti della griglia accanto a quello della SPEC" : "serve la griglia", esito("vicini", true)],
+    ["8 · griglia in guadagno", g ? <>{num(100 * g.quota_in_guadagno, 0)}% di {g.punti}</> : "—", g ? "la heatmap: quanta griglia guadagna" : "serve la griglia", esito("griglia", true)],
+    ["9 · walk-forward anno per anno", g?.wf ? <>{g.wf.quota_anni == null ? "—" : `${num(100 * g.wf.quota_anni, 0)}%`} degli anni</> : "—", g ? "ogni anno con i parametri migliori degli anni prima, dentro l'IS" : "serve la griglia", esito("wf", true)],
+    ["10 · segmenti del walk-forward in fila", g?.wf ? <>{usd(g.wf.netto)} · t {num(g.wf.t)}</> : "—", g ? "pseudo-OOS dentro l'IS, non è l'OOS vero" : "serve la griglia", esito("wf_fila", true)],
+    ["11 · PBO", g ? <>{num(g.pbo, 2)}</> : "—", g ? "probabilità che il migliore della griglia sia sotto la mediana fuori campione" : "serve la griglia", esito("pbo", true)],
+  ];
+  const diversa = g && r.is_spec_versione != null && g.spec_versione !== r.is_spec_versione;
+  return (
+    <Pannello titolo={<span>ROBUSTEZZA <span className="text-fg-dim">· solo l'IS · {r.nome_file} · {r.dal} → {r.al} · {r.trade} trade · costo {usd(r.costo_per_trade)} a trade (commissione {usd(r.commissione_rt)} + slippage {r.slippage_tick_per_lato} tick per lato)</span></span>}>
+      <div className="mb-2 text-xs">
+        {r.esiti ? <span className="font-mono text-fg">{r.passati} su {r.controlli} controlli passati{!g && " (senza la griglia: 1-6)"}</span>
+                 : <span className="text-fg-muted">Nessun esito: le soglie non sono nel perimetro (blocco «robustezza»). Sono solo i numeri.</span>}
+        <span className="text-fg-dim"> · informativa, non ferma la prova d'ingresso</span>
+      </div>
+      <Tabella testa={["CONTROLLO", "NUMERO", "COSA DICE", "ESITO"]}>
+        {righe.map(([c, v, d, e]) => (
+          <tr key={c}>
+            <td className="whitespace-nowrap text-fg">{c}</td>
+            <td className="whitespace-nowrap font-mono">{v}</td>
+            <td className="text-[11px] text-fg-muted">{d}</td>
+            <td className="text-right text-xs">{e}</td>
+          </tr>
+        ))}
+      </Tabella>
+      {r.avviso && <Nota>{r.avviso}</Nota>}
+      {g && <Heatmap g={g} />}
+      {g && <div className="mt-1 text-[11px] text-fg-muted">controlli 1-6 sull'IS della SPEC v{r.is_spec_versione ?? "?"} · griglia sul codice v{g.codice_versione}, SPEC v{g.spec_versione}</div>}
+      {diversa && <Avvisi testi={[`La griglia è della SPEC v${g!.spec_versione}, l'IS dei controlli 1-6 della SPEC v${r.is_spec_versione}: sono due versioni diverse della regola.`]} />}
+      <Nota>I controlli 7-11 chiedono la griglia: una run del motore (tipo «griglia», nel pannello delle run) su tutti i
+        punti degli intervalli scritti nella SPEC, solo sull'IS. Per le strategie dello storico (il book) la griglia non
+        c'è: la loro SPEC è un archivio.</Nota>
+    </Pannello>
+  );
+}
+
+// La heatmap della griglia: con un input una riga, con due una matrice, con di più l'elenco ordinato per netto
+function Heatmap({ g }: { g: NonNullable<Robustezza["griglia"]> }) {
+  const nomi = Object.keys(g.intervalli);
+  const max = Math.max(1, ...g.heatmap.map((x) => Math.abs(x.netto)));
+  const cella = (x?: { netto: number; t: number | null; p: Record<string, number> }) => {
+    if (!x) return <td />;
+    const spec = nomi.every((k) => x.p[k] === g.spec[k]);
+    const a = Math.min(0.85, 0.15 + (0.7 * Math.abs(x.netto)) / max);
+    return (
+      <td key={JSON.stringify(x.p)} title={`t ${x.t == null ? "—" : x.t.toFixed(2)}`} className={cn("text-right font-mono text-[11px]", spec && "outline outline-1 outline-accent")}
+          style={{ background: x.netto >= 0 ? `rgba(74,222,128,${a})` : `rgba(248,113,113,${a})` }}>
+        {Math.round(x.netto).toLocaleString("it-IT")}
+      </td>
+    );
+  };
+  const trova = (p: Record<string, number>) => g.heatmap.find((x) => nomi.every((k) => x.p[k] === p[k]));
+  return (
+    <div className="mt-3">
+      <div className="mb-1 text-xs text-fg-muted">GRIGLIA · run #{g.run_id} · {g.punti} punti · netto IS per punto, il riquadro è il punto della SPEC</div>
+      {nomi.length === 1 && (
+        <Tabella testa={[nomi[0], ...g.intervalli[nomi[0]].map(String)]}>
+          <tr><td className="text-fg-muted">netto</td>{g.intervalli[nomi[0]].map((v) => cella(trova({ [nomi[0]]: v })))}</tr>
+        </Tabella>
+      )}
+      {nomi.length === 2 && (
+        <Tabella testa={[`${nomi[0]} \\ ${nomi[1]}`, ...g.intervalli[nomi[1]].map(String)]}>
+          {g.intervalli[nomi[0]].map((a) => (
+            <tr key={a}><td className="font-mono text-fg-muted">{a}</td>{g.intervalli[nomi[1]].map((b) => cella(trova({ [nomi[0]]: a, [nomi[1]]: b })))}</tr>
+          ))}
+        </Tabella>
+      )}
+      {nomi.length > 2 && (
+        <Tabella testa={[...nomi, "NETTO", "t", "TRADE"]}>
+          {[...g.heatmap].sort((x, y) => y.netto - x.netto).slice(0, 40).map((x) => (
+            <tr key={JSON.stringify(x.p)} className={cn(nomi.every((k) => x.p[k] === g.spec[k]) && "bg-bg-elevated")}>
+              {nomi.map((k) => <td key={k} className="font-mono">{x.p[k]}</td>)}
+              <td className={cn("text-right font-mono", x.netto >= 0 ? "text-green-400" : "text-red-400")}>{Math.round(x.netto).toLocaleString("it-IT")}</td>
+              <td className="text-right font-mono">{x.t == null ? "—" : x.t.toFixed(2)}</td>
+              <td className="text-right font-mono">{x.trade}</td>
+            </tr>
+          ))}
+        </Tabella>
+      )}
+      {g.wf && (
+        <div className="mt-2 text-[11px] text-fg-muted">
+          Walk-forward dentro l'IS (pseudo-OOS, non l'OOS vero): {g.wf.anni.map((a) => `${a.anno} ${Math.round(a.netto).toLocaleString("it-IT")} $ con ${Object.entries(a.scelti).map(([k, v]) => `${k}=${v}`).join(", ")}`).join(" · ")}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function NumeriVista({ s }: { s: DettaglioStrategia }) {
   const fasi = (["is", "oos"] as const).filter((f) => s.numeri?.[f]?.n);
@@ -484,6 +593,7 @@ function Runs({ slug }: { slug: string }) {
             <option value="s1">s1 (meccanica, ultimi 100 giorni)</option>
             <option value="is">is (2020-2024)</option>
             <option value="oos">oos (passo di pipeline: una volta sola)</option>
+            <option value="griglia">griglia (robustezza: gli intervalli della SPEC, solo l'IS)</option>
           </Scelta>
         </Campo>
         <Campo etichetta="parametri (JSON, come --set; non per lo s1)">
