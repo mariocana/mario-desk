@@ -91,7 +91,7 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
             return (
               <tr key={x.id} onClick={() => setAperto(aperto === x.id ? null : x.id)}
                 className={cn("cursor-pointer hover:bg-bg-elevated", aperto === x.id && "bg-bg-elevated")}>
-                <td className="font-mono text-fg">{x.id}</td>
+                <td className="font-mono text-fg">{x.id}{c.prova && <span className="ml-1 rounded bg-bg-elevated px-1 text-[10px] text-amber-300">PROVA</span>}</td>
                 <td className={cn("font-mono", COLORE[c.esito])}>{c.esito}</td>
                 <td><Vivo v={x.dal_vivo} mll={x.dal_vivo?.mll} /></td>
                 <td className="font-mono">{c.prop ?? c.broker ?? "—"}</td>
@@ -126,6 +126,7 @@ function NuovoConto({ dest, fatto }: { dest: "prop" | "live"; fatto: (id: string
   const [costo, setCosto] = useState("");
   const [id, setId] = useState<string | null>(null);
   const [nota, setNota] = useState("");
+  const [prova, setProva] = useState(false);
   const p = prop ?? bk.data?.corpo.prop ?? "";
   const s = strategie ?? (dest === "prop" && bk.data ? strategieTesto(bk.data.corpo.strategie) : "");
   const dalBook = dest === "prop" && bk.data && strategie === null && prop === null;
@@ -135,7 +136,7 @@ function NuovoConto({ dest, fatto }: { dest: "prop" | "live"; fatto: (id: string
     mutationFn: () => lab.apriConto(id ?? idDefault, dest, {
       ...(dest === "prop" ? { prop: p, prop_eval_versione: pe.data?.versione ?? null } : { broker: broker || null }),
       account_id: accountId || null, book_versione: dalBook ? bk.data!.versione : null, strategie: daTesto(s),
-      acquisto: inizio, inizio, esito: "aperto", costo_usd: Number(costo.replace(",", ".")) || 0,
+      acquisto: inizio, inizio, esito: "aperto", costo_usd: Number(costo.replace(",", ".")) || 0, prova,
     }, nota),
     onSuccess: (c) => { qc.invalidateQueries({ queryKey: ["lab-conti"] }); fatto(c.id); },
   });
@@ -170,6 +171,10 @@ function NuovoConto({ dest, fatto }: { dest: "prop" | "live"; fatto: (id: string
         </label>
         <label className="flex flex-col gap-1 text-[11px] text-fg-muted md:col-span-2">nota
           <input value={nota} onChange={(e) => setNota(e.target.value)} className={input} />
+        </label>
+        <label className="flex items-center gap-2 text-[11px] text-fg-muted">
+          <input type="checkbox" checked={prova} onChange={(e) => setProva(e.target.checked)} />
+          conto di prova (demo): la sentinella lo guarda, ma resta fuori dai totali e dal pass rate
         </label>
       </div>
       <Nota>{dalBook ? `Le versioni e i micro vengono dal book v${bk.data!.versione}: il conto lo ricorda.` : "Versioni scritte a mano: il conto non è legato a una versione del book."}</Nota>
@@ -209,6 +214,7 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
           <div className="pt-2"><Bottone onClick={() => setModifica(!modifica)}>{modifica ? "ANNULLA" : "AGGIORNA (VERSIONE NUOVA)"}</Bottone></div>
           {modifica && <Aggiorna c={c} fatto={() => setModifica(false)} />}
           <AvvisiConto id={c.id} />
+          <TradeReali id={c.id} />
           <div className="pt-3 text-[11px] text-fg-muted">VERSIONI</div>
           {[...c.versioni].reverse().map((v) => (
             <div key={v.n} className="text-[11px]"><span className="font-mono text-fg">v{v.n}</span> <span className="text-fg-dim">{quando(v.creata_il)} · {v.autore}</span> · {v.nota}
@@ -273,6 +279,10 @@ function Aggiorna({ c, fatto }: { c: Conto; fatto: () => void }) {
       <label className="flex flex-col gap-1 text-[11px] text-fg-muted">nota del conto
         <input value={k.nota ?? ""} onChange={(e) => setK({ ...k, nota: e.target.value })} className={input} />
       </label>
+      <label className="flex items-center gap-2 text-[11px] text-fg-muted">
+        <input type="checkbox" checked={!!k.prova} onChange={(e) => setK({ ...k, prova: e.target.checked })} />
+        conto di prova (demo): fuori dai totali e dal pass rate
+      </label>
       <label className="flex flex-col gap-1 text-[11px] text-fg-muted">cosa cambia (la nota della versione)
         <input value={nota} onChange={(e) => setNota(e.target.value)} className={input} />
       </label>
@@ -296,3 +306,60 @@ function AvvisiConto({ id }: { id: string }) {
     </div>
   );
 }
+
+const COLORE_FILL: Record<string, string> = {
+  attribuito: "text-green-400", "da verificare": "text-amber-300", "non attribuito": "text-red-400",
+  "in attesa del modello": "text-fg-dim", "senza modello": "text-fg-muted", "aperte all'avvio": "text-fg-muted",
+};
+const COLORE_TRADE: Record<string, string> = {
+  eseguito: "text-green-400", netting: "text-fg-muted", mancato: "text-red-400", "non visto": "text-fg-dim",
+  "solo ingresso": "text-amber-300", "solo uscita": "text-amber-300", annullato: "text-fg-muted",
+};
+
+// i trade reali (fase 2): i fill del conto attribuiti alle strategie con il modello in avanti
+function TradeReali({ id }: { id: string }) {
+  const q = useQuery({ queryKey: ["lab-conto-trade", id], queryFn: () => lab.tradeConto(id), refetchInterval: 60_000 });
+  const x = q.data;
+  if (q.isError) return <Avvisi testi={[(q.error as Error).message]} />;
+  if (!x || !x.fill.length) return null;
+  const ora = (s: string) => quando(s);
+  const riep = (r: Record<string, number>) => Object.entries(r).map(([k, n]) => `${n} ${k}`).join(" · ");
+  return (
+    <div className="space-y-2 pt-3 text-[11px]">
+      <div className="text-fg-muted">TRADE REALI · fill {riep(x.riepilogo.fill) || "—"}</div>
+      <div className="text-fg-dim">trade del modello: {riep(x.riepilogo.trade) || "—"}
+        {x.senza_modello.length > 0 && ` · senza modello (fuori dal book): ${x.senza_modello.join(", ")}`}</div>
+      <Tabella testa={["ORA", "SIMBOLO", "QTA", "MICRO", "PREZZO", "ESITO", "STRATEGIE"]}>
+        {[...x.fill].reverse().slice(0, 40).map((f, i) => (
+          <tr key={i}>
+            <td className="whitespace-nowrap font-mono">{ora(f.ts)}{f.incerto ? " ~" : ""}</td>
+            <td className="font-mono">{f.tipo === "iniziali" ? (f.posizioni ?? []).map((p) => `${p.simbolo} ${p.qta}`).join(", ") : f.simbolo}</td>
+            <td className="font-mono">{f.tipo === "fill" ? `${f.qta_prima} → ${f.qta_dopo}` : ""}</td>
+            <td className="text-right font-mono">{f.micro != null ? (f.micro > 0 ? `+${f.micro}` : f.micro) : ""}</td>
+            <td className="text-right font-mono">{f.prezzo != null ? `${f.prezzo}${f.prezzo_dal_saldo ? "*" : ""}` : "—"}</td>
+            <td className={COLORE_FILL[f.esito] ?? ""} title={f.motivo ?? (f.candidati ?? []).join("\n")}>{f.esito}</td>
+            <td className="text-fg-muted">{f.strategie.map((s) => `${s.slug} #${s.n} ${s.evento}`).join(", ")}</td>
+          </tr>
+        ))}
+      </Tabella>
+      {x.trade.length > 0 && (
+        <Tabella testa={["STRATEGIA", "TRADE", "LATO", "INGRESSO (MODELLO)", "STATO", "PUNTI MODELLO", "PUNTI REALI", "SCARTO"]}>
+          {[...x.trade].reverse().slice(0, 40).map((t) => (
+            <tr key={`${t.slug}-${t.giro_id}-${t.n}`}>
+              <td className="font-mono">{t.slug}</td><td className="font-mono">#{t.n}</td><td>{t.lato > 0 ? "long" : "short"}</td>
+              <td className="whitespace-nowrap font-mono">{t.t_in.replace("T", " ").slice(0, 16)}</td>
+              <td className={COLORE_TRADE[t.stato] ?? ""}>{t.stato}</td>
+              <td className="text-right font-mono">{t.punti_modello}</td>
+              <td className="text-right font-mono">{t.punti_reali ?? "—"}</td>
+              <td className={cn("text-right font-mono", (t.scarto_punti ?? 0) < 0 ? "text-red-400" : "")}>{t.scarto_punti ?? "—"}</td>
+            </tr>
+          ))}
+        </Tabella>
+      )}
+      <Nota>Ore del fill: tra due foto del connettore (~: più di 2 minuti fra le due). Prezzo*: stimato dal saldo chiuso
+        con la commissione della prop. I punti reali e lo scarto si confrontano con i punti del modello, non con i suoi
+        prezzi (il continuo è aggiustato a ogni rollover). Ingresso del modello: ora di Chicago, chiusura della barra.</Nota>
+    </div>
+  );
+}
+

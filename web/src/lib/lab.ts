@@ -212,7 +212,25 @@ export interface CorpoConto {
   book_versione: number | null; strategie: { slug: string; micro: number }[]; acquisto: string | null; inizio: string | null;
   fine: string | null; esito: (typeof ESITI_CONTO)[number]; costo_usd: number; attivazione_usd: number; trade: number | null;
   vinti: number | null; pnl_lordo_usd: number | null; pnl_netto_usd: number | null; payout_usd: number;
-  picco_usd?: number | null; nota: string;
+  picco_usd?: number | null; nota: string; prova?: boolean;
+}
+// i trade reali di un conto (lab/trade_reali.py, fase 2): i fill della sentinella attribuiti con il modello in avanti
+export interface FillReale {
+  ts: string; tipo: "fill" | "iniziali"; esito: string; simbolo?: string; mercato?: string; micro?: number;
+  qta_prima?: number; qta_dopo?: number; prezzo?: number | null; prezzo_dal_saldo?: boolean; incerto?: boolean;
+  motivo?: string; candidati?: string[]; posizioni?: { simbolo: string; qta: number; prezzo_medio: number | null }[];
+  strategie: { slug: string; n: number; evento: string; micro: number }[];
+}
+export interface TradeReale {
+  slug: string; giro_id: number; n: number; lato: number; t_in: string; t_out: string; punti_modello: number; stato: string;
+  fill_in: { ts: string; prezzo: number | null } | null; fill_out: { ts: string; prezzo: number | null } | null;
+  punti_reali: number | null; scarto_punti: number | null;
+}
+export interface TradeRealiConto {
+  conto: string; dal: string | null; al: string | null; senza_modello: string[];
+  modelli: Record<string, { modello_id: number; giro_id: number; al: string; mercato: string }[]>;
+  fill: FillReale[]; trade: TradeReale[];
+  riepilogo: { fill: Record<string, number>; trade: Record<string, number> };
 }
 export interface VersioneConto { n: number; corpo: CorpoConto; nota: string; autore: string; creata_il: string }
 export interface FileConto { id: number; nome: string; tipo: string; sha256: string; byte: number; autore: string; caricato_il: string }
@@ -298,6 +316,7 @@ export const lab = {
   conti: (d: string) => get<{ conti: (Omit<Conto, "versioni" | "file"> & { file: number; versioni: number; dal_vivo: DalVivo | null })[]; totali: TotaliConti }>(`/conti?destinazione=${d}`),
   sentinella: () => get<StatoSentinella>("/sentinella"),
   bridge: () => get<StatoBridge>("/bridge"),
+  tradeConto: (id: string) => get<TradeRealiConto>(`/conti/${encodeURIComponent(id)}/trade`),
   storiaConto: (id: string) => get<{ foto: { ts: string; equity: number; limite: number | null; distanza: number | null }[]; avvisi: AvvisoSentinella[] }>(`/conti/${encodeURIComponent(id)}/sentinella`),
   conto: (id: string) => get<Conto>(`/conti/${encodeURIComponent(id)}`),
   apriConto: (id: string, destinazione: string, corpo: Partial<CorpoConto>, nota: string) => post<Conto>("/conti", { id, destinazione, corpo, nota }),
