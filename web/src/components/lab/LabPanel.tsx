@@ -1,7 +1,7 @@
 // Scheda Lab di Mario Desk: il registro di ricerca, la pipeline e il motore (backtest-engine/lab), dalla
 // sua API dietro /lab/. Le viste stanno nell'hash: #lab, #lab/s/<slug>, #lab/prop (book, versioni per la prop,
 // simulatore, conti; #lab/book e #lab/simulatore ci portano), #lab/live (versioni per il live, portafoglio, conti),
-// #lab/impostazioni[/<tipo>], #lab/integrita.
+// #lab/paperlab (il Paperlab, fase 8), #lab/impostazioni[/<tipo>], #lab/integrita.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { lab } from "@/lib/lab";
@@ -13,8 +13,9 @@ import { Impostazioni } from "./Impostazioni";
 import { Integrita } from "./Integrita";
 import { PropVista } from "./Prop";
 import { LiveVista } from "./Live";
+import { Paperlab } from "./Paperlab";
 
-type Vista = { v: "strategie" } | { v: "strategia"; slug: string } | { v: "prop" } | { v: "live" } | { v: "impostazioni"; tipo?: string } | { v: "integrita" };
+type Vista = { v: "strategie" } | { v: "strategia"; slug: string } | { v: "prop" } | { v: "live" } | { v: "paperlab" } | { v: "impostazioni"; tipo?: string } | { v: "integrita" };
 
 const daHash = (): Vista => {
   const p = window.location.hash.replace(/^#/, "").split("/");
@@ -22,6 +23,7 @@ const daHash = (): Vista => {
   if (p[1] === "impostazioni") return { v: "impostazioni", tipo: p[2] };
   if (p[1] === "prop" || p[1] === "book" || p[1] === "simulatore") return { v: "prop" };
   if (p[1] === "live") return { v: "live" };
+  if (p[1] === "paperlab") return { v: "paperlab" };
   if (p[1] === "integrita") return { v: "integrita" };
   return { v: "strategie" };
 };
@@ -40,7 +42,7 @@ export function LabPanel() {
   }, []);
   const ver = useQuery({ queryKey: ["lab-verifica"], queryFn: lab.verifica, refetchInterval: 300_000, retry: 1 });
 
-  const voci: [Vista["v"], string][] = [["strategie", "Strategie"], ["prop", "Prop"], ["live", "Live"], ["impostazioni", "Impostazioni"],
+  const voci: [Vista["v"], string][] = [["strategie", "Strategie"], ["prop", "Prop"], ["live", "Live"], ["paperlab", "Paperlab"], ["impostazioni", "Impostazioni"],
                                        ["integrita", "Integrità"]];
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -65,6 +67,7 @@ export function LabPanel() {
                                                     indietro={() => vai({ v: "strategie" })} />}
         {vista.v === "prop" && <PropVista apri={(slug) => vai({ v: "strategia", slug })}
                                           impostazioni={() => vai({ v: "impostazioni", tipo: "book" })} />}
+        {vista.v === "paperlab" && <Paperlab />}
         {vista.v === "live" && <LiveVista apri={(slug) => vai({ v: "strategia", slug })}
                                           impostazioni={() => vai({ v: "impostazioni", tipo: "verifica_live" })} />}
         {vista.v === "impostazioni" && <Impostazioni key={vista.tipo ?? ""} iniziale={vista.tipo} />}

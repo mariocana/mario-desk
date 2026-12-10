@@ -68,6 +68,25 @@ export interface Versione {
 
 // il book di una prop (impostazione `book`)
 export interface Book { prop: string; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number; deroga?: string }[] }
+// il Paperlab (fase 8, 10/12/2026): genomi in paper sui giorni nuovi, solo Mario
+export type StatoGenoma = "SEED" | "WATCH" | "CANDIDATE" | "RETIRED";
+export interface MetricheGenoma { trade: number; vinti_pct: number | null; pf: number | null; netto: number; max_dd: number; llr: number; oggi: number; costo_micro?: number }
+export interface Genoma {
+  id: string; nome: string; mercato: string; tf: number; generazione: number; nato_il: string; origine: string; genitori: string[];
+  stato: StatoGenoma; pinned: boolean; metriche: MetricheGenoma | null; aperti: unknown[]; proposta: number | null;
+}
+export interface PaperlabElenco {
+  generazione: { n: number; per_giorno: string; il: string; autore: string } | null;
+  giri: { mercato: string; al: string | null; esito: string; errore: string | null; il: string }[];
+  oggi: number; netto: number; trade: number; genomi_provati: number; falsi_attesi: number;
+  soglie: { sopra: number; sotto: number; trade_min: number; alfa: number; beta: number; effetto: number; popolazione: number };
+  thread: { ts?: string; errore?: string | null }; genomi: Genoma[];
+}
+export interface GenomaDettaglio {
+  id: string; nome: string; mercato: string; tf: number; generazione: number; nato_il: string; regole: string; stato: StatoGenoma; al: string | null;
+  metriche: MetricheGenoma | null; trade: { t_in: string; lato: number; p_in: number; t_out: string; p_out: number; nome_out: string; punti: number }[];
+  segni: { id: number; tipo: string; nota: string | null; dati: Record<string, unknown>; autore: string; il: string }[];
+}
 // il portafoglio live (fase 7, 09/12/2026): il conto personale, size piena e scalino di ogni versione
 export interface PortafoglioLive { conto: number; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number; scalino: number; deroga?: string }[] }
 
@@ -250,6 +269,12 @@ export const lab = {
   scheda: (slug: string, x: { nome: string; sessione: string; fuso: string; nota: string }) =>
     chiama<Versione>("PUT", `/strategie/${encodeURIComponent(slug)}/versione`, x),
   book: () => get<Impostazione & { corpo: Book }>("/impostazioni/book"),
+  paperlab: (ritirati = false) => get<PaperlabElenco>(`/paperlab${ritirati ? "?ritirati=true" : ""}`),
+  genoma: (id: string) => get<GenomaDettaglio>(`/paperlab/${id}`),
+  evolvi: () => post<{ generazione: number; nati: number; ritirati: number; genomi_provati: number }>("/paperlab/evolvi", {}),
+  segnoGenoma: (id: string, tipo: "pin" | "unpin" | "ritiro", nota: string) => post<unknown>(`/paperlab/${id}/segno`, { tipo, nota: nota || null }),
+  proponi: (id: string, nota: string) => post<{ id: number; regole: string; genomi_provati: number }>(`/paperlab/${id}/proponi`, { nota: nota || null }),
+  collega: (proposta: number, slug: string) => post<unknown>(`/paperlab/proposte/${proposta}/collega`, { slug }),
   portafoglio: () => get<Impostazione & { corpo: PortafoglioLive }>("/impostazioni/portafoglio_live"),
   verbale: (id: number, esito: string | null, nota: string) =>
     post<Giudizio>(`/giudizi/${id}/verbale`, { esito: esito || null, nota: nota || null }),
