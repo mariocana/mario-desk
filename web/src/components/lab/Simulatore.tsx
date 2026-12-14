@@ -6,13 +6,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { lab, quando, type PropSim, type RovinaSim, type Simulazione, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella } from "../gex/ui";
+import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella, Stato, type ToniStato } from "../gex/ui";
 
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 0 })}`;
 const pc = (x: number, d = 1) => `${x.toFixed(d)}%`;
 const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs focus:border-accent focus:outline-none";
-const STATO_SIM: Record<string, string> = { fatta: "text-green-400", errore: "text-red-400", "in corso": "text-accent", "in coda": "text-fg-muted" };
+const STATO_SIM: Record<string, ToniStato> = { fatta: "ok", errore: "problema", "in corso": "attesa", "in coda": "attesa" };
 
 type Scelta_ = { fase: "oos" | "is"; micro: string };
 type Modo = "prop" | "personale";
@@ -217,7 +217,7 @@ function Elenco({ aperta, apri, modo }: { aperta: number | null; apri: (id: numb
         {el.map((s) => (
           <tr key={s.id} onClick={() => apri(s.id)} className={cn("cursor-pointer hover:bg-bg-elevated", s.id === aperta && "bg-bg-elevated")}>
             <td className="font-mono">{s.id}</td><td>{s.titolo}</td>
-            <td className={cn("font-mono", STATO_SIM[s.stato])}>{s.stato}</td>
+            <td><Stato tono={STATO_SIM[s.stato] ?? "attesa"} className="font-mono">{s.stato}</Stato></td>
             <td className="whitespace-nowrap text-fg-muted">{quando(s.chiesta_il)}</td>
             <td className="font-mono text-fg-muted">{s.durata_s != null ? `${s.durata_s.toFixed(0)} s` : "—"}</td>
           </tr>

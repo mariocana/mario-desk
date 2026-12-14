@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { eIdea, lab, quando, type DettaglioStrategia, type Giudizio, type Numeri, type Robustezza, type Run } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella } from "../gex/ui";
+import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella, Stato, type ToniStato } from "../gex/ui";
 import { Equity } from "./Equity";
 import { Verdetti } from "./Strategie";
 
@@ -159,7 +159,7 @@ function RobustezzaVista({ slug }: { slug: string }) {
   const usd = (x: number | null | undefined) => (x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(Math.round(x)).toLocaleString("it-IT")}`);
   const esito = (k: string, gr = false) => {
     const e = gr ? r?.griglia?.esiti_griglia?.[k] : r?.esiti?.[k];
-    return e == null ? <span className="text-fg-dim">—</span> : e ? <span className="text-green-400">passa</span> : <span className="text-red-400">non passa</span>;
+    return e == null ? <span className="text-fg-dim">—</span> : e ? <Stato tono="ok">passa</Stato> : <Stato tono="problema">non passa</Stato>;
   };
   if (q.isError) return <Pannello titolo="ROBUSTEZZA"><p className="text-xs text-fg-dim">{(q.error as Error).message}</p></Pannello>;
   if (!r) return null;
@@ -551,7 +551,7 @@ function Reports({ s }: { s: DettaglioStrategia }) {
   );
 }
 
-const STATO_RUN: Record<string, string> = { fatta: "text-green-400", errore: "text-red-400", "in corso": "text-accent", "in coda": "text-fg-muted" };
+const STATO_RUN: Record<string, ToniStato> = { fatta: "ok", errore: "problema", "in corso": "attesa", "in coda": "attesa" };
 
 function Runs({ slug }: { slug: string }) {
   const qc = useQueryClient();
@@ -574,7 +574,7 @@ function Runs({ slug }: { slug: string }) {
           {runs.map((r) => (
             <tr key={r.id} onClick={() => setAperta(aperta === r.id ? null : r.id)} className="cursor-pointer hover:bg-bg-elevated">
               <td className="font-mono">{r.id}</td><td className="font-mono">{r.tipo}</td>
-              <td className={STATO_RUN[r.stato]}>{r.stato}</td>
+              <td><Stato tono={STATO_RUN[r.stato] ?? "attesa"}>{r.stato}</Stato></td>
               <td className="whitespace-nowrap font-mono text-fg-muted">{r.dal ? `${r.dal} → ${r.al}` : "—"}</td>
               <td className="font-mono">{num(r.metriche?.trade as number, 0)}</td>
               <td className="font-mono">{risultato(r)}</td>
@@ -622,7 +622,8 @@ function risultato(r: Run) {
   return `netto $${num(m.netto, 0)}`;
 }
 
-const ESITO: Record<string, string> = { passa: "text-green-400", valido: "text-green-400", "non passa": "text-red-400", invalido: "text-amber-400", sospeso: "text-fg-muted", bug: "text-amber-400" };
+const ESITO: Record<string, ToniStato> = { passa: "ok", valido: "ok", "non passa": "problema", invalido: "attenzione", sospeso: "attesa", bug: "attenzione" };
+const statoEsito = (e: string | null | undefined) => (e ? <Stato tono={ESITO[e] ?? "attesa"}>{e}</Stato> : "—");
 
 function Giudizi({ s }: { s: DettaglioStrategia }) {
   const q = useQuery({ queryKey: ["lab-giudizi", s.slug], queryFn: () => lab.giudizi(s.slug) });
@@ -637,8 +638,8 @@ function Giudizi({ s }: { s: DettaglioStrategia }) {
           return (
             <tr key={x.id} onClick={() => setAperto(aperto === x.id ? null : x.id)} className="cursor-pointer hover:bg-bg-elevated">
               <td className="font-mono">{x.id}</td><td className="font-mono">{x.fase}</td>
-              <td className={ESITO[x.esito_script ?? ""]}>{x.esito_script ?? "—"}</td>
-              <td className={ESITO[v?.esito ?? ""]}>{v ? v.esito : <span className="text-amber-400">da verbalizzare</span>}</td>
+              <td>{statoEsito(x.esito_script)}</td>
+              <td>{v ? statoEsito(v.esito) : <Stato tono="attenzione">da verbalizzare</Stato>}</td>
               <td className="font-mono">{x.via ?? "—"}</td>
               <td className="font-mono text-fg-muted">{misure(x)}</td>
               <td className="whitespace-nowrap text-fg-muted">{quando(x.creato_il)}</td>
@@ -675,7 +676,7 @@ function GiudizioAperto({ g }: { g: Giudizio }) {
     <div className="mt-3 space-y-2">
       <Avvisi tono="attenzione" testi={g.avvisi} />
       {g.verdetti.map((v) => (
-        <div key={v.id} className="text-[11px]"><span className={ESITO[v.esito]}>{v.esito}</span> · {v.autore} · {quando(v.creato_il)}{v.nota && ` · ${v.nota}`}</div>
+        <div key={v.id} className="text-[11px]">{statoEsito(v.esito)} · {v.autore} · {quando(v.creato_il)}{v.nota && ` · ${v.nota}`}</div>
       ))}
       <pre className={pre}>{g.output}</pre>
       <div className="text-[11px] text-fg-dim">

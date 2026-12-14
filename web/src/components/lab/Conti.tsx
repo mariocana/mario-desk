@@ -5,14 +5,14 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ESITI_CONTO, lab, quando, type Conto, type CorpoConto, type DalVivo } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella } from "../gex/ui";
+import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato } from "../gex/ui";
 
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 2 })}`;
-const COLORE: Record<string, string> = {
-  aperto: "text-accent", pass: "text-green-400", funded: "text-green-400", "funded chiuso": "text-green-300",
-  fail: "text-red-400", "fail da confermare": "text-amber-300",
+const TONO: Record<string, ToniStato> = {
+  aperto: "attesa", pass: "ok", funded: "ok", "funded chiuso": "ok", fail: "problema", "fail da confermare": "attenzione",
 };
+const statoConto = (e: string) => <Stato tono={TONO[e] ?? "attesa"} className="font-mono">{e}</Stato>;
 const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs focus:border-accent focus:outline-none";
 const oggi = () => new Date().toISOString().slice(0, 10);
 const LIVELLO: Record<string, string> = { info: "text-fg-muted", attenzione: "text-amber-300", pericolo: "text-orange-400", sfondato: "text-red-400" };
@@ -92,7 +92,7 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
               <tr key={x.id} onClick={() => setAperto(aperto === x.id ? null : x.id)}
                 className={cn("cursor-pointer hover:bg-bg-elevated", aperto === x.id && "bg-bg-elevated")}>
                 <td className="font-mono text-fg">{x.id}{c.prova && <span className="ml-1 rounded bg-bg-elevated px-1 text-[10px] text-amber-300">PROVA</span>}</td>
-                <td className={cn("font-mono", COLORE[c.esito])}>{c.esito}</td>
+                <td>{statoConto(c.esito)}</td>
                 <td><Vivo v={x.dal_vivo} mll={x.dal_vivo?.mll} /></td>
                 <td className="font-mono">{c.prop ?? c.broker ?? "—"}</td>
                 <td className="text-[11px] text-fg-muted">{strategieTesto(c.strategie)}{c.book_versione ? ` · book v${c.book_versione}` : ""}</td>
@@ -199,7 +199,7 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
   const k = c.versione.corpo;
   const immagini = c.file.filter((f) => /\.(png|jpe?g)$/i.test(f.nome));
   return (
-    <Pannello titolo={<span>{c.id} · v{c.versione.n} · <span className={COLORE[k.esito]}>{k.esito}</span>
+    <Pannello titolo={<span>{c.id} · v{c.versione.n} · {statoConto(k.esito)}
       <button onClick={chiudi} className="ml-3 text-fg-dim hover:text-fg">chiudi</button></span>}>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-2 text-xs">
@@ -218,7 +218,7 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
           <div className="pt-3 text-[11px] text-fg-muted">VERSIONI</div>
           {[...c.versioni].reverse().map((v) => (
             <div key={v.n} className="text-[11px]"><span className="font-mono text-fg">v{v.n}</span> <span className="text-fg-dim">{quando(v.creata_il)} · {v.autore}</span> · {v.nota}
-              <span className={cn("ml-1 font-mono", COLORE[v.corpo.esito])}>{v.corpo.esito}</span></div>
+              <span className="ml-1">{statoConto(v.corpo.esito)}</span></div>
           ))}
         </div>
         <div className="space-y-2">
@@ -307,13 +307,13 @@ function AvvisiConto({ id }: { id: string }) {
   );
 }
 
-const COLORE_FILL: Record<string, string> = {
-  attribuito: "text-green-400", "da verificare": "text-amber-300", "non attribuito": "text-red-400",
-  "in attesa del modello": "text-fg-dim", "senza modello": "text-fg-muted", "aperte all'avvio": "text-fg-muted",
+const TONO_FILL: Record<string, ToniStato> = {
+  attribuito: "ok", "da verificare": "attenzione", "non attribuito": "problema",
+  "in attesa del modello": "attesa", "senza modello": "fuori", "aperte all'avvio": "fuori",
 };
-const COLORE_TRADE: Record<string, string> = {
-  eseguito: "text-green-400", netting: "text-fg-muted", mancato: "text-red-400", "non visto": "text-fg-dim",
-  "solo ingresso": "text-amber-300", "solo uscita": "text-amber-300", annullato: "text-fg-muted",
+const TONO_TRADE: Record<string, ToniStato> = {
+  eseguito: "ok", netting: "fuori", mancato: "problema", "non visto": "attesa",
+  "solo ingresso": "attenzione", "solo uscita": "attenzione", annullato: "fuori",
 };
 
 // i trade reali (fase 2): i fill del conto attribuiti alle strategie con il modello in avanti
@@ -337,7 +337,7 @@ function TradeReali({ id }: { id: string }) {
             <td className="font-mono">{f.tipo === "fill" ? `${f.qta_prima} → ${f.qta_dopo}` : ""}</td>
             <td className="text-right font-mono">{f.micro != null ? (f.micro > 0 ? `+${f.micro}` : f.micro) : ""}</td>
             <td className="text-right font-mono">{f.prezzo != null ? `${f.prezzo}${f.prezzo_dal_saldo ? "*" : ""}` : "—"}</td>
-            <td className={COLORE_FILL[f.esito] ?? ""} title={f.motivo ?? (f.candidati ?? []).join("\n")}>{f.esito}</td>
+            <td title={f.motivo ?? (f.candidati ?? []).join("\n")}><Stato tono={TONO_FILL[f.esito] ?? "attesa"}>{f.esito}</Stato></td>
             <td className="text-fg-muted">{f.strategie.map((s) => `${s.slug} #${s.n} ${s.evento}`).join(", ")}</td>
           </tr>
         ))}
@@ -348,7 +348,7 @@ function TradeReali({ id }: { id: string }) {
             <tr key={`${t.slug}-${t.giro_id}-${t.n}`}>
               <td className="font-mono">{t.slug}</td><td className="font-mono">#{t.n}</td><td>{t.lato > 0 ? "long" : "short"}</td>
               <td className="whitespace-nowrap font-mono">{t.t_in.replace("T", " ").slice(0, 16)}</td>
-              <td className={COLORE_TRADE[t.stato] ?? ""}>{t.stato}</td>
+              <td><Stato tono={TONO_TRADE[t.stato] ?? "attesa"}>{t.stato}</Stato></td>
               <td className="text-right font-mono">{t.punti_modello}</td>
               <td className="text-right font-mono">{t.punti_reali ?? "—"}</td>
               <td className={cn("text-right font-mono", (t.scarto_punti ?? 0) < 0 ? "text-red-400" : "")}>{t.scarto_punti ?? "—"}</td>

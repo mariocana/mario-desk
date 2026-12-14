@@ -5,15 +5,14 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab, quando, type Book, type PortafoglioLive, type Strategia, type StatoDest, type VoceDest } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Nota, Pannello, Tabella } from "../gex/ui";
+import { Avvisi, Bottone, Nota, Pannello, Tabella, Stato, type ToniStato } from "../gex/ui";
 import { BookVista } from "./Book";
 import { Simulatore } from "./Simulatore";
 import { Conti } from "./Conti";
 import { DalVivo } from "./DalVivo";
 
-const COLORE: Record<StatoDest, string> = {
-  attiva: "text-green-400", pronta: "text-accent", "non entra": "text-red-400", "da riprovare": "text-amber-300",
-  "da provare": "text-fg-muted", esclusa: "text-fg-dim line-through",
+const TONO: Record<StatoDest, ToniStato> = {
+  attiva: "ok", pronta: "ok", "non entra": "problema", "da riprovare": "attenzione", "da provare": "attesa", esclusa: "fuori",
 };
 const SPIEGA: Record<StatoDest, string> = {
   attiva: "nel book in vigore (per il live: nel portafoglio)",
@@ -84,7 +83,7 @@ export function Versioni({ apri, dest }: { apri: (slug: string) => void; dest: "
                   <div className="text-[11px] text-fg-muted">{v.slug}{v.micro ? ` · ${v.micro} micro nel ${dest === "prop" ? "book" : `portafoglio, scalino ${v.scalino ?? 1}`}` : ""}{v.passo !== "oos" ? ` · passo ${v.passo}` : ""}</div>
                 </td>
                 <td title={SPIEGA[v.stato]}>
-                  <span className={cn("font-mono", COLORE[v.stato])}>{v.stato}</span>
+                  <Stato tono={TONO[v.stato]} className="font-mono">{v.stato}</Stato>
                   {v.deroga && <div className="text-[11px] text-amber-300" title={v.deroga}>entrata con deroga</div>}
                   {v.esclusione && <div className="max-w-56 text-[11px] text-fg-dim">{v.esclusione.nota}</div>}
                 </td>

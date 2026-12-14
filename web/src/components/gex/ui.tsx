@@ -1,5 +1,5 @@
 // Pezzi comuni delle viste GEX: pannello, riquadri numerici, avvisi, controlli.
-import type { ReactNode, SelectHTMLAttributes, InputHTMLAttributes } from "react";
+import { Fragment, type ReactNode, type SelectHTMLAttributes, type InputHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 export function Pannello({ titolo, children, className }: { titolo?: ReactNode; children: ReactNode; className?: string }) {
@@ -69,6 +69,40 @@ export function Stato({ tono, children, className }: { tono: ToniStato; children
       <span aria-hidden className="no-underline">{s.segno}</span>
       {children}
     </span>
+  );
+}
+
+// Le viste dentro una scheda (GEX, Lab): sottolineate, per non somigliare alle schede in alto. gruppo mette
+// un'etichetta prima della prima voce del gruppo; destra le manda in fondo, con children (una spia, un link).
+export type Vista<K extends string> = { key: K; label: string; gruppo?: string; destra?: boolean };
+
+export function Viste<K extends string>({ voci, attiva, onScegli, etichetta, children }: {
+  voci: Vista<K>[]; attiva: K; onScegli: (k: K) => void; etichetta: string; children?: ReactNode;
+}) {
+  const voce = (v: Vista<K>) => (
+    <button key={v.key} onClick={() => onScegli(v.key)} aria-current={attiva === v.key ? "page" : undefined}
+      className={cn("-mb-px border-b-2 py-2.5 transition-colors",
+        attiva === v.key ? "border-accent text-fg" : "border-transparent text-fg-muted hover:text-fg")}>
+      {v.label}
+    </button>
+  );
+  const sx = voci.filter((v) => !v.destra);
+  const dx = voci.filter((v) => v.destra);
+  return (
+    <nav aria-label={etichetta} className="flex flex-wrap items-center gap-x-6 border-b border-border font-mono text-[13px]">
+      {sx.map((v, i) => (
+        <Fragment key={v.key}>
+          {v.gruppo && v.gruppo !== sx[i - 1]?.gruppo && (
+            <>
+              {i > 0 && <span aria-hidden className="h-4 w-px bg-border-strong" />}
+              <span className="-mr-3 text-[11px] tracking-wide text-fg-dim">{v.gruppo.toUpperCase()}</span>
+            </>
+          )}
+          {voce(v)}
+        </Fragment>
+      ))}
+      {(dx.length > 0 || children) && <div className="ml-auto flex items-center gap-6">{dx.map(voce)}{children}</div>}
+    </nav>
   );
 }
 

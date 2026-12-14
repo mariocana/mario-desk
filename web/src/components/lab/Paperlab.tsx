@@ -5,11 +5,9 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab, quando, type Genoma, type StatoGenoma } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Nota, Pannello, Tabella } from "../gex/ui";
+import { Avvisi, Bottone, Nota, Pannello, Tabella, Stato, type ToniStato } from "../gex/ui";
 
-const COLORE: Record<StatoGenoma, string> = {
-  SEED: "text-fg-muted", WATCH: "text-amber-300", CANDIDATE: "text-green-400", RETIRED: "text-fg-dim line-through",
-};
+const TONO: Record<StatoGenoma, ToniStato> = { SEED: "attesa", WATCH: "attenzione", CANDIDATE: "ok", RETIRED: "fuori" };
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : x > 0 ? "+" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 0 })}`;
 const f = (x: number | null | undefined, d = 2) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: d }));
@@ -75,7 +73,7 @@ function Riga({ g, aperto, apri }: { g: Genoma; aperto: boolean; apri: () => voi
         <div className="text-[11px] text-fg-dim">#{g.id} · gen {g.generazione} · {g.origine} · dal {g.nato_il}{g.proposta ? " · proposto" : ""}</div>
       </td>
       <td className="font-mono">{g.mercato}{g.tf}</td>
-      <td><span className={cn("font-mono", COLORE[g.stato])}>{g.stato}</span>{g.pinned && <span className="ml-1 rounded bg-bg-elevated px-1 text-[10px] text-accent">PINNED</span>}</td>
+      <td><Stato tono={TONO[g.stato]} className="font-mono">{g.stato}</Stato>{g.pinned && <span className="ml-1 rounded bg-bg-elevated px-1 text-[10px] text-accent">PINNED</span>}</td>
       <td className="text-right font-mono">{m?.trade ?? 0}</td>
       <td className="text-right font-mono">{m?.vinti_pct == null ? "—" : `${f(m.vinti_pct, 0)}%`}</td>
       <td className="text-right font-mono">{f(m?.pf)}</td>

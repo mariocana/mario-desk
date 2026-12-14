@@ -3,14 +3,15 @@
 //   RACCOLTA  datalake raggiungibile e nessuna fonte con l'ultimo esito in errore (/api/raccolta)
 //   BRIDGE    il bridge VPS-Mac su Railway: risponde, il VPS manda il diario, le barre arrivano a mercato aperto
 //             (/lab/api/bridge), il datalake le prende e nessuno storico aspetta «sostituisci» (/api/raccolta)
-// Verde = ok, rosso = problema (il testo è nel tooltip), grigio = servizio che non risponde.
+// Con la forma oltre al colore (Stato): ● ok, ▲ problema, ■ servizio che non risponde, ○ in attesa.
+// Il testo intero è nel tooltip e nell'etichetta per chi legge con lo screen reader.
 // Con un problema aperto il titolo della scheda del browser comincia con ⚠.
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { gex } from "@/lib/gex";
 import { lab } from "@/lib/lab";
-import { cn } from "@/lib/cn";
+import { Stato, type ToniStato } from "./gex/ui";
 
 type Esito = { stato: "ok" | "ko" | "giu" | "attesa"; testo: string };
 
@@ -44,7 +45,8 @@ function useSpie(): Record<"gex" | "raccolta" | "bridge", Esito> {
 // la scheda che apre il clic sulla spia (di base quella con lo stesso nome)
 const SCHEDA: Partial<Record<string, string>> = { bridge: "raccolta" };
 
-const COLORE = { ok: "bg-green-500", ko: "bg-red-500 animate-pulse", giu: "bg-fg-dim", attesa: "bg-border-strong" };
+const TONO: Record<Esito["stato"], ToniStato> = { ok: "ok", ko: "problema", giu: "attenzione", attesa: "attesa" };
+const NOME = { gex: "GEX", raccolta: "Raccolta", bridge: "Bridge" };
 
 export function Spie({ onApri }: { onApri: (tab: string) => void }) {
   const spie = useSpie();
@@ -56,10 +58,9 @@ export function Spie({ onApri }: { onApri: (tab: string) => void }) {
   return (
     <div className="ml-auto flex items-center gap-3">
       {(Object.entries(spie) as [keyof typeof spie, Esito][]).map(([k, s]) => (
-        <button key={k} title={s.testo} onClick={() => onApri(SCHEDA[k] ?? k)}
-                className="flex items-center gap-1.5 font-mono text-[10px] tracking-wide text-fg-muted hover:text-fg">
-          <span className={cn("h-2 w-2 rounded-full", COLORE[s.stato])} />
-          {k.toUpperCase()}
+        <button key={k} title={s.testo} aria-label={`${NOME[k]}: ${s.testo}`} onClick={() => onApri(SCHEDA[k] ?? k)}
+                className="rounded px-1.5 py-1.5 font-mono text-xs hover:bg-bg-elevated">
+          <Stato tono={TONO[s.stato]}>{NOME[k]}{s.stato !== "ok" && s.stato !== "attesa" && <span className="text-fg-muted">: {s.stato === "giu" ? "non risponde" : "da guardare"}</span>}</Stato>
         </button>
       ))}
     </div>

@@ -43,23 +43,32 @@ export function useDeskTab() {
   return { tab, setTab, apps, visited };
 }
 
+// in gruppi, separati da una linea: il Lab; i mercati (GEX e le pagine del datalake, COT ed Equity); i dati
+const nativa = (k: string) => NATIVE.find((n) => n.key === k)!;
+
 export function TopTabs({ tab, apps, onChange }: { tab: string; apps: DeskApp[]; onChange: (t: string) => void }) {
-  const tabs = [...NATIVE, ...apps];
+  const gruppi = [[nativa("lab")], [nativa("gex"), ...apps], [nativa("data"), nativa("raccolta")]];
   return (
-    <nav className="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-bg-panel px-3">
+    <nav aria-label="Schede" className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-bg-panel px-3 py-1">
       <span aria-hidden className="mr-2 flex h-6 w-6 items-center justify-center rounded bg-accent font-mono text-[10px] font-bold text-bg">MD</span>
-      <span className="mr-4 font-mono text-xs font-semibold tracking-wide">MARIO DESK</span>
-      {tabs.map((t) => (
-        <button
-          key={t.key}
-          onClick={() => onChange(t.key)}
-          className={cn(
-            "rounded px-3 py-1 font-mono text-xs tracking-wide transition-colors",
-            tab === t.key ? "bg-accent text-bg" : "text-fg-muted hover:bg-bg-elevated hover:text-fg",
-          )}
-        >
-          {t.label.toUpperCase()}
-        </button>
+      <span className="mr-3 font-mono text-xs font-semibold tracking-wide">MARIO DESK</span>
+      {gruppi.map((g, i) => (
+        <div key={i} className="flex items-center gap-1">
+          {i > 0 && <span aria-hidden className="mx-1.5 h-5 w-px bg-border-strong" />}
+          {g.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => onChange(t.key)}
+              aria-current={tab === t.key ? "page" : undefined}
+              className={cn(
+                "rounded px-3 py-2 font-mono text-[13px] leading-none transition-colors",
+                tab === t.key ? "bg-accent/10 text-accent" : "text-fg-muted hover:bg-bg-elevated hover:text-fg",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       ))}
       <Spie onApri={onChange} />
       <button onClick={() => onChange("settings")} aria-current={tab === "settings" ? "page" : undefined}

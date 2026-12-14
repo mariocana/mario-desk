@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { lab } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Stato } from "../gex/ui";
+import { Avvisi, Stato, Viste, type Vista as VoceVista } from "../gex/ui";
 import { Strategie } from "./Strategie";
 import { StrategiaVista } from "./Strategia";
 import { Impostazioni } from "./Impostazioni";
@@ -42,25 +42,23 @@ export function LabPanel() {
   }, []);
   const ver = useQuery({ queryKey: ["lab-verifica"], queryFn: lab.verifica, refetchInterval: 300_000, retry: 1 });
 
-  const voci: [Vista["v"], string][] = [["strategie", "Strategie"], ["prop", "Prop"], ["live", "Live"], ["paperlab", "Paperlab"], ["impostazioni", "Impostazioni"],
-                                       ["integrita", "Integrità"]];
+  // Costruire (le strategie e il Paperlab), Usare (la prop e il live); impostazioni e integrità in fondo
+  const voci: VoceVista<Vista["v"]>[] = [
+    { key: "strategie", label: "Strategie", gruppo: "Costruire" }, { key: "paperlab", label: "Paperlab", gruppo: "Costruire" },
+    { key: "prop", label: "Prop", gruppo: "Usare" }, { key: "live", label: "Live", gruppo: "Usare" },
+    { key: "impostazioni", label: "Impostazioni", destra: true }, { key: "integrita", label: "Integrità", destra: true },
+  ];
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[1280px] space-y-4 p-4">
-        <div className="flex flex-wrap items-center gap-1">
-          {voci.map(([k, l]) => (
-            <button key={k} onClick={() => vai({ v: k } as Vista)}
-              className={cn("rounded px-3 py-1 font-mono text-[11px] tracking-wide",
-                vista.v === k || (k === "strategie" && vista.v === "strategia") ? "bg-bg-elevated text-accent" : "text-fg-muted hover:text-fg")}>
-              {l.toUpperCase()}
-            </button>
-          ))}
-          <span className="ml-auto font-mono text-[11px]">
+        <Viste etichetta="Viste del Lab" voci={voci} attiva={vista.v === "strategia" ? "strategie" : vista.v}
+          onScegli={(k) => vai({ v: k } as Vista)}>
+          <span className="text-xs">
             {ver.isSuccess && (ver.data.ok
               ? <Stato tono="ok">catene integre</Stato>
               : <button className="hover:underline" onClick={() => vai({ v: "integrita" })}><Stato tono="problema">catena rotta: vedi integrità</Stato></button>)}
           </span>
-        </div>
+        </Viste>
         <Avvisi testi={[ver.isError ? `il Lab non risponde: ${(ver.error as Error).message}` : null]} />
         {vista.v === "strategie" && <Strategie apri={(slug) => vai({ v: "strategia", slug })} />}
         {vista.v === "strategia" && <StrategiaVista slug={vista.slug} apri={(slug) => vai({ v: "strategia", slug })}

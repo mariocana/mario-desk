@@ -7,11 +7,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Area, ComposedChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { lab, quando, type DettagliVivo, type StatoVivo } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Nota, Tabella } from "../gex/ui";
+import { Avvisi, Nota, Tabella, Stato, type ToniStato } from "../gex/ui";
 
-const COLORE: Record<StatoVivo, string> = {
-  rodaggio: "text-fg-muted", buona: "text-green-400", avviso: "text-amber-300", critica: "text-red-400",
-};
+const TONO: Record<StatoVivo, ToniStato> = { rodaggio: "attesa", buona: "ok", avviso: "attenzione", critica: "problema" };
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 0 })}`;
 const n1 = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 1 }));
@@ -43,7 +41,7 @@ export function DalVivo() {
                   <div className="text-[11px] text-fg-dim">dal {r.dal}{x?.al ? ` al ${x.al}` : ""}{x?.micro_nel_book ? ` · ${x.micro_nel_book} micro nel book` : ""}</div>
                 </td>
                 <td>
-                  {r.stato ? <span className={cn("font-mono", COLORE[r.stato])}>{r.stato}</span> : <span className="text-fg-dim">{x?.errore ? "errore" : "senza soglie"}</span>}
+                  {r.stato ? <Stato tono={TONO[r.stato]} className="font-mono">{r.stato}</Stato> : <span className="text-fg-dim">{x?.errore ? "errore" : "senza soglie"}</span>}
                   {r.prima && r.prima !== r.stato && <div className="text-[11px] text-fg-dim">prima: {r.prima}</div>}
                   {x?.errore && <div className="max-w-56 text-[11px] text-red-400">{x.errore}</div>}
                 </td>
