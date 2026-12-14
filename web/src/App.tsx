@@ -17,8 +17,15 @@ export interface Selection {
   name: string;
 }
 
+// le ultime tabelle aperte in Dati, per riprendere dalla schermata vuota
+const CHIAVE_RECENTI = "dati-recenti";
+const leggiRecenti = (): Selection[] => {
+  try { return JSON.parse(localStorage.getItem(CHIAVE_RECENTI) ?? "[]"); } catch { return []; }
+};
+
 export function App() {
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [recenti, setRecenti] = useState<Selection[]>(leggiRecenti);
   const [symbols, setSymbols] = useState<string[]>([]);
   const [tsFrom, setTsFrom] = useState<string | null>(null);
   const [tsTo, setTsTo] = useState<string | null>(null);
@@ -38,6 +45,15 @@ export function App() {
     queryFn: () => api.tables(selection!.layer),
     enabled: !!selection,
   });
+
+  useEffect(() => {
+    if (!selection) return;
+    setRecenti((r) => {
+      const n = [selection, ...r.filter((x) => x.layer !== selection.layer || x.name !== selection.name)].slice(0, 6);
+      try { localStorage.setItem(CHIAVE_RECENTI, JSON.stringify(n)); } catch { /* storage non disponibile */ }
+      return n;
+    });
+  }, [selection?.layer, selection?.name]);
 
   // Auto-select first symbol when selection changes — "all" mixes symbols
   // in series queries and produces unusable zigzag charts.
@@ -72,7 +88,7 @@ export function App() {
 
       <main className="flex flex-1 flex-col overflow-hidden">
         {!selection ? (
-          <EmptyState />
+          <EmptyState recenti={recenti} onApri={(s) => { setSelection(s); setSymbols([]); }} />
         ) : (
           <>
             <TableHeader
@@ -129,13 +145,25 @@ export function App() {
   );
 }
 
-function EmptyState() {
+function EmptyState({ recenti, onApri }: { recenti: Selection[]; onApri: (s: Selection) => void }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center text-fg-muted">
-      <div className="font-mono text-sm tracking-wide">
-        <span className="text-accent">▸</span> SCEGLI UNA TABELLA A SINISTRA
+    <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+      <div>
+        <h1 className="text-base font-semibold text-fg">Scegli una tabella a sinistra{recenti.length ? ", o riprendi da qui" : ""}</h1>
+        <p className="mt-1 text-xs text-fg-muted">bronze: dati grezzi · silver: puliti · gold: pronti all'uso</p>
       </div>
-      <div className="mt-2 text-xs text-fg-dim">bronze: grezzi · silver: puliti · gold: pronti</div>
+      {recenti.length > 0 && (
+        <ul aria-label="Tabelle recenti" className="flex max-w-2xl flex-wrap justify-center gap-2">
+          {recenti.map((r) => (
+            <li key={`${r.layer}/${r.name}`}>
+              <button onClick={() => onApri(r)}
+                className="h-10 rounded border border-border-strong px-3 font-mono text-xs text-fg transition-colors hover:border-accent hover:text-accent">
+                <span className="text-fg-muted">{r.layer} · </span>{r.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

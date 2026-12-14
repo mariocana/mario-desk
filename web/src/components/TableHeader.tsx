@@ -89,133 +89,96 @@ export function TableHeader({
     : selection.layer === "silver" ? "text-zinc-400"
     : "text-accent";
 
+  const vistaBtn = (v: "chart" | "workflow", Icona: typeof LineChart, testo: string, titolo: string) => (
+    <button onClick={() => onViewChange(v)} aria-pressed={view === v} title={titolo}
+      className={cn("flex h-8 items-center gap-1.5 rounded px-3 text-[13px] transition-colors",
+        view === v ? "bg-bg-elevated text-fg" : "text-fg-muted hover:text-fg")}>
+      <Icona aria-hidden className="h-3.5 w-3.5" />
+      {testo}
+    </button>
+  );
+  const campoData = "h-10 rounded border border-border-strong bg-bg px-2 font-mono text-xs text-fg focus:border-accent focus:outline-none";
+
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 gap-y-2 border-b border-border bg-bg-panel px-4 py-2.5">
-        <div className="flex items-baseline gap-2">
-          <span className={cn("font-mono text-xs font-semibold tracking-wider", layerColor)}>
-            {selection.layer.toUpperCase()}
-          </span>
-          <span className="text-fg-dim">/</span>
-          <span className="font-mono text-sm font-semibold text-fg">{selection.name}</span>
+      <div className="space-y-3 border-b border-border bg-bg-panel px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline gap-2">
+              <span className={cn("font-mono text-xs font-semibold tracking-wider", layerColor)}>{selection.layer.toUpperCase()}</span>
+              <span className="text-fg-dim">/</span>
+              <h1 className="truncate font-mono text-base font-semibold text-fg">{selection.name}</h1>
+            </div>
+            <div className="text-xs text-fg-muted">{formatNumber(table?.rows)} righe · {schema.length} colonne</div>
+          </div>
+          <div role="group" aria-label="Vista" className="flex items-center gap-0.5 rounded border border-border-strong p-0.5">
+            {vistaBtn("chart", LineChart, "Grafico", "Il grafico e le righe")}
+            {vistaBtn("workflow", GitBranch, "Flusso", "Da quali tabelle nasce, e quali ne nascono")}
+          </div>
         </div>
 
-        <div className="ml-auto flex flex-wrap items-center gap-3 font-mono text-xs text-fg-muted">
-          <div className="flex items-center rounded border border-border">
-            <button
-              onClick={() => onViewChange("chart")}
-              className={cn(
-                "flex items-center gap-1.5 px-2 py-1 text-xs transition-colors",
-                view === "chart"
-                  ? "bg-accent/10 text-accent"
-                  : "text-fg-muted hover:text-fg"
+        {view === "chart" && (
+          <div role="toolbar" aria-label="Controlli del grafico" className="flex flex-wrap items-end gap-x-6 gap-y-3 font-mono text-xs text-fg-muted">
+            <Gruppo etichetta="SERIE">
+              {availableSymbols.length > 0 && (
+                <SymbolPicker available={availableSymbols} selected={symbols} onChange={onSymbolsChange} />
               )}
-              title="Il grafico e le righe"
-            >
-              <LineChart className="h-3 w-3" />
-              grafico
-            </button>
-            <button
-              onClick={() => onViewChange("workflow")}
-              className={cn(
-                "flex items-center gap-1.5 border-l border-border px-2 py-1 text-xs transition-colors",
-                view === "workflow"
-                  ? "bg-accent/10 text-accent"
-                  : "text-fg-muted hover:text-fg"
-              )}
-              title="Da quali tabelle nasce, e quali ne nascono"
-            >
-              <GitBranch className="h-3 w-3" />
-              flusso
-            </button>
-          </div>
-
-          <button
-            onClick={onToggleNormalized}
-            disabled={view !== "chart"}
-            className={cn(
-              "flex items-center gap-1.5 rounded border px-2 py-1 text-xs transition-colors",
-              view !== "chart"
-                ? "cursor-not-allowed border-border text-fg-dim"
-                : normalized
-                ? "border-accent bg-accent/10 text-accent"
-                : "border-border text-fg-muted hover:border-accent hover:text-accent"
-            )}
-            title="Ogni serie parte da 100 al suo primo valore"
-          >
-            <Activity className="h-3 w-3" />
-            base 100
-          </button>
-
-          {availableSymbols.length > 0 && (
-            <SymbolPicker
-              available={availableSymbols}
-              selected={symbols}
-              onChange={onSymbolsChange}
-            />
-          )}
-
-          {hasTimestamp && (
-            <>
-              <label className="flex items-center gap-2">
-                <span className="text-fg-dim">dal</span>
-                <input
-                  type="datetime-local"
-                  value={tsFrom ?? ""}
-                  min={minBound}
-                  max={maxBound}
-                  onChange={(e) => onTsFromChange(e.target.value || null)}
-                  className="rounded border border-border bg-bg px-2 py-1 text-xs text-fg focus:border-accent focus:outline-none"
-                />
-              </label>
-              <label className="flex items-center gap-2">
-                <span className="text-fg-dim">al</span>
-                <input
-                  type="datetime-local"
-                  value={tsTo ?? ""}
-                  min={minBound}
-                  max={maxBound}
-                  onChange={(e) => onTsToChange(e.target.value || null)}
-                  className="rounded border border-border bg-bg px-2 py-1 text-xs text-fg focus:border-accent focus:outline-none"
-                />
-              </label>
-
-              <div className="flex items-center gap-1">
-                <PresetBtn onClick={() => applyPreset(1)}>1g</PresetBtn>
-                <PresetBtn onClick={() => applyPreset(7)}>7g</PresetBtn>
-                <PresetBtn onClick={() => applyPreset(30)}>30g</PresetBtn>
-                <PresetBtn onClick={() => applyPreset("all")}>tutto</PresetBtn>
+              <button
+                onClick={onToggleNormalized}
+                aria-pressed={normalized}
+                className={cn(
+                  "flex h-10 items-center gap-1.5 rounded border px-3 text-xs transition-colors",
+                  normalized ? "border-accent bg-accent/10 text-accent" : "border-border-strong text-fg-muted hover:border-accent hover:text-accent"
+                )}
+                title="Ogni serie parte da 100 al suo primo valore"
+              >
+                <Activity aria-hidden className="h-3.5 w-3.5" />
+                base 100
+              </button>
+            </Gruppo>
+            {hasTimestamp && (
+              <Gruppo etichetta="PERIODO">
+                <label className="flex items-center gap-1.5">
+                  <span>dal</span>
+                  <input type="datetime-local" value={tsFrom ?? ""} min={minBound} max={maxBound}
+                    onChange={(e) => onTsFromChange(e.target.value || null)} className={campoData} />
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <span>al</span>
+                  <input type="datetime-local" value={tsTo ?? ""} min={minBound} max={maxBound}
+                    onChange={(e) => onTsToChange(e.target.value || null)} className={campoData} />
+                </label>
+                <div role="group" aria-label="Periodi veloci" className="flex h-10 items-center gap-0.5 rounded border border-border-strong p-0.5">
+                  <PresetBtn onClick={() => applyPreset(1)}>1g</PresetBtn>
+                  <PresetBtn onClick={() => applyPreset(7)}>7g</PresetBtn>
+                  <PresetBtn onClick={() => applyPreset(30)}>30g</PresetBtn>
+                  <PresetBtn onClick={() => applyPreset("all")}>tutto</PresetBtn>
+                </div>
                 {(tsFrom || tsTo) && (
                   <button
                     onClick={() => applyPreset("all")}
-                    className="rounded border border-border p-1 text-fg-muted transition-colors hover:border-accent hover:text-accent"
+                    className="flex h-10 w-10 items-center justify-center rounded border border-border-strong text-fg-muted transition-colors hover:border-accent hover:text-accent"
                     title="Togli il periodo" aria-label="Togli il periodo"
                   >
-                    <X className="h-3 w-3" />
+                    <X aria-hidden className="h-3.5 w-3.5" />
                   </button>
                 )}
-              </div>
-            </>
-          )}
-
-          <button
-            onClick={() => setStatsOpen(true)}
-            className="flex items-center gap-1.5 rounded border border-border px-2 py-1 text-xs text-fg-muted transition-colors hover:border-accent hover:text-accent"
-            title="Statistiche delle colonne"
-          >
-            <BarChart3 className="h-3 w-3" />
-            statistiche
-          </button>
-
-          <RefreshControl />
-
-          <div className="flex items-center gap-3 border-l border-border pl-3">
-            <span>{formatNumber(table?.rows)} righe</span>
-            <span>{schema.length} colonne</span>
+              </Gruppo>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                onClick={() => setStatsOpen(true)}
+                className="flex h-10 items-center gap-1.5 rounded border border-border-strong px-3 text-xs text-fg-muted transition-colors hover:border-accent hover:text-accent"
+                title="Statistiche delle colonne"
+              >
+                <BarChart3 aria-hidden className="h-3.5 w-3.5" />
+                statistiche
+              </button>
+              <RefreshControl />
+            </div>
           </div>
-        </div>
+        )}
       </div>
-
       {statsOpen && (
         <StatsModal
           selection={selection}
@@ -268,7 +231,7 @@ function SymbolPicker({
       <button
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex items-center gap-2 rounded border px-2 py-1 text-xs transition-colors",
+          "flex h-10 items-center gap-2 rounded border px-3 text-xs transition-colors",
           open
             ? "border-accent text-accent"
             : "border-border text-fg hover:border-accent hover:text-accent"
@@ -327,11 +290,20 @@ function SymbolPicker({
   );
 }
 
+function Gruppo({ etichetta, children }: { etichetta: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[11px] tracking-wide text-fg-dim">{etichetta}</span>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
 function PresetBtn({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="rounded border border-border px-1.5 py-0.5 text-[11px] text-fg-muted transition-colors hover:border-accent hover:text-accent"
+      className="h-8 rounded px-2.5 text-xs text-fg-muted transition-colors hover:bg-bg-elevated hover:text-accent"
     >
       {children}
     </button>

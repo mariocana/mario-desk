@@ -49,7 +49,7 @@ export function RefreshControl() {
       <button
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex items-center gap-1.5 rounded border px-2 py-1 text-xs transition-colors",
+          "flex h-10 items-center gap-1.5 rounded border px-3 text-xs transition-colors",
           open || active
             ? "border-accent text-accent"
             : "border-border text-fg-muted hover:border-accent hover:text-accent"
