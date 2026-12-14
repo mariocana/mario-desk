@@ -26,11 +26,11 @@ export function Verdetti({ s }: { s: Pick<Strategia, "verdetti" | "ferma"> }) {
     <span key={nome} title={titolo}
       className={cn("rounded px-1", !e ? "text-fg-dim" : e === "passa" || e === "valido" ? "bg-green-950 text-green-300" : "bg-red-950 text-red-300",
         ferma && "ring-1 ring-amber-500")}>
-      {nome}
+      {nome}{e ? (e === "passa" || e === "valido" ? " ✓" : " ✗") : ""}
     </span>
   );
   return (
-    <span className="flex items-center gap-1 font-mono text-[10px]">
+    <span className="flex items-center gap-1 font-mono text-[11px]">
       {COSTRUZIONE.map((f) => badge(f.toUpperCase(), s.verdetti[f], s.verdetti[f] ? `${f}: ${s.verdetti[f]}` : `${f}: nessun verdetto`, s.ferma.includes(f)))}
     </span>
   );
@@ -51,18 +51,29 @@ const valore = (s: Strategia, c: Col) => {
 
 const f2 = (x: number | null | undefined, d = 2) => (x == null ? "—" : x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const pc = (x: number | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
-const tono = (x: number | null | undefined, soglia: number) => (x == null ? "text-fg-dim" : x >= soglia ? "text-green-400" : "text-red-400");
+// sopra o sotto la soglia: col colore e con ▲/▼, così si legge anche senza i colori
+function Soglia({ x, soglia }: { x: number | null | undefined; soglia: number }) {
+  if (x == null) return <span className="text-fg-dim">—</span>;
+  const sopra = x >= soglia;
+  return (
+    <span className={sopra ? "text-green-400" : "text-red-400"} title={`${sopra ? "sopra" : "sotto"} la soglia ${soglia}`}>
+      <span aria-hidden className="mr-0.5 text-[9px]">{sopra ? "▲" : "▼"}</span>{f2(x)}
+    </span>
+  );
+}
 
 // le colonne del Lab Terminal: N, trade al giorno, PF, e il win rate e il t che usa la pipeline
-function CelleNumeri({ m, trG = true }: { m?: Numeri; trG?: boolean }) {
-  if (!m?.n) return <><td className="text-fg-dim">—</td>{trG && <td />}<td /><td /><td /></>;
+// bordo: la linea che separa l'OOS dall'IS
+function CelleNumeri({ m, trG = true, bordo = false }: { m?: Numeri; trG?: boolean; bordo?: boolean }) {
+  const primo = cn(bordo && "border-l border-l-border-strong");
+  if (!m?.n) return <><td className={cn("text-fg-dim", primo)}>—</td>{trG && <td />}<td /><td /><td /></>;
   return (
     <>
-      <td className="text-right font-mono">{m.n.toLocaleString("it-IT")}</td>
+      <td className={cn("text-right font-mono", primo)}>{m.n.toLocaleString("it-IT")}</td>
       {trG && <td className="text-right font-mono text-fg-muted">{f2(m.trade_al_giorno)}</td>}
-      <td className={cn("text-right font-mono", tono(m.pf, 1))}>{f2(m.pf)}</td>
+      <td className="text-right font-mono"><Soglia x={m.pf} soglia={1} /></td>
       <td className="text-right font-mono">{pc(m.win)}</td>
-      <td className={cn("text-right font-mono", tono(m.t, 2))}>{f2(m.t)}</td>
+      <td className="text-right font-mono"><Soglia x={m.t} soglia={2} /></td>
     </>
   );
 }
@@ -141,7 +152,7 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
   // un clic: dal più alto; due: dal più basso; tre: di nuovo per strategia
   const clicColonna = (i: number) => setOrdina((o) => (!o || o.i !== i ? { i, giu: true } : o.giu ? { i, giu: false } : null));
   const testaNumeri: ReactNode[] = COLONNE.map(([nome], i) => (
-    <button key={i} onClick={() => clicColonna(i)} title="ordina"
+    <button key={i} onClick={() => clicColonna(i)} title="ordina: un clic dal più alto, due dal più basso, tre come prima"
       className={cn("font-mono hover:text-fg", ordina?.i === i && "text-accent")}>
       {nome}{ordina?.i === i ? (ordina.giu ? " ↓" : " ↑") : ""}
     </button>
@@ -241,7 +252,7 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
                 <>
                   <td className="font-mono">{s.mercato ?? "—"}</td>
                   <CelleNumeri m={s.numeri?.is ?? s.numeri?.s1} />
-                  <CelleNumeri m={s.numeri?.oos} trG={false} />
+                  <CelleNumeri m={s.numeri?.oos} trG={false} bordo />
                   <td><Verdetti s={s} /></td>
                   <td className={s.catena === "storico" ? "text-amber-300/80" : "text-fg-muted"}>{s.catena === "storico" ? "storico lab.py" : s.catena}</td>
                 </>
