@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { lab, quando, type PropSim, type RovinaSim, type Simulazione, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella, Stato, type ToniStato } from "../gex/ui";
+import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella, Stato, type ToniStato, ApriRiga } from "../gex/ui";
 
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 0 })}`;
@@ -216,7 +216,7 @@ function Elenco({ aperta, apri, modo }: { aperta: number | null; apri: (id: numb
       <Tabella testa={["#", "TITOLO", "STATO", "CHIESTA", "DURATA"]}>
         {el.map((s) => (
           <tr key={s.id} onClick={() => apri(s.id)} className={cn("cursor-pointer hover:bg-bg-elevated", s.id === aperta && "bg-bg-elevated")}>
-            <td className="font-mono">{s.id}</td><td>{s.titolo}</td>
+            <td className="font-mono"><ApriRiga aperta={s.id === aperta}>{s.id}</ApriRiga></td><td>{s.titolo}</td>
             <td><Stato tono={STATO_SIM[s.stato] ?? "attesa"} className="font-mono">{s.stato}</Stato></td>
             <td className="whitespace-nowrap text-fg-muted">{quando(s.chiesta_il)}</td>
             <td className="font-mono text-fg-muted">{s.durata_s != null ? `${s.durata_s.toFixed(0)} s` : "—"}</td>
@@ -336,7 +336,7 @@ function Funded({ f }: { f: NonNullable<NonNullable<Simulazione["risultato"]>["f
       <Tabella testa={["MICRO", "PASS EVAL", "SOGLIA", "EV", "MEDIANA", "≥1 PAYOUT", "BRUCIATI", "TUTTI I PAYOUT", "1° PAYOUT (GG)", "EV A TENTATIVO"]}>
         {f.righe.map((x, i) => (
           <tr key={x.micro.join("/")} onClick={() => setRiga(i)} className={cn("cursor-pointer", i === aperta && "bg-bg-elevated")}>
-            <td className="font-mono text-fg">{x.micro.join(" / ")}{i === f.proposta && <span className="ml-1 text-[10px] text-accent">proposta</span>}</td>
+            <td className="font-mono text-fg"><ApriRiga aperta={i === aperta}>{x.micro.join(" / ")}</ApriRiga>{i === f.proposta && <span className="ml-1 text-[10px] text-accent">proposta</span>}</td>
             <td className="text-right font-mono">{pc(x.pass_iid)}</td>
             <td className="text-right font-mono">{usd(x.migliore.soglia)}</td>
             <td className="text-right font-mono text-green-400">{usd(x.migliore.ev)}</td>

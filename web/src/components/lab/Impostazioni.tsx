@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab, quando } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella } from "../gex/ui";
+import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella, ApriRiga } from "../gex/ui";
 
 const pre = "max-h-[520px] overflow-auto rounded border border-border bg-bg p-3 font-mono text-[11px] leading-relaxed scrollbar-thin";
 const NOMI: Record<string, string> = {
@@ -108,7 +108,7 @@ export function Impostazioni({ iniziale }: { iniziale?: string }) {
             <Tabella testa={["V", "QUANDO", "CHI", "NOTA"]}>
               {[...storia.data.versioni].reverse().map((x) => (
                 <tr key={x.versione} onClick={() => setV(x.versione)} className="cursor-pointer hover:bg-bg-elevated">
-                  <td className="font-mono">{x.versione}</td><td className="whitespace-nowrap text-fg-muted">{quando(x.creata_il)}</td>
+                  <td className="font-mono"><ApriRiga>{x.versione}</ApriRiga></td><td className="whitespace-nowrap text-fg-muted">{quando(x.creata_il)}</td>
                   <td>{x.autore}</td><td className="text-fg-muted">{x.nota}</td>
                 </tr>
               ))}

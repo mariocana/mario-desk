@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { eIdea, lab, quando, type DettaglioStrategia, type Giudizio, type Numeri, type Robustezza, type Run } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella, Stato, type ToniStato } from "../gex/ui";
+import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella, Stato, type ToniStato, ApriRiga } from "../gex/ui";
 import { Equity } from "./Equity";
 import { Verdetti } from "./Strategie";
 
@@ -521,7 +521,7 @@ function Reports({ s }: { s: DettaglioStrategia }) {
       <Tabella testa={["#", "FASE", "FILE", "N", "PF", "WIN", "t", "NETTO", "MAX DD", "FONTE", ""]}>
         {s.report.map((x) => (
           <tr key={x.id} onClick={() => setId(x.id === id ? null : x.id)} className={cn("cursor-pointer hover:bg-bg-elevated", x.id === id && "bg-bg-elevated")}>
-            <td className="font-mono">{x.id}</td><td className="font-mono">{x.fase}</td>
+            <td className="font-mono"><ApriRiga aperta={x.id === id}>{x.id}</ApriRiga></td><td className="font-mono">{x.fase}</td>
             <td className="font-mono">
               {x.nome_file}
               {Object.values(s.numeri ?? {}).some((m) => m?.report_id === x.id) && <span className="text-accent"> · numeri</span>}
@@ -573,7 +573,7 @@ function Runs({ slug }: { slug: string }) {
         <Tabella testa={["#", "TIPO", "STATO", "FINESTRA", "TRADE", "RISULTATO", "CHIESTA", "DURATA"]}>
           {runs.map((r) => (
             <tr key={r.id} onClick={() => setAperta(aperta === r.id ? null : r.id)} className="cursor-pointer hover:bg-bg-elevated">
-              <td className="font-mono">{r.id}</td><td className="font-mono">{r.tipo}</td>
+              <td className="font-mono"><ApriRiga aperta={aperta === r.id}>{r.id}</ApriRiga></td><td className="font-mono">{r.tipo}</td>
               <td><Stato tono={STATO_RUN[r.stato] ?? "attesa"}>{r.stato}</Stato></td>
               <td className="whitespace-nowrap font-mono text-fg-muted">{r.dal ? `${r.dal} → ${r.al}` : "—"}</td>
               <td className="font-mono">{num(r.metriche?.trade as number, 0)}</td>
@@ -637,7 +637,7 @@ function Giudizi({ s }: { s: DettaglioStrategia }) {
           const v = x.verdetti.filter((y) => y.esito !== "sospeso").at(-1) ?? x.verdetti.at(-1);
           return (
             <tr key={x.id} onClick={() => setAperto(aperto === x.id ? null : x.id)} className="cursor-pointer hover:bg-bg-elevated">
-              <td className="font-mono">{x.id}</td><td className="font-mono">{x.fase}</td>
+              <td className="font-mono"><ApriRiga aperta={aperto === x.id}>{x.id}</ApriRiga></td><td className="font-mono">{x.fase}</td>
               <td>{statoEsito(x.esito_script)}</td>
               <td>{v ? statoEsito(v.esito) : <Stato tono="attenzione">da verbalizzare</Stato>}</td>
               <td className="font-mono">{x.via ?? "—"}</td>

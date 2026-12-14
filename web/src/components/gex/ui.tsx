@@ -106,6 +106,17 @@ export function Viste<K extends string>({ voci, attiva, onScegli, etichetta, chi
   );
 }
 
+// Nelle tabelle dove il clic sulla riga apre qualcosa: il testo della prima cella diventa un bottone, così la riga
+// si apre anche da tastiera (Tab, Invio). Il clic del bottone sale fino all'onClick della riga: niente doppioni.
+export function ApriRiga({ children, aperta, className }: { children: ReactNode; aperta?: boolean; className?: string }) {
+  return (
+    <button type="button" aria-expanded={aperta}
+      className={cn("text-left hover:text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent", className)}>
+      {children}
+    </button>
+  );
+}
+
 export function Nota({ children }: { children: ReactNode }) {
   return <p className="mt-2 text-[11px] leading-relaxed text-fg-dim">{children}</p>;
 }

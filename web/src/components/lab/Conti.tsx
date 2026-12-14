@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ESITI_CONTO, lab, quando, type Conto, type CorpoConto, type DalVivo } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato } from "../gex/ui";
+import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato, ApriRiga } from "../gex/ui";
 
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 2 })}`;
@@ -91,7 +91,7 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
             return (
               <tr key={x.id} onClick={() => setAperto(aperto === x.id ? null : x.id)}
                 className={cn("cursor-pointer hover:bg-bg-elevated", aperto === x.id && "bg-bg-elevated")}>
-                <td className="font-mono text-fg">{x.id}{c.prova && <span className="ml-1 rounded bg-bg-elevated px-1 text-[10px] text-amber-300">PROVA</span>}</td>
+                <td className="font-mono text-fg"><ApriRiga aperta={aperto === x.id}>{x.id}</ApriRiga>{c.prova && <span className="ml-1 rounded bg-bg-elevated px-1 text-[10px] text-amber-300">PROVA</span>}</td>
                 <td>{statoConto(c.esito)}</td>
                 <td><Vivo v={x.dal_vivo} mll={x.dal_vivo?.mll} /></td>
                 <td className="font-mono">{c.prop ?? c.broker ?? "—"}</td>

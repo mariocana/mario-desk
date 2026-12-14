@@ -4,7 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab, quando } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella } from "../gex/ui";
+import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, ApriRiga } from "../gex/ui";
 import { Verdetti } from "./Strategie";
 
 const f2 = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 2 }));
@@ -44,7 +44,7 @@ export function BookVista({ apri, simulatore, impostazioni }: { apri: (slug: str
             return (
               <tr key={x.slug} onClick={() => apri(x.slug)} className="cursor-pointer hover:bg-bg-elevated">
                 <td>
-                  <div className="font-mono text-fg">{s ? <>{s.versione.strategia_titolo} <span className="text-accent">· {s.versione.nome}</span></> : x.slug}</div>
+                  <ApriRiga className="font-mono text-fg">{s ? <>{s.versione.strategia_titolo} <span className="text-accent">· {s.versione.nome}</span></> : x.slug}</ApriRiga>
                   <div className="text-[11px] text-fg-muted">{x.slug}</div>
                   {x.deroga && <div className="text-[11px] text-amber-300">entrata con deroga: {x.deroga}</div>}
                 </td>

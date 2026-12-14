@@ -8,7 +8,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { eIdea, indicePasso, lab, quando, type Numeri, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Scelta, Tabella } from "../gex/ui";
+import { Avvisi, Scelta, Tabella, ApriRiga } from "../gex/ui";
 
 type Gruppo = "strategie" | "idee";
 type Vita = "vive" | "uccise";
@@ -212,13 +212,13 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
             <tr key={s.slug} onClick={() => apri(s.slug)} className="cursor-pointer hover:bg-bg-elevated">
               <td className={cn(figlia && "pl-5")}>
                 {gruppo === "idee" ? <>
-                  <div className="font-mono text-fg">{s.slug}</div>
+                  <ApriRiga className="font-mono text-fg">{s.slug}</ApriRiga>
                   <div className="text-[11px] text-fg-muted">{s.titolo}{s.madre && <span className="text-fg-dim"> · variante di {s.madre}</span>}</div>
                 </> : <>
-                  <div className="font-mono text-fg">
+                  <ApriRiga className="font-mono text-fg">
                     {figlia ? <><span className="text-fg-dim">└ </span>versione {s.versione?.nome}</>
                       : <>{s.versione?.strategia_titolo ?? s.titolo}{ordinate && versioniDi[s.versione?.strategia ?? s.slug] > 1 && <span className="text-accent"> · {s.versione?.nome}</span>}</>}
-                  </div>
+                  </ApriRiga>
                   <div className="text-[11px] text-fg-muted">
                     {s.slug}{s.versione?.grafico.timeframe && <span className="text-fg-dim"> · {s.versione.grafico.timeframe}{s.versione.grafico.sessione ? ` ${s.versione.grafico.sessione}` : ""}</span>}
                   </div>
