@@ -132,7 +132,7 @@ export function Numero(p: InputHTMLAttributes<HTMLInputElement>) {
 export function Bottone({ primo, className, ...p }: { primo?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button {...p}
-      className={cn("inline-flex min-h-10 items-center justify-center rounded px-4 font-mono text-xs tracking-wide disabled:cursor-not-allowed disabled:opacity-30",
+      className={cn("inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded px-4 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-30",
         primo ? "bg-accent text-bg hover:bg-accent-hover" : "border border-border-strong text-fg hover:bg-bg-elevated", className)} />
   );
 }

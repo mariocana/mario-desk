@@ -48,7 +48,7 @@ export function Livelli({ scelta, setScelta }: { scelta: Record<string, string>;
             <input type="checkbox" checked={bozza.alta === "1"} onChange={(e) => applica({ alta: e.target.checked ? "1" : "" })} />
             Alta volatilità ({d.distanze[1]} punti)
           </label>
-          <Bottone primo onClick={() => applica()}>AGGIORNA</Bottone>
+          <Bottone primo onClick={() => applica()}>Aggiorna</Bottone>
           {q.isFetching && <span className="pb-1 text-[11px] text-fg-dim">aggiorno…</span>}
         </div>
       </Pannello>
@@ -90,7 +90,7 @@ function CopiaDeepcharts({ riga }: { riga: string }) {
       <summary className="cursor-pointer text-xs text-fg-muted">Riga per Deepcharts</summary>
       <textarea readOnly rows={4} value={riga} className="mt-2 w-full rounded border border-border bg-bg p-2 font-mono text-[11px]" />
       <Bottone onClick={() => navigator.clipboard.writeText(riga).then(() => { setFatto(true); setTimeout(() => setFatto(false), 1500); })}>
-        {fatto ? "COPIATO" : "COPIA PER DEEPCHARTS"}
+        {fatto ? "Copiato" : "Copia per Deepcharts"}
       </Bottone>
     </details>
   );
@@ -134,8 +134,8 @@ function StrutturaPannello({ d, bozza, setBozza, applica }: {
               <Numero value={bozza[n.toLowerCase()] ?? ""} onChange={(e) => setBozza({ ...bozza, [n.toLowerCase()]: e.target.value })} />
             </Campo>
           ))}
-          <Bottone onClick={() => applica()}>RICALCOLA</Bottone>
-          <Bottone onClick={() => applica(Object.fromEntries(GAMBE.map((n) => [n.toLowerCase(), ""])))}>AZZERA</Bottone>
+          <Bottone onClick={() => applica()}>Ricalcola</Bottone>
+          <Bottone onClick={() => applica(Object.fromEntries(GAMBE.map((n) => [n.toLowerCase(), ""])))}>Azzera</Bottone>
         </div>
       </details>
     </Pannello>

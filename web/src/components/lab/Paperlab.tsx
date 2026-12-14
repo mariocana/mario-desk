@@ -40,7 +40,7 @@ export function Paperlab() {
         <span>tutto <span className="text-fg">{usd(x?.netto)}</span> su {x?.trade ?? 0} trade</span>
         <span className="ml-auto flex items-center gap-2">
           <label className="flex items-center gap-1"><input type="checkbox" checked={ritirati} onChange={(e) => setRitirati(e.target.checked)} />ritirati</label>
-          <Bottone primo disabled={evolvi.isPending} onClick={() => evolvi.mutate()}>{evolvi.isPending ? "…" : "EVOLVE"}</Bottone>
+          <Bottone primo disabled={evolvi.isPending} onClick={() => evolvi.mutate()}>{evolvi.isPending ? "…" : "Evolve"}</Bottone>
         </span>
       </div>
       <Avvisi testi={[d.isError ? (d.error as Error).message : null, evolvi.isError ? (evolvi.error as Error).message : null,
@@ -110,10 +110,10 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
             <label className="flex min-w-72 flex-1 flex-col gap-1 text-[11px] text-fg-muted">nota
               <input value={nota} onChange={(e) => setNota(e.target.value)} className={input} />
             </label>
-            <Bottone disabled={azione.isPending} onClick={() => azione.mutate(pinned ? "unpin" : "pin")}>{pinned ? "UNPIN" : "PIN"}</Bottone>
-            {!ritirato && <Bottone disabled={azione.isPending} onClick={() => azione.mutate("ritiro")}>RITIRA</Bottone>}
+            <Bottone disabled={azione.isPending} onClick={() => azione.mutate(pinned ? "unpin" : "pin")}>{pinned ? "Unpin" : "Pin"}</Bottone>
+            {!ritirato && <Bottone disabled={azione.isPending} onClick={() => azione.mutate("ritiro")}>Ritira</Bottone>}
             <Bottone primo disabled={azione.isPending || g.stato !== "CANDIDATE"} title={g.stato === "CANDIDATE" ? undefined : "si propone solo un CANDIDATE"}
-                     onClick={() => azione.mutate("proponi")}>PROPONI</Bottone>
+                     onClick={() => azione.mutate("proponi")}>Proponi</Bottone>
           </div>
           {proposta && (
             <div className="rounded border border-border p-2 text-[11px] text-fg-muted">
@@ -122,7 +122,7 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
                 il suo s1 si sovrappone ai giorni del paper. Collegandola, i genomi provati entrano nel k della sua famiglia.</p>
               <div className="mt-2 flex items-end gap-2">
                 <label className="flex flex-col gap-1">slug dell'idea<input value={slug} onChange={(e) => setSlug(e.target.value)} className={cn(input, "w-64")} /></label>
-                <Bottone disabled={!slug.trim() || collega.isPending} onClick={() => collega.mutate()}>COLLEGA</Bottone>
+                <Bottone disabled={!slug.trim() || collega.isPending} onClick={() => collega.mutate()}>Collega</Bottone>
               </div>
             </div>
           )}

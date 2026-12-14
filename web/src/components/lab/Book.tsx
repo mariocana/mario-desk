@@ -62,8 +62,8 @@ export function BookVista({ apri, simulatore, impostazioni }: { apri: (slug: str
           })}
         </Tabella>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Bottone primo disabled={simula.isPending} onClick={() => simula.mutate()}>SIMULA IL BOOK</Bottone>
-          <Bottone onClick={impostazioni}>IL BOOK IN IMPOSTAZIONI (VERSIONI, JSON)</Bottone>
+          <Bottone primo disabled={simula.isPending} onClick={() => simula.mutate()}>Simula il book</Bottone>
+          <Bottone onClick={impostazioni}>Il book in Impostazioni (versioni, JSON)</Bottone>
           <Nota>La simulazione usa l'OOS rappresentativo di ogni versione, con questi micro, sulla prop del book.</Nota>
         </div>
       </Pannello>

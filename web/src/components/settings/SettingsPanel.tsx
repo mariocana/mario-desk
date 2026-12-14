@@ -27,7 +27,7 @@ function ExportDatabase() {
           <div className="flex flex-wrap items-center gap-3">
             {d.montata ? (
               <Bottone primo onClick={() => m.mutate()} disabled={m.isPending}>
-                {m.isPending ? "ESPORTO…" : "ESPORTA ORA"}
+                {m.isPending ? "Esporto…" : "Esporta ora"}
               </Bottone>
             ) : (
               <a href={lab.dbExportScarica} className="rounded bg-accent px-3 py-1 font-mono text-[11px] tracking-wide text-bg hover:bg-accent-hover">

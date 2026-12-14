@@ -69,7 +69,7 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
       <h2 className="flex items-center gap-2 font-mono text-xs tracking-wide text-fg-muted">
         CONTI {dest === "prop" ? "PROP" : "LIVE"}
         <span className="text-fg-dim">· dal Lab (prima multicharts/live/conti.csv); il saldo dal vivo arriverà da MultiCharts sul VPS</span>
-        <Bottone className="ml-auto" onClick={() => setNuovo(!nuovo)}>{nuovo ? "ANNULLA" : "APRI UN CONTO"}</Bottone>
+        <Bottone className="ml-auto" onClick={() => setNuovo(!nuovo)}>{nuovo ? "Annulla" : "Apri un conto"}</Bottone>
       </h2>
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
       <StatoSentinella />
@@ -179,7 +179,7 @@ function NuovoConto({ dest, fatto }: { dest: "prop" | "live"; fatto: (id: string
       </div>
       <Nota>{dalBook ? `Le versioni e i micro vengono dal book v${bk.data!.versione}: il conto lo ricorda.` : "Versioni scritte a mano: il conto non è legato a una versione del book."}</Nota>
       <div className="mt-2 flex items-center gap-2">
-        <Bottone primo disabled={!nota.trim() || !s.trim() || m.isPending} onClick={() => m.mutate()}>APRI</Bottone>
+        <Bottone primo disabled={!nota.trim() || !s.trim() || m.isPending} onClick={() => m.mutate()}>Apri</Bottone>
         <Avvisi testi={[m.isError ? (m.error as Error).message : null]} />
       </div>
     </Pannello>
@@ -211,7 +211,7 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
             .filter(([, v]) => v).map(([l, v]) => (
               <div key={l} className="flex gap-3"><span className="w-36 shrink-0 text-fg-muted">{l}</span><span className="font-mono text-fg">{v}</span></div>
             ))}
-          <div className="pt-2"><Bottone onClick={() => setModifica(!modifica)}>{modifica ? "ANNULLA" : "AGGIORNA (VERSIONE NUOVA)"}</Bottone></div>
+          <div className="pt-2"><Bottone onClick={() => setModifica(!modifica)}>{modifica ? "Annulla" : "Aggiorna (versione nuova)"}</Bottone></div>
           {modifica && <Aggiorna c={c} fatto={() => setModifica(false)} />}
           <AvvisiConto id={c.id} />
           <TradeReali id={c.id} />
@@ -287,7 +287,7 @@ function Aggiorna({ c, fatto }: { c: Conto; fatto: () => void }) {
         <input value={nota} onChange={(e) => setNota(e.target.value)} className={input} />
       </label>
       <div className="flex items-center gap-2">
-        <Bottone primo disabled={!nota.trim() || m.isPending} onClick={() => m.mutate()}>SALVA v{c.versione.n + 1}</Bottone>
+        <Bottone primo disabled={!nota.trim() || m.isPending} onClick={() => m.mutate()}>Salva v{c.versione.n + 1}</Bottone>
         <Avvisi testi={[m.isError ? (m.error as Error).message : null]} />
       </div>
     </div>

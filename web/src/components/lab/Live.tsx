@@ -44,7 +44,7 @@ export function LiveVista({ apri, impostazioni }: { apri: (slug: string) => void
         )}
         <Nota>La size piena è quella decisa; in uso c'è la frazione dello scalino (verifica_live). Gli scalini salgono a mano, una versione nuova del portafoglio, dopo i trade per scalino: il forward si misura quando ci sono i conti (fase 2). Lo spegnimento viene dagli stati del dal vivo (fase 3).</Nota>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Bottone onClick={impostazioni}>VERIFICA_LIVE (IMPOSTAZIONI)</Bottone>
+          <Bottone onClick={impostazioni}>verifica_live in Impostazioni</Bottone>
           {vl.data && <span className="text-[11px] text-fg-dim">v{vl.data.versione}{bozza ? " (bozza)" : ""} · {vl.data.autore} · {quando(vl.data.creata_il)} · {vl.data.nota}</span>}
         </div>
       </Pannello>

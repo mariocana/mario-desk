@@ -18,7 +18,7 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <Bottone onClick={indietro}>← STRATEGIE</Bottone>
+        <Bottone onClick={indietro}>← Strategie</Bottone>
         <h2 className="font-mono text-sm text-fg">
           {s ? <>{s.versione.strategia_titolo} <span className="text-accent">· versione {s.versione.nome}</span> <span className="text-fg-dim">({slug})</span></> : slug}
         </h2>
@@ -114,7 +114,7 @@ function VersioneVista({ s, apri }: { s: DettaglioStrategia; apri: (slug: string
             {x.nome}
           </button>
         ))}
-        {!modifica && <Bottone className="ml-auto" onClick={inizia}>MODIFICA NOME E GRAFICO</Bottone>}
+        {!modifica && <Bottone className="ml-auto" onClick={inizia}>Modifica nome e grafico</Bottone>}
       </div>
       {modifica ? (
         <div className="mb-3 space-y-2">
@@ -123,8 +123,8 @@ function VersioneVista({ s, apri }: { s: DettaglioStrategia; apri: (slug: string
             <Campo etichetta="sessione del grafico"><input value={f.sessione} onChange={(e) => setF({ ...f, sessione: e.target.value })} placeholder="RTH, Globex, 24/7" className={cn(campo, "w-56")} /></Campo>
             <Campo etichetta="fuso del grafico"><input value={f.fuso} onChange={(e) => setF({ ...f, fuso: e.target.value })} placeholder="Exchange (CT)" className={cn(campo, "w-56")} /></Campo>
             <Campo etichetta="nota"><input value={f.nota} onChange={(e) => setF({ ...f, nota: e.target.value })} className={cn(campo, "w-64")} /></Campo>
-            <Bottone primo disabled={salva.isPending} onClick={() => salva.mutate()}>SALVA</Bottone>
-            <Bottone onClick={() => setModifica(false)}>ANNULLA</Bottone>
+            <Bottone primo disabled={salva.isPending} onClick={() => salva.mutate()}>Salva</Bottone>
+            <Bottone onClick={() => setModifica(false)}>Annulla</Bottone>
           </div>
           <Avvisi testi={[salva.isError ? (salva.error as Error).message : null]} />
         </div>
@@ -605,7 +605,7 @@ function Runs({ slug }: { slug: string }) {
           if (tipo === "oos" && !confirm("L'OOS si gira una volta sola. Procedo?")) return;
           nuova.mutate();
         }}>
-          {nuova.isPending ? "…" : "CHIEDI LA RUN"}
+          {nuova.isPending ? "…" : "Chiedi la run"}
         </Bottone>
       </div>
       <Avvisi testi={[nuova.isError ? (nuova.error as Error).message : null, q.isError ? (q.error as Error).message : null]} />
@@ -696,7 +696,7 @@ function GiudizioAperto({ g }: { g: Giudizio }) {
           <Campo etichetta="nota">
             <input value={nota} onChange={(e) => setNota(e.target.value)} className="w-96 rounded border border-border bg-bg px-2 py-1 text-xs focus:border-accent focus:outline-none" />
           </Campo>
-          <Bottone primo disabled={verb.isPending} onClick={() => verb.mutate()}>SCRIVI IL VERBALE</Bottone>
+          <Bottone primo disabled={verb.isPending} onClick={() => verb.mutate()}>Scrivi il verbale</Bottone>
         </div>
       )}
       <Avvisi testi={[verb.isError ? (verb.error as Error).message : null]} />

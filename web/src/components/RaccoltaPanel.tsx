@@ -37,7 +37,7 @@ function OrarioCella({ l, acceso }: { l: Lavoro; acceso: boolean }) {
   const fuori = !o.automatico || !acceso;
 
   return (
-    <div onClick={(e) => e.stopPropagation()} className="cursor-default">
+    <div>
       <label className="flex items-center gap-1.5 font-mono text-[11px]">
         <input type="checkbox" checked={o.automatico} onChange={(e) => cambia({ ...o, automatico: e.target.checked })}
                className="accent-accent" />
@@ -45,18 +45,18 @@ function OrarioCella({ l, acceso }: { l: Lavoro; acceso: boolean }) {
           {!o.automatico ? "a mano" : acceso ? "automatico" : "automatico (qui no)"}
         </span>
       </label>
-      <div className={cn("mt-1 flex items-center gap-0.5", fuori && "opacity-50")}>
+      <div role="group" aria-label="Giorni" className={cn("mt-1.5 flex flex-wrap items-center gap-1", fuori && "opacity-50")}>
         {GIORNI.map((g, d) => (
-          <button key={g} type="button" title={g} onClick={() => giorno(d)}
-                  className={cn("h-4 w-4 rounded-sm font-mono text-[9px] leading-4",
-                                o.giorni.includes(d) ? "bg-accent text-bg" : "border border-border text-fg-dim hover:bg-bg-elevated")}>
-            {g[0].toUpperCase()}
+          <button key={g} type="button" onClick={() => giorno(d)} aria-pressed={o.giorni.includes(d)}
+                  className={cn("h-10 w-10 rounded font-mono text-[11px]",
+                                o.giorni.includes(d) ? "bg-accent text-bg" : "border border-border-strong text-fg-muted hover:bg-bg-elevated")}>
+            {g}
           </button>
         ))}
         <input type="time" value={o.ora} onChange={(e) => setO({ ...o, ora: e.target.value })}
                onBlur={() => { if (o.ora && o.ora !== l.orario.ora) salva.mutate(o); }}
                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-               className="ml-1 rounded border border-border bg-bg-panel px-1 font-mono text-[11px] text-fg" />
+               aria-label="Ora" className="ml-1 h-10 rounded border border-border-strong bg-bg-panel px-2 font-mono text-xs text-fg" />
       </div>
       {errore && <div className="mt-1 max-w-[200px] text-[10px] text-red-400">{errore}</div>}
     </div>
@@ -187,31 +187,34 @@ function SchedaFonte({ l, aperta, pianificatore, occupato, onApri, onAvvia, mult
   const cambiati = l.campi.filter((c) => c.cambiato).length;
   return (
     <div className={cn("rounded border border-border", aperta ? "bg-bg-elevated" : "bg-bg-panel")}>
-      <div onClick={onApri} className="flex cursor-pointer items-start gap-3 px-3 py-2 hover:bg-bg-elevated">
-        {aperta ? <ChevronDown className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg-dim" /> : <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg-dim" />}
-        <div className="min-w-0 flex-1">
-          <div className="text-xs font-medium text-fg">{l.nome}</div>
-          <div className="mt-0.5 flex flex-wrap gap-x-3 font-mono text-[10px] text-fg-dim">
+      <div className="flex items-center gap-3 px-3 py-2">
+        <button type="button" onClick={onApri} aria-expanded={aperta}
+                className="-m-1 flex min-w-0 flex-1 items-start gap-3 rounded p-1 text-left hover:bg-bg-elevated">
+        {aperta ? <ChevronDown aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg-dim" /> : <ChevronRight aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg-dim" />}
+        <span className="block min-w-0 flex-1">
+          <span className="block text-[13px] font-medium text-fg">{l.nome}</span>
+          <span className="mt-0.5 flex flex-wrap gap-x-3 font-mono text-[11px] text-fg-dim">
             <span>{l.orario.automatico ? `automatico ${l.orario.ora}` : "a mano"}</span>
             {cambiati > 0 && <span className="text-accent">{cambiati} {cambiati === 1 ? "impostazione cambiata" : "impostazioni cambiate"}</span>}
-            {manca.length > 0 && <span className="text-amber-400">manca {manca.map((k) => k.nome).join(", ")}</span>}
-          </div>
-        </div>
-        <div className="whitespace-nowrap text-right font-mono text-[11px]">
+            {manca.length > 0 && <Stato tono="attenzione">manca {manca.map((k) => k.nome).join(", ")}</Stato>}
+          </span>
+        </span>
+        </button>
+        <div className="whitespace-nowrap text-right font-mono text-xs">
           <Stato tono={tonoEsito(esito)}>{esito}</Stato>
-          <div className="text-[10px] text-fg-dim">{quando(l.ultimo?.avviato)}{l.ultimo ? ` · ${l.ultimo.secondi}s` : ""}</div>
+          <div className="text-[11px] text-fg-dim">{quando(l.ultimo?.avviato)}{l.ultimo ? ` · ${l.ultimo.secondi}s` : ""}</div>
         </div>
-        <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center">
           {l.modi.length > 0 && (
-            <select value={modo} onChange={(e) => setModo(e.target.value)}
-                    className="mr-2 rounded border border-border bg-bg-panel px-1 py-1 font-mono text-[11px]">
+            <select value={modo} onChange={(e) => setModo(e.target.value)} aria-label="Modo"
+                    className="mr-2 h-10 rounded border border-border-strong bg-bg-panel px-1.5 font-mono text-xs">
               {l.modi.map((m) => <option key={m} value={m}>{MODI[m] ?? m}</option>)}
             </select>
           )}
           <button disabled={occupato || manca.length > 0} onClick={() => onAvvia(l.modi.length ? modo : undefined)}
                   title={manca.length ? `mancano ${manca.map((k) => k.nome).join(", ")}` : occupato ? "sta girando un altro lavoro" : ""}
-                  className="inline-flex items-center gap-1 rounded bg-accent px-2 py-1 font-mono text-[11px] text-bg hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-30">
-            <Play className="h-3 w-3" /> AVVIA
+                  className="inline-flex h-10 items-center gap-1.5 rounded border border-border-strong px-3 font-mono text-xs text-fg hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-30">
+            <Play aria-hidden className="h-3 w-3" /> AVVIA
           </button>
         </div>
       </div>

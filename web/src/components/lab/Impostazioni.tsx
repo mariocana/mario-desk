@@ -61,7 +61,7 @@ export function Impostazioni({ iniziale }: { iniziale?: string }) {
                 {(storia.data?.versioni ?? []).map((x) => <option key={x.versione} value={x.versione}>v{x.versione} · {quando(x.creata_il)}</option>)}
               </Scelta>
               {!modifica && cur.data.versione === ultima && !superata && (
-                <Bottone primo onClick={() => { setTesto(JSON.stringify(cur.data!.corpo, null, 2)); setModifica(true); }}>MODIFICA</Bottone>
+                <Bottone primo onClick={() => { setTesto(JSON.stringify(cur.data!.corpo, null, 2)); setModifica(true); }}>Modifica</Bottone>
               )}
             </div>
             {superata && <Nota>Superata dalla pipeline generale (30/11/2026): le soglie nuove stanno in {superata}. Resta per la storia: i report e i giudizi di prima puntano qui.</Nota>}
@@ -75,9 +75,9 @@ export function Impostazioni({ iniziale }: { iniziale?: string }) {
                     <input value={nota} onChange={(e) => setNota(e.target.value)} className="w-[28rem] rounded border border-border bg-bg px-2 py-1 text-xs focus:border-accent focus:outline-none" />
                   </Campo>
                   <Bottone primo disabled={!!jsonErr || !nota.trim() || salva.isPending} onClick={() => salva.mutate()}>
-                    SALVA LA V{(ultima ?? 0) + 1}
+                    Salva la v{(ultima ?? 0) + 1}
                   </Bottone>
-                  <Bottone onClick={() => setModifica(false)}>ANNULLA</Bottone>
+                  <Bottone onClick={() => setModifica(false)}>Annulla</Bottone>
                 </div>
                 <Avvisi testi={[jsonErr, salva.isError ? (salva.error as Error).message : null]} />
                 <Nota>Vale per quello che viene giudicato da ora: le idee e i verdetti di prima restano con la versione del loro giorno.</Nota>

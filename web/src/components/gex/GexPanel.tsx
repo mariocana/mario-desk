@@ -54,7 +54,7 @@ export function GexPanel() {
           </div>
           {s && (
             <Bottone primo disabled={scatta.isPending} onClick={() => scatta.mutate()}>
-              {scatta.isPending ? "SCATTO…" : "SCATTA ORA"}
+              {scatta.isPending ? "Scatto…" : "Scatta ora"}
             </Bottone>
           )}
         </header>

@@ -132,8 +132,8 @@ export function Versioni({ apri, dest }: { apri: (slug: string) => void; dest: "
 }
 
 const TITOLO: Record<Azione["tipo"], string> = {
-  prova: "PROVA D'INGRESSO", metti: "METTI NEL BOOK", togli: "TOGLI DAL BOOK", escludi: "ESCLUDI",
-  riammetti: "RIAMMETTI",
+  prova: "PROVA D'INGRESSO", metti: "Metti nel book", togli: "TOGLI DAL BOOK", escludi: "Escludi",
+  riammetti: "Riammetti",
 };
 
 function Bottoni({ v, dest, prova, scegli }: { v: VoceDest; dest: string; prova: boolean; scegli: (t: Azione["tipo"]) => void }) {
@@ -141,27 +141,27 @@ function Bottoni({ v, dest, prova, scegli }: { v: VoceDest; dest: string; prova:
   if (dest === "live" && !prova && v.stato !== "attiva") {     // verifica_live bozza: solo escludere e riammettere
     return (
       <span className="flex justify-end gap-1">
-        {v.stato === "esclusa" ? b("riammetti", "RIAMMETTI") : <>
-          <Bottone disabled title="verifica_live è una bozza">PROVA</Bottone>
-          {b("escludi", "ESCLUDI")}</>}
+        {v.stato === "esclusa" ? b("riammetti", "Riammetti") : <>
+          <Bottone disabled title="verifica_live è una bozza">Prova</Bottone>
+          {b("escludi", "Escludi")}</>}
       </span>
     );
   }
   if (dest === "live") {
     switch (v.stato) {
-      case "attiva": return <span className="flex justify-end gap-1">{b("togli", "TOGLI")}</span>;
-      case "esclusa": return <span className="flex justify-end gap-1">{b("riammetti", "RIAMMETTI")}</span>;
-      case "pronta": return <span className="flex justify-end gap-1">{b("metti", "METTI NEL PORTAFOGLIO", true)}{b("escludi", "ESCLUDI")}</span>;
-      case "non entra": return <span className="flex justify-end gap-1">{b("metti", "CON DEROGA")}{b("escludi", "ESCLUDI")}</span>;
-      default: return <span className="flex justify-end gap-1">{b("prova", "PROVA", true)}{b("metti", "CON DEROGA")}{b("escludi", "ESCLUDI")}</span>;
+      case "attiva": return <span className="flex justify-end gap-1">{b("togli", "Togli")}</span>;
+      case "esclusa": return <span className="flex justify-end gap-1">{b("riammetti", "Riammetti")}</span>;
+      case "pronta": return <span className="flex justify-end gap-1">{b("metti", "Metti nel portafoglio", true)}{b("escludi", "Escludi")}</span>;
+      case "non entra": return <span className="flex justify-end gap-1">{b("metti", "Con deroga")}{b("escludi", "Escludi")}</span>;
+      default: return <span className="flex justify-end gap-1">{b("prova", "Prova", true)}{b("metti", "Con deroga")}{b("escludi", "Escludi")}</span>;
     }
   }
   switch (v.stato) {
-    case "attiva": return <span className="flex justify-end gap-1">{b("togli", "TOGLI")}</span>;
-    case "esclusa": return <span className="flex justify-end gap-1">{b("riammetti", "RIAMMETTI")}</span>;
-    case "pronta": return <span className="flex justify-end gap-1">{b("metti", "METTI NEL BOOK", true)}{b("escludi", "ESCLUDI")}</span>;
-    case "non entra": return <span className="flex justify-end gap-1">{b("metti", "CON DEROGA")}{b("escludi", "ESCLUDI")}</span>;
-    default: return <span className="flex justify-end gap-1">{b("prova", "PROVA", true)}{b("metti", "CON DEROGA")}{b("escludi", "ESCLUDI")}</span>;
+    case "attiva": return <span className="flex justify-end gap-1">{b("togli", "Togli")}</span>;
+    case "esclusa": return <span className="flex justify-end gap-1">{b("riammetti", "Riammetti")}</span>;
+    case "pronta": return <span className="flex justify-end gap-1">{b("metti", "Metti nel book", true)}{b("escludi", "Escludi")}</span>;
+    case "non entra": return <span className="flex justify-end gap-1">{b("metti", "Con deroga")}{b("escludi", "Escludi")}</span>;
+    default: return <span className="flex justify-end gap-1">{b("prova", "Prova", true)}{b("metti", "Con deroga")}{b("escludi", "Escludi")}</span>;
   }
 }
 
@@ -238,9 +238,9 @@ function Modulo({ azione, voce, dest, book: libro, bookVersione, portafoglio, ch
           </label>
         )}
         <Bottone primo disabled={!pronto || m.isPending} onClick={() => m.mutate()}>
-          {m.isPending ? (azione.tipo === "prova" ? "PROVA IN CORSO…" : "…") : "CONFERMA"}
+          {m.isPending ? (azione.tipo === "prova" ? "Prova in corso…" : "…") : "Conferma"}
         </Bottone>
-        <Bottone onClick={chiudi} disabled={m.isPending}>ANNULLA</Bottone>
+        <Bottone onClick={chiudi} disabled={m.isPending}>Annulla</Bottone>
       </div>
       <Avvisi testi={[m.isError ? (m.error as Error).message : null]} />
     </div>

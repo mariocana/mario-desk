@@ -137,7 +137,7 @@ function Lettore({ live: liveRaw, barre: barreRaw, dr }: { live: LiveReplay[]; b
     <>
       <Pannello>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Bottone primo onClick={() => { if (T >= B - 1) setT(A); setPlay(!play); }}>{play ? "PAUSA" : "PLAY"}</Bottone>
+          <Bottone primo onClick={() => { if (T >= B - 1) setT(A); setPlay(!play); }}>{play ? "Pausa" : "Play"}</Bottone>
           {[-5, -1, 1, 5].map((x) => <Bottone key={x} onClick={() => vai(t + x)}>{x > 0 ? `+${x}` : `−${-x}`}</Bottone>)}
           <Scelta value={vel} onChange={(e) => setVel(+e.target.value)}>
             {[1, 5, 10, 30, 60, 120].map((v) => <option key={v} value={v}>{v}x{v === 1 ? " (1 minuto al minuto)" : v === 60 ? " (1 minuto al secondo)" : ""}</option>)}

@@ -188,7 +188,7 @@ function Modulo({ onFatta, modo }: { onFatta: (id: number) => void; modo: Modo }
               </Scelta>
             )}
             <input value={titolo} onChange={(e) => setTitolo(e.target.value)} placeholder="titolo (facoltativo)" className={cn(input, "w-56")} />
-            <Bottone primo disabled={!scelti.length || (!personale && !props.length) || m.isPending} onClick={() => m.mutate()}>SIMULA</Bottone>
+            <Bottone primo disabled={!scelti.length || (!personale && !props.length) || m.isPending} onClick={() => m.mutate()}>Simula</Bottone>
           </div>
           <Avvisi testi={[m.isError ? (m.error as Error).message : null]} />
           {personale
