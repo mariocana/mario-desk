@@ -65,8 +65,7 @@ export function LabPanel() {
         {vista.v === "prop" && <PropVista apri={(slug) => vai({ v: "strategia", slug })}
                                           impostazioni={() => vai({ v: "impostazioni", tipo: "book" })} />}
         {vista.v === "paperlab" && <Paperlab />}
-        {vista.v === "live" && <LiveVista apri={(slug) => vai({ v: "strategia", slug })}
-                                          impostazioni={() => vai({ v: "impostazioni", tipo: "verifica_live" })} />}
+        {vista.v === "live" && <LiveVista apri={(slug) => vai({ v: "strategia", slug })} />}
         {vista.v === "impostazioni" && <Impostazioni key={vista.tipo ?? ""} iniziale={vista.tipo} />}
         {vista.v === "integrita" && <Integrita />}
       </div>

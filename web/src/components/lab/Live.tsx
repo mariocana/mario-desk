@@ -3,12 +3,12 @@
 // vigore quando verifica_live non è una bozza; finché lo è si può solo escludere o riammettere.
 import { useQuery } from "@tanstack/react-query";
 import { lab, quando } from "@/lib/lab";
-import { Apribile, Bottone, Nota, Pannello, Spiegazione, Stato, Tabella, TitoloSezione } from "../gex/ui";
+import { Apribile, Nota, Pannello, Spiegazione, Stato, Tabella, TitoloSezione } from "../gex/ui";
 import { Riquadri, Riquadro, Versioni } from "./Prop";
 import { Conti } from "./Conti";
 import { Simulatore } from "./Simulatore";
 
-export function LiveVista({ apri, impostazioni }: { apri: (slug: string) => void; impostazioni: () => void }) {
+export function LiveVista({ apri }: { apri: (slug: string) => void }) {
   const vl = useQuery({ queryKey: ["lab-imp", "verifica_live", undefined], queryFn: () => lab.impostazione("verifica_live") });
   const pf = useQuery({ queryKey: ["lab-imp", "portafoglio_live", undefined], queryFn: () => lab.portafoglio(), retry: false });
   const corpo = (vl.data?.corpo ?? {}) as { bozza?: boolean; scalini?: { frazioni?: number[] } };
@@ -36,7 +36,7 @@ export function LiveVista({ apri, impostazioni }: { apri: (slug: string) => void
       <div id="live-versioni" className="scroll-mt-4"><Versioni apri={apri} dest="live" /></div>
       <div id="live-portafoglio" className="scroll-mt-4">
       <section className="space-y-3">
-      <TitoloSezione azioni={<Bottone onClick={impostazioni}>verifica_live in Impostazioni</Bottone>}>Portafoglio</TitoloSezione>
+      <TitoloSezione>Portafoglio</TitoloSezione>
       <Pannello>
         {pf.data ? (
           <>
