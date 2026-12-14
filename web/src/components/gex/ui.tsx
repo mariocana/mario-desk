@@ -136,10 +136,10 @@ export function apriSezione(id: string) {
   requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }));
 }
 
-export function Apribile({ id, titolo, riassunto, azioni, children }: {
-  id: string; titolo: string; riassunto?: ReactNode; azioni?: ReactNode; children: ReactNode;
+export function Apribile({ id, titolo, riassunto, azioni, iniziale = false, children }: {
+  id: string; titolo: string; riassunto?: ReactNode; azioni?: ReactNode; iniziale?: boolean; children: ReactNode;
 }) {
-  const [aperta, setAperta] = useState(false);
+  const [aperta, setAperta] = useState(iniziale);
   useEffect(() => {
     const h = (e: Event) => { if ((e as CustomEvent<string>).detail === id) setAperta(true); };
     window.addEventListener(EVENTO_APRI, h);

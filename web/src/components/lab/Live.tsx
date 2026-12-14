@@ -1,11 +1,10 @@
 // Il tab Live (02/12/2026): le versioni con il loro stato per il live (lab/ingressi.py, indipendente dalla prop),
-// il portafoglio live (fase 7, 09/12/2026) e i conti live. La prova d'ingresso live si fa contro il portafoglio in
+// il portafoglio live (fase 7, 09/12/2026); i conti live stanno nella Home. La prova d'ingresso live si fa contro il portafoglio in
 // vigore quando verifica_live non è una bozza; finché lo è si può solo escludere o riammettere.
 import { useQuery } from "@tanstack/react-query";
 import { lab, quando } from "@/lib/lab";
 import { Apribile, Nota, Pannello, Spiegazione, Stato, Tabella, TitoloSezione } from "../gex/ui";
 import { Riquadri, Riquadro, Versioni } from "./Prop";
-import { Conti } from "./Conti";
 import { Simulatore } from "./Simulatore";
 
 export function LiveVista({ apri }: { apri: (slug: string) => void }) {
@@ -15,7 +14,6 @@ export function LiveVista({ apri }: { apri: (slug: string) => void }) {
   const bozza = corpo.bozza !== false;
   const frazioni = corpo.scalini?.frazioni ?? [];
   const d = useQuery({ queryKey: ["lab-dest", "live"], queryFn: () => lab.destinazione("live"), refetchInterval: 60_000 });
-  const c = useQuery({ queryKey: ["lab-conti", "live"], queryFn: () => lab.conti("live") });
   const ver = (d.data?.versioni ?? []).reduce<Record<string, number>>((m, v) => ({ ...m, [v.stato]: (m[v.stato] ?? 0) + 1 }), {});
   const p = pf.data?.corpo;
   return (
@@ -29,8 +27,6 @@ export function LiveVista({ apri }: { apri: (slug: string) => void }) {
             sotto={bozza ? "bozza: la prova d'ingresso live non si fa" : "in vigore: la prova d'ingresso si fa"} evidenza={!!vl.data && bozza} />
           <Riquadro id="live-versioni" titolo="Versioni per il live" valore={`${ver["pronta"] ?? 0} pronte`}
             sotto={`${ver["da provare"] ?? 0} da provare · ${ver["esclusa"] ?? 0} escluse`} />
-          <Riquadro id="live-conti" titolo="Conti live" valore={c.data ? `${c.data.totali.aperti} aperti` : "—"}
-            sotto={c.data ? `${c.data.totali.conti} in tutto` : ""} />
         </Riquadri>
       </header>
       <div id="live-versioni" className="scroll-mt-4"><Versioni apri={apri} dest="live" /></div>
@@ -69,7 +65,6 @@ export function LiveVista({ apri }: { apri: (slug: string) => void }) {
       <Apribile id="live-personale" titolo="Conto personale">
         <Simulatore modo="personale" />
       </Apribile>
-      <Conti dest="live" id="live-conti" />
     </div>
   );
 }

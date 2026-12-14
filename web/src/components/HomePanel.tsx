@@ -1,17 +1,21 @@
-// Oggi: la pagina d'apertura del desk. Mette insieme quello che le altre schede sanno già, senza API nuove:
-// cosa c'è da guardare (servizi in errore, avvisi e critiche dal vivo, CANDIDATE del Paperlab, strategie ferme,
-// catene del Lab rotte), lo stato dei servizi e gli scatti GEX di oggi. Ogni voce porta alla scheda che la riguarda.
+// Home: la pagina d'apertura del desk. Mette insieme quello che le altre schede sanno già, senza API nuove:
+// cosa c'è da guardare (servizi in errore, avvisi e critiche dal vivo, conti vicini al MLL o da confermare,
+// CANDIDATE del Paperlab, strategie ferme, catene del Lab rotte), i conti prop e live, lo stato dei servizi e gli
+// scatti GEX di oggi. Ogni voce porta alla scheda o alla sezione che la riguarda.
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { gex, oraRoma } from "@/lib/gex";
 import { lab } from "@/lib/lab";
 import { useSpie, type Esito } from "./Spie";
-import { Stato, type ToniStato } from "./gex/ui";
+import { apriSezione, Stato, type ToniStato } from "./gex/ui";
+import { Conti, StatoSentinella } from "./lab/Conti";
 
+const vaiA = "inline-flex h-10 items-center rounded border border-border-strong px-3 text-[13px] font-medium text-fg hover:border-accent hover:text-accent";
 const TONO_SPIA: Record<Esito["stato"], ToniStato> = { ok: "ok", ko: "problema", giu: "attenzione", attesa: "attesa" };
 const TONO_SLOT: Record<string, ToniStato> = { ok: "ok", errore: "problema", saltato: "problema", "in attesa": "attesa", weekend: "fuori" };
 
-type Voce = { tono: ToniStato; testo: ReactNode; dove: string; link: string };
+// link: un'altra scheda (#lab/prop); sezione: una sezione di questa pagina (i conti)
+type Voce = { tono: ToniStato; testo: ReactNode; dove: string; link?: string; sezione?: string };
 
 function Riquadro({ titolo, children }: { titolo: string; children: ReactNode }) {
   return (
@@ -22,13 +26,15 @@ function Riquadro({ titolo, children }: { titolo: string; children: ReactNode })
   );
 }
 
-export function OggiPanel() {
+export function HomePanel() {
   const spie = useSpie();
   const g = useQuery({ queryKey: ["gex-stato"], queryFn: gex.stato, refetchInterval: 60_000, retry: 1 });
   const ver = useQuery({ queryKey: ["lab-verifica"], queryFn: lab.verifica, refetchInterval: 300_000, retry: 1 });
   const vivo = useQuery({ queryKey: ["lab-dal-vivo", "prop"], queryFn: () => lab.dalVivo("prop"), refetchInterval: 60_000, retry: 1 });
   const pl = useQuery({ queryKey: ["lab-paperlab", false], queryFn: () => lab.paperlab(false), refetchInterval: 60_000, retry: 1 });
   const st = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie, retry: 1 });
+  const cp = useQuery({ queryKey: ["lab-conti", "prop"], queryFn: () => lab.conti("prop"), retry: 1 });
+  const cl = useQuery({ queryKey: ["lab-conti", "live"], queryFn: () => lab.conti("live"), retry: 1 });
 
   const voci: Voce[] = [];
   const nomi = { gex: "GEX", raccolta: "Raccolta", bridge: "Bridge" } as const;
@@ -50,6 +56,19 @@ export function OggiPanel() {
       voci.push({ tono: "attenzione", testo: <>Ferma, <span className="font-mono">{s.slug}</span>: la replica in MultiCharts di {s.ferma.join(", ")} non regge.</>,
                   dove: "Strategia", link: `#lab/s/${encodeURIComponent(s.slug)}` });
   }
+  // i conti: un fail da confermare chiede una decisione; il MLL sotto un quarto della distanza piena è un pericolo
+  ([["prop", cp.data], ["live", cl.data]] as const).forEach(([dest, d]) => {
+    for (const x of d?.conti ?? []) {
+      const c = x.versione.corpo;
+      const v = x.dal_vivo;
+      const sezione = `home-conti-${dest}`;
+      if (c.esito === "fail da confermare")
+        voci.push({ tono: "attenzione", testo: <>Conto <span className="font-mono">{x.id}</span>: fail da confermare.</>, dove: `Conti ${dest}`, sezione });
+      else if ((c.esito === "aperto" || c.esito === "funded") && v?.distanza != null && v.mll && v.distanza / v.mll < 0.25)
+        voci.push({ tono: v.distanza <= 0 ? "problema" : "attenzione",
+                    testo: <>Conto <span className="font-mono">{x.id}</span>: il MLL è a ${Math.round(v.distanza).toLocaleString("it-IT")}.</>, dove: `Conti ${dest}`, sezione });
+    }
+  });
   const candidati = (pl.data?.genomi ?? []).filter((x) => x.stato === "CANDIDATE" && !x.proposta);
   if (candidati.length)
     voci.push({ tono: "ok", testo: <>{candidati.length} {candidati.length === 1 ? "genoma CANDIDATE" : "genomi CANDIDATE"} da proporre nel Paperlab
@@ -58,7 +77,7 @@ export function OggiPanel() {
   const ordine: ToniStato[] = ["problema", "attenzione", "ok", "attesa", "fuori"];
   voci.sort((a, b) => ordine.indexOf(a.tono) - ordine.indexOf(b.tono));
 
-  const caricando = [g, ver, vivo, pl, st].some((q) => q.isLoading);
+  const caricando = [g, ver, vivo, pl, st, cp, cl].some((q) => q.isLoading);
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
   const servizi: [string, Esito, string][] = [
     ["GEX · feed CBOE", spie.gex, "#gex"], ["Raccolta · datalake", spie.raccolta, "#raccolta"], ["Bridge · VPS e barre", spie.bridge, "#raccolta"],
@@ -68,7 +87,7 @@ export function OggiPanel() {
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[1180px] space-y-4 p-4">
         <header>
-          <h1 className="text-xl font-semibold">Oggi</h1>
+          <h1 className="text-xl font-semibold">Home</h1>
           <p className="text-xs text-fg-muted">{oggi}</p>
         </header>
 
@@ -78,15 +97,20 @@ export function OggiPanel() {
               {voci.map((v, i) => (
                 <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-[13px]">
                   <span className="min-w-0 flex-1"><Stato tono={v.tono} className="whitespace-normal">{v.testo}</Stato></span>
-                  <a href={v.link} className="inline-flex h-10 items-center rounded border border-border-strong px-3 text-[13px] font-medium text-fg hover:border-accent hover:text-accent">
-                    {v.dove} →
-                  </a>
+                  {v.sezione ? (
+                    <button type="button" onClick={() => apriSezione(v.sezione!)} className={vaiA}>{v.dove} ↓</button>
+                  ) : (
+                    <a href={v.link} className={vaiA}>{v.dove} →</a>
+                  )}
                 </li>
               ))}
             </ul>
           ) : caricando ? <p className="text-xs text-fg-muted">controllo…</p>
             : <Stato tono="ok" className="text-[13px]">Niente da guardare.</Stato>}
         </Riquadro>
+
+        <Conti dest="prop" id="home-conti-prop" titolo="Conti prop" aperta />
+        <Conti dest="live" id="home-conti-live" titolo="Conti live" aperta />
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Riquadro titolo="SERVIZI">
@@ -103,6 +127,7 @@ export function OggiPanel() {
                 </a>
                 <span className="text-xs text-fg-muted">{ver.isError ? "il Lab non risponde" : !ver.data ? "controllo…" : ver.data.ok ? "integre" : "una catena è rotta"}</span>
               </li>
+              <li><StatoSentinella /></li>
             </ul>
           </Riquadro>
 

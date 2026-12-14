@@ -1,5 +1,5 @@
 // Il tab Prop (02/12/2026): il book in vigore, le versioni con il loro stato per la prop (lab/ingressi.py), la
-// prova d'ingresso contro il book, le esclusioni, il simulatore libero e (più avanti) i conti. Le strategie non
+// prova d'ingresso contro il book, le esclusioni, il simulatore libero (i conti stanno nella Home). Le strategie non
 // hanno uno stato: quello che si decide qui vale solo per la prop.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,7 +8,6 @@ import { cn } from "@/lib/cn";
 import { Apribile, apriSezione, Avvisi, Bottone, Nota, Pannello, Spiegazione, Tabella, TitoloSezione, Stato, type ToniStato } from "../gex/ui";
 import { BookVista } from "./Book";
 import { Simulatore } from "./Simulatore";
-import { Conti } from "./Conti";
 import { DalVivo } from "./DalVivo";
 
 const TONO: Record<StatoDest, ToniStato> = {
@@ -29,7 +28,7 @@ type Azione = { slug: string; tipo: "prova" | "metti" | "togli" | "escludi" | "r
 
 // I riquadri del riepilogo in testa a Prop e Live: un clic porta alla sezione (id) che riassumono.
 export function Riquadri({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-1 gap-px overflow-hidden rounded border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">{children}</div>;
+  return <div className="grid grid-cols-1 gap-px overflow-hidden rounded border border-border bg-border sm:grid-cols-3">{children}</div>;
 }
 
 export function Riquadro({ id, titolo, valore, sotto, evidenza = false }: {
@@ -45,17 +44,15 @@ export function Riquadro({ id, titolo, valore, sotto, evidenza = false }: {
   );
 }
 
-// In testa al tab: quattro riquadri che riassumono le sezioni sotto e ci portano (book, dal vivo, versioni, conti).
+// In testa al tab: tre riquadri che riassumono le sezioni sotto e ci portano (book, dal vivo, versioni).
 // Le query sono le stesse delle sezioni: react-query non le ripete.
 function Riepilogo() {
   const b = useQuery({ queryKey: ["lab-imp", "book", undefined], queryFn: () => lab.book(), retry: false });
   const v = useQuery({ queryKey: ["lab-dal-vivo", "prop"], queryFn: () => lab.dalVivo("prop"), refetchInterval: 60_000 });
   const d = useQuery({ queryKey: ["lab-dest", "prop"], queryFn: () => lab.destinazione("prop"), refetchInterval: 60_000 });
-  const c = useQuery({ queryKey: ["lab-conti", "prop"], queryFn: () => lab.conti("prop") });
   const conta = <T extends string>(xs: (T | null | undefined)[]) => xs.reduce<Record<string, number>>((m, x) => (x ? { ...m, [x]: (m[x] ?? 0) + 1 } : m), {});
   const vivo = conta((v.data?.strategie ?? []).map((x) => x.stato));
   const ver = conta((d.data?.versioni ?? []).map((x) => x.stato));
-  const t = c.data?.totali;
   const riquadro = (id: string, titolo: string, valore: React.ReactNode, sotto: string, evidenza = false) =>
     <Riquadro id={id} titolo={titolo} valore={valore} sotto={sotto} evidenza={evidenza} />;
   const nVivo = (k: string) => vivo[k] ?? 0;
@@ -72,8 +69,6 @@ function Riepilogo() {
         nVivo("critica") + nVivo("avviso") > 0)}
       {riquadro("prop-versioni", "Versioni per la prop", `${ver["pronta"] ?? 0} pronte`,
         `${ver["da provare"] ?? 0} da provare · ${ver["da riprovare"] ?? 0} da riprovare · ${ver["non entra"] ?? 0} non entrano`)}
-      {riquadro("prop-conti", "Conti", t ? `${t.aperti} aperti` : "—",
-        t ? `${t.conti} in tutto${t.pass_rate == null ? "" : ` · pass rate ${t.pass_rate}%`}` : "")}
     </Riquadri>
   );
 }
@@ -96,7 +91,6 @@ export function PropVista({ apri, impostazioni }: { apri: (slug: string) => void
       <Apribile id="prop-simulatore" titolo="Simulatore">
         <Simulatore aperta={sim} setAperta={setSim} />
       </Apribile>
-      <Conti dest="prop" id="prop-conti" />
     </div>
   );
 }

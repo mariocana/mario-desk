@@ -1,4 +1,4 @@
-// I conti (lab/conti.py, 02/12/2026), nei tab Prop e Live: i totali (pass rate, soldi guadagnati), l'elenco, il
+// I conti (lab/conti.py, 02/12/2026), nella Home (prima nei tab Prop e Live): i totali (pass rate, soldi guadagnati), l'elenco, il
 // dettaglio con le versioni e i file, e i moduli per aprire un conto e scriverne una versione nuova. Prendono il
 // posto di multicharts/live/conti.csv. Il collegamento a MultiCharts sul VPS (saldo dal vivo, avvisi) arriverà dopo.
 import { useState } from "react";
@@ -32,7 +32,7 @@ function Vivo({ v, mll }: { v: DalVivo | null | undefined; mll?: number | null }
 }
 
 // La sentinella in una riga: il battito, e gli avvisi senza un conto (quelli di un conto stanno nel suo dettaglio)
-function StatoSentinella() {
+export function StatoSentinella() {
   const s = useQuery({ queryKey: ["lab-sentinella"], queryFn: lab.sentinella, refetchInterval: 30_000 });
   const x = s.data;
   if (!x) return null;
@@ -79,7 +79,7 @@ const daTesto = (t: string) => t.split(",").map((x) => x.trim()).filter(Boolean)
 const IN_CORSO = new Set(["aperto", "funded", "fail da confermare"]);
 type RigaConto = Awaited<ReturnType<typeof lab.conti>>["conti"][number];
 
-export function Conti({ dest, id }: { dest: "prop" | "live"; id: string }) {
+export function Conti({ dest, id, titolo = "Conti", aperta = false }: { dest: "prop" | "live"; id: string; titolo?: string; aperta?: boolean }) {
   const q = useQuery({ queryKey: ["lab-conti", dest], queryFn: () => lab.conti(dest) });
   const [aperto, setAperto] = useState<string | null>(null);
   const [nuovo, setNuovo] = useState(false);
@@ -97,14 +97,13 @@ export function Conti({ dest, id }: { dest: "prop" | "live"; id: string }) {
     );
   };
   return (
-    <Apribile id={id} titolo="Conti" riassunto={t ? `${t.aperti} aperti · ${t.conti} in tutto` : undefined}
+    <Apribile id={id} titolo={titolo} iniziale={aperta} riassunto={t ? `${t.aperti} aperti · ${t.conti} in tutto` : undefined}
               azioni={!aperto && <Bottone onClick={() => setNuovo(!nuovo)}>{nuovo ? "Annulla" : "Apri un conto"}</Bottone>}>
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
       {aperto ? (
         <Dettaglio id={aperto} chiudi={() => setAperto(null)} />
       ) : (
         <>
-          <StatoSentinella />
           {nuovo && <NuovoConto dest={dest} fatto={(id) => { setNuovo(false); setAperto(id); }} />}
           {t && t.conti > 0 && (
             <Dati voci={[
