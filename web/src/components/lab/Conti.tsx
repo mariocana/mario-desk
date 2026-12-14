@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ESITI_CONTO, lab, quando, type Conto, type CorpoConto, type DalVivo } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato, ApriRiga, Spiegazione, TitoloSezione } from "../gex/ui";
+import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato, ApriRiga, Spiegazione, Apribile } from "../gex/ui";
 
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 2 })}`;
@@ -59,14 +59,14 @@ const daTesto = (t: string) => t.split(",").map((x) => x.trim()).filter(Boolean)
   return { slug, micro: Number((micro ?? "1").replace(",", ".")) };
 });
 
-export function Conti({ dest }: { dest: "prop" | "live" }) {
+export function Conti({ dest, id }: { dest: "prop" | "live"; id: string }) {
   const q = useQuery({ queryKey: ["lab-conti", dest], queryFn: () => lab.conti(dest) });
   const [aperto, setAperto] = useState<string | null>(null);
   const [nuovo, setNuovo] = useState(false);
   const t = q.data?.totali;
   return (
-    <section className="space-y-3">
-      <TitoloSezione azioni={<Bottone onClick={() => setNuovo(!nuovo)}>{nuovo ? "Annulla" : "Apri un conto"}</Bottone>}>Conti</TitoloSezione>
+    <Apribile id={id} titolo="Conti" riassunto={t ? `${t.aperti} aperti · ${t.conti} in tutto` : undefined}
+              azioni={<Bottone onClick={() => setNuovo(!nuovo)}>{nuovo ? "Annulla" : "Apri un conto"}</Bottone>}>
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
       <StatoSentinella />
       {nuovo && <NuovoConto dest={dest} fatto={(id) => { setNuovo(false); setAperto(id); }} />}
@@ -105,7 +105,7 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
         {q.isSuccess && q.data.conti.length === 0 && <p className="p-3 text-xs text-fg-dim">Nessun conto {dest}.</p>}
       </div>
       {aperto && <Dettaglio id={aperto} chiudi={() => setAperto(null)} />}
-    </section>
+    </Apribile>
   );
 }
 

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab, quando, type Book, type PortafoglioLive, type Strategia, type StatoDest, type VoceDest } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Nota, Pannello, Spiegazione, Tabella, TitoloSezione, Stato, type ToniStato } from "../gex/ui";
+import { Apribile, apriSezione, Avvisi, Bottone, Nota, Pannello, Spiegazione, Tabella, TitoloSezione, Stato, type ToniStato } from "../gex/ui";
 import { BookVista } from "./Book";
 import { Simulatore } from "./Simulatore";
 import { Conti } from "./Conti";
@@ -36,7 +36,7 @@ export function Riquadro({ id, titolo, valore, sotto, evidenza = false }: {
   id: string; titolo: string; valore: React.ReactNode; sotto: string; evidenza?: boolean;
 }) {
   return (
-    <button type="button" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })}
+    <button type="button" onClick={() => apriSezione(id)}
       className={cn("min-w-0 p-4 text-left transition-colors hover:bg-bg-elevated", evidenza ? "bg-amber-950/30" : "bg-bg-panel")}>
       <div className="text-xs text-fg-muted">{titolo}</div>
       <div className="mt-0.5 font-mono text-lg text-fg">{valore}</div>
@@ -88,16 +88,15 @@ export function PropVista({ apri, impostazioni }: { apri: (slug: string) => void
       </header>
       <section id="prop-book" className="scroll-mt-4 space-y-3">
         <TitoloSezione>Book in vigore</TitoloSezione>
-        <BookVista apri={apri} simulatore={(id) => { setSim(id); document.getElementById("prop-simulatore")?.scrollIntoView({ behavior: "smooth" }); }}
+        <BookVista apri={apri} simulatore={(id) => { setSim(id); apriSezione("prop-simulatore"); }}
                    impostazioni={impostazioni} />
       </section>
       <div id="prop-dal-vivo" className="scroll-mt-4"><DalVivo /></div>
       <div id="prop-versioni" className="scroll-mt-4"><Versioni apri={apri} dest="prop" /></div>
-      <section id="prop-simulatore" className="scroll-mt-4 space-y-3">
-        <TitoloSezione>Simulatore</TitoloSezione>
+      <Apribile id="prop-simulatore" titolo="Simulatore">
         <Simulatore aperta={sim} setAperta={setSim} />
-      </section>
-      <div id="prop-conti" className="scroll-mt-4"><Conti dest="prop" /></div>
+      </Apribile>
+      <Conti dest="prop" id="prop-conti" />
     </div>
   );
 }

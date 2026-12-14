@@ -1,5 +1,6 @@
 // Pezzi comuni delle viste GEX: pannello, riquadri numerici, avvisi, controlli.
-import { Fragment, type ReactNode, type SelectHTMLAttributes, type InputHTMLAttributes } from "react";
+import { Fragment, useEffect, useState, type ReactNode, type SelectHTMLAttributes, type InputHTMLAttributes } from "react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export function Pannello({ titolo, children, className }: { titolo?: ReactNode; children: ReactNode; className?: string }) {
@@ -124,6 +125,39 @@ export function TitoloSezione({ children, azioni }: { children: ReactNode; azion
       <h2 className="text-base font-semibold text-fg">{children}</h2>
       {azioni && <div className="ml-auto flex flex-wrap items-center gap-2">{azioni}</div>}
     </div>
+  );
+}
+
+// Una sezione che parte chiusa (Simulatore, Conti): il titolo con un riassunto accanto, un clic la apre.
+// apriSezione(id) la apre da fuori (i riquadri del riepilogo, «Simula il book») e ci porta.
+const EVENTO_APRI = "apri-sezione";
+export function apriSezione(id: string) {
+  window.dispatchEvent(new CustomEvent(EVENTO_APRI, { detail: id }));
+  requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }));
+}
+
+export function Apribile({ id, titolo, riassunto, azioni, children }: {
+  id: string; titolo: string; riassunto?: ReactNode; azioni?: ReactNode; children: ReactNode;
+}) {
+  const [aperta, setAperta] = useState(false);
+  useEffect(() => {
+    const h = (e: Event) => { if ((e as CustomEvent<string>).detail === id) setAperta(true); };
+    window.addEventListener(EVENTO_APRI, h);
+    return () => window.removeEventListener(EVENTO_APRI, h);
+  }, [id]);
+  return (
+    <section id={id} className="scroll-mt-4 space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" aria-expanded={aperta} onClick={() => setAperta(!aperta)}
+          className="-mx-1 flex min-h-10 items-center gap-2 rounded px-1 text-left hover:text-accent">
+          <ChevronRight aria-hidden className={cn("h-4 w-4 text-fg-muted transition-transform", aperta && "rotate-90")} />
+          <h2 className="text-base font-semibold">{titolo}</h2>
+          {riassunto && <span className="text-xs font-normal text-fg-muted">{riassunto}</span>}
+        </button>
+        {aperta && azioni && <div className="ml-auto flex flex-wrap items-center gap-2">{azioni}</div>}
+      </div>
+      {aperta && children}
+    </section>
   );
 }
 

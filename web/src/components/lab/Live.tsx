@@ -3,7 +3,7 @@
 // vigore quando verifica_live non è una bozza; finché lo è si può solo escludere o riammettere.
 import { useQuery } from "@tanstack/react-query";
 import { lab, quando } from "@/lib/lab";
-import { Bottone, Nota, Pannello, Spiegazione, Stato, Tabella, TitoloSezione } from "../gex/ui";
+import { Apribile, Bottone, Nota, Pannello, Spiegazione, Stato, Tabella, TitoloSezione } from "../gex/ui";
 import { Riquadri, Riquadro, Versioni } from "./Prop";
 import { Conti } from "./Conti";
 import { Simulatore } from "./Simulatore";
@@ -66,11 +66,10 @@ export function LiveVista({ apri, impostazioni }: { apri: (slug: string) => void
       </Pannello>
       </section>
       </div>
-      <section className="space-y-3">
-        <TitoloSezione>Conto personale</TitoloSezione>
+      <Apribile id="live-personale" titolo="Conto personale">
         <Simulatore modo="personale" />
-      </section>
-      <div id="live-conti" className="scroll-mt-4"><Conti dest="live" /></div>
+      </Apribile>
+      <Conti dest="live" id="live-conti" />
     </div>
   );
 }
