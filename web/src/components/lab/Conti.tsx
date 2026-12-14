@@ -3,9 +3,9 @@
 // posto di multicharts/live/conti.csv. Il collegamento a MultiCharts sul VPS (saldo dal vivo, avvisi) arriverà dopo.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ESITI_CONTO, lab, quando, type Conto, type CorpoConto, type DalVivo } from "@/lib/lab";
+import { ESITI_CONTO, lab, quando, type AvvisoSentinella, type Conto, type CorpoConto, type DalVivo } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato, ApriRiga, Spiegazione, Apribile } from "../gex/ui";
+import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato, ApriRiga, Spiegazione, Apribile, Viste } from "../gex/ui";
 
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 2 })}`;
@@ -15,7 +15,6 @@ const TONO: Record<string, ToniStato> = {
 const statoConto = (e: string) => <Stato tono={TONO[e] ?? "attesa"} className="font-mono">{e}</Stato>;
 const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs focus:border-accent focus:outline-none";
 const oggi = () => new Date().toISOString().slice(0, 10);
-const LIVELLO: Record<string, string> = { info: "text-fg-muted", attenzione: "text-amber-300", pericolo: "text-orange-400", sfondato: "text-red-400" };
 const minuti = (iso: string) => Math.round((Date.now() - new Date(iso).getTime()) / 60000);
 const fa = (iso: string) => { const m = minuti(iso); return m < 1 ? "adesso" : m < 120 ? `${m} min fa` : `${Math.round(m / 60)} ore fa`; };
 
@@ -32,79 +31,133 @@ function Vivo({ v, mll }: { v: DalVivo | null | undefined; mll?: number | null }
   );
 }
 
+// La sentinella in una riga: il battito, e gli avvisi senza un conto (quelli di un conto stanno nel suo dettaglio)
 function StatoSentinella() {
   const s = useQuery({ queryKey: ["lab-sentinella"], queryFn: lab.sentinella, refetchInterval: 30_000 });
   const x = s.data;
   if (!x) return null;
   const b = x.battito;
+  const [tono, testo]: [ToniStato, string] = !x.configurata ? ["fuori", "non collegata a questo Lab"]
+    : !b ? ["attesa", "nessun battito: sul VPS non è ancora partita"]
+    : [minuti(b.ts) > 5 ? "problema" : "ok", `battito ${fa(b.ts)} · mercato ${b.mercato_aperto ? "aperto" : "chiuso"}`];
+  const sciolti = x.avvisi.filter((a) => !a.conto);
   return (
-    <div className="space-y-1 text-[11px]">
-      <div className="text-fg-muted">
-        SENTINELLA ·{" "}
-        {!x.configurata ? <span className="text-fg-dim">non collegata a questo Lab (BRIDGE_URL e BRIDGE_TOKEN_MAC nel .env)</span>
-          : !b ? <span className="text-fg-dim">nessun battito ricevuto: la sentinella sul VPS non è ancora partita</span>
-          : <span className={minuti(b.ts) > 5 ? "text-red-400" : "text-green-400"}>
-              ● battito {fa(b.ts)}{b.mercato_aperto ? " · mercato aperto" : " · mercato chiuso"}{b.regole ? ` · regole del ${quando(b.regole)}` : ""}
-            </span>}
-      </div>
-      {x.avvisi.slice(0, 5).map((a, i) => (
-        <div key={i} className={LIVELLO[a.livello] ?? "text-fg-muted"}>{quando(a.ts)} · {a.testo}</div>
-      ))}
+    <div className="text-xs">
+      <Stato tono={tono}><span className="text-fg-muted">Sentinella:</span> {testo}</Stato>
+      {sciolti.length > 0 && (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-fg-dim hover:text-fg">{sciolti.length} avvisi senza conto</summary>
+          <ListaAvvisi avvisi={sciolti.slice(0, 10)} />
+        </details>
+      )}
     </div>
   );
 }
+
+const TONO_LIVELLO: Record<string, ToniStato> = { info: "attesa", attenzione: "attenzione", pericolo: "problema", sfondato: "problema" };
+function ListaAvvisi({ avvisi }: { avvisi: AvvisoSentinella[] }) {
+  return (
+    <Tabella testa={["QUANDO", "LIVELLO", "AVVISO"]}>
+      {avvisi.map((a, i) => (
+        <tr key={i}>
+          <td className="whitespace-nowrap font-mono text-fg-muted">{quando(a.ts)}</td>
+          <td><Stato tono={TONO_LIVELLO[a.livello] ?? "attesa"}>{a.livello}</Stato></td>
+          <td>{a.testo}</td>
+        </tr>
+      ))}
+    </Tabella>
+  );
+}
+
 const strategieTesto = (s: { slug: string; micro: number }[]) => s.map((x) => `${x.slug} ${x.micro}`).join(", ");
 const daTesto = (t: string) => t.split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
   const [slug, micro] = x.split(/\s+/);
   return { slug, micro: Number((micro ?? "1").replace(",", ".")) };
 });
 
+// in corso: quelli che girano ancora (aperto, funded) e i fail da confermare, che chiedono una decisione
+const IN_CORSO = new Set(["aperto", "funded", "fail da confermare"]);
+type RigaConto = Awaited<ReturnType<typeof lab.conti>>["conti"][number];
+
 export function Conti({ dest, id }: { dest: "prop" | "live"; id: string }) {
   const q = useQuery({ queryKey: ["lab-conti", dest], queryFn: () => lab.conti(dest) });
   const [aperto, setAperto] = useState<string | null>(null);
   const [nuovo, setNuovo] = useState(false);
   const t = q.data?.totali;
+  const conti = q.data?.conti ?? [];
+  const inCorso = conti.filter((x) => IN_CORSO.has(x.versione.corpo.esito));
+  const chiusi = conti.filter((x) => !IN_CORSO.has(x.versione.corpo.esito));
+  const nome = (x: RigaConto) => {
+    const c = x.versione.corpo;
+    return (
+      <>
+        <ApriRiga aperta={false}>{x.id}</ApriRiga>
+        <div className="text-[11px] text-fg-muted">{c.prop ?? c.broker ?? "—"}{c.prova && <span className="ml-1.5 text-amber-300">conto di prova</span>}</div>
+      </>
+    );
+  };
   return (
     <Apribile id={id} titolo="Conti" riassunto={t ? `${t.aperti} aperti · ${t.conti} in tutto` : undefined}
-              azioni={<Bottone onClick={() => setNuovo(!nuovo)}>{nuovo ? "Annulla" : "Apri un conto"}</Bottone>}>
+              azioni={!aperto && <Bottone onClick={() => setNuovo(!nuovo)}>{nuovo ? "Annulla" : "Apri un conto"}</Bottone>}>
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
-      <StatoSentinella />
-      {nuovo && <NuovoConto dest={dest} fatto={(id) => { setNuovo(false); setAperto(id); }} />}
-      {t && t.conti > 0 && (
-        <Dati voci={[
-          [`${t.conti}`, `conti · ${t.aperti} aperti`],
-          ...(dest === "prop" ? [[t.pass_rate == null ? "—" : `${t.pass_rate}%`, `pass rate (${t.passati}/${t.decisi} decisi)`] as [string, string]] : []),
-          [usd(t.costo_usd + t.attivazione_usd), "costi (eval e attivazioni)"],
-          [usd(t.payout_usd), "payout incassati"],
-          [<span className={t.guadagno_usd < 0 ? "text-red-400" : "text-green-400"}>{usd(t.guadagno_usd)}</span>, "guadagnati: payout − costi"],
-          [usd(t.pnl_netto_usd), dest === "prop" ? "P&L dei conti (non sono soldi)" : "P&L dei conti"],
-        ]} />
+      {aperto ? (
+        <Dettaglio id={aperto} chiudi={() => setAperto(null)} />
+      ) : (
+        <>
+          <StatoSentinella />
+          {nuovo && <NuovoConto dest={dest} fatto={(id) => { setNuovo(false); setAperto(id); }} />}
+          {t && t.conti > 0 && (
+            <Dati voci={[
+              [`${t.aperti} aperti`, `su ${t.conti} conti`],
+              ...(dest === "prop" ? [[t.pass_rate == null ? "—" : `${t.pass_rate}%`, `pass rate · ${t.passati} su ${t.decisi} decisi`] as [string, string]] : []),
+              [<span className={t.guadagno_usd < 0 ? "text-red-400" : "text-green-400"}>{usd(t.guadagno_usd)}</span>,
+               `guadagnati: ${usd(t.payout_usd)} di payout − ${usd(t.costo_usd + t.attivazione_usd)} di costi`],
+              [usd(t.pnl_netto_usd), dest === "prop" ? "P&L dei conti (non sono soldi)" : "P&L dei conti"],
+            ]} />
+          )}
+          {q.isSuccess && conti.length === 0 && <Nota>Nessun conto {dest} ancora: si apre con «Apri un conto».</Nota>}
+          {inCorso.length > 0 && (
+            <Pannello titolo={`IN CORSO · ${inCorso.length}`}>
+              <Tabella testa={["CONTO", "STATO", "VERSIONI", "DAL", "DAL VIVO", "TRADE", "P&L NETTO"]}>
+                {inCorso.map((x) => {
+                  const c = x.versione.corpo;
+                  return (
+                    <tr key={x.id} onClick={() => setAperto(x.id)} className="cursor-pointer hover:bg-bg-elevated">
+                      <td>{nome(x)}</td>
+                      <td>{statoConto(c.esito)}</td>
+                      <td className="text-[11px] text-fg-muted">{strategieTesto(c.strategie)}</td>
+                      <td className="whitespace-nowrap font-mono text-fg-muted">{c.inizio ?? "—"}</td>
+                      <td><Vivo v={x.dal_vivo} mll={x.dal_vivo?.mll} /></td>
+                      <td className="text-right font-mono">{c.trade ?? "—"}</td>
+                      <td className={cn("text-right font-mono", (c.pnl_netto_usd ?? 0) < 0 ? "text-red-400" : "")}>{usd(c.pnl_netto_usd)}</td>
+                    </tr>
+                  );
+                })}
+              </Tabella>
+            </Pannello>
+          )}
+          {chiusi.length > 0 && (
+            <Pannello titolo={`CHIUSI · ${chiusi.length}`}>
+              <Tabella testa={["CONTO", "ESITO", "DAL → AL", "TRADE", "P&L NETTO", "COSTO", "PAYOUT"]}>
+                {chiusi.map((x) => {
+                  const c = x.versione.corpo;
+                  return (
+                    <tr key={x.id} onClick={() => setAperto(x.id)} className="cursor-pointer hover:bg-bg-elevated">
+                      <td>{nome(x)}</td>
+                      <td>{statoConto(c.esito)}</td>
+                      <td className="whitespace-nowrap font-mono text-fg-muted">{c.inizio ?? "—"} → {c.fine ?? "…"}</td>
+                      <td className="text-right font-mono">{c.trade ?? "—"}</td>
+                      <td className={cn("text-right font-mono", (c.pnl_netto_usd ?? 0) < 0 ? "text-red-400" : "")}>{usd(c.pnl_netto_usd)}</td>
+                      <td className="text-right font-mono">{usd(c.costo_usd + c.attivazione_usd)}</td>
+                      <td className="text-right font-mono">{c.payout_usd ? usd(c.payout_usd) : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </Tabella>
+            </Pannello>
+          )}
+        </>
       )}
-      <div className="rounded border border-border bg-bg-panel p-2">
-        <Tabella testa={["CONTO", "ESITO", "DAL VIVO", dest === "prop" ? "PROP" : "BROKER", "VERSIONI", "DAL → AL", "TRADE", "P&L NETTO", "COSTO", "PAYOUT", "FILE"]}>
-          {(q.data?.conti ?? []).map((x) => {
-            const c = x.versione.corpo;
-            return (
-              <tr key={x.id} onClick={() => setAperto(aperto === x.id ? null : x.id)}
-                className={cn("cursor-pointer hover:bg-bg-elevated", aperto === x.id && "bg-bg-elevated")}>
-                <td className="font-mono text-fg"><ApriRiga aperta={aperto === x.id}>{x.id}</ApriRiga>{c.prova && <span className="ml-1 rounded bg-bg-elevated px-1 text-[10px] text-amber-300">PROVA</span>}</td>
-                <td>{statoConto(c.esito)}</td>
-                <td><Vivo v={x.dal_vivo} mll={x.dal_vivo?.mll} /></td>
-                <td className="font-mono">{c.prop ?? c.broker ?? "—"}</td>
-                <td className="text-[11px] text-fg-muted">{strategieTesto(c.strategie)}{c.book_versione ? ` · book v${c.book_versione}` : ""}</td>
-                <td className="whitespace-nowrap text-fg-muted">{c.inizio ?? "—"} → {c.fine ?? "…"}</td>
-                <td className="text-right font-mono">{c.trade ?? "—"}{c.vinti != null ? <span className="text-fg-dim"> ({c.vinti} vinti)</span> : null}</td>
-                <td className={cn("text-right font-mono", (c.pnl_netto_usd ?? 0) < 0 ? "text-red-400" : "")}>{usd(c.pnl_netto_usd)}</td>
-                <td className="text-right font-mono">{usd(c.costo_usd + c.attivazione_usd)}</td>
-                <td className="text-right font-mono">{c.payout_usd ? usd(c.payout_usd) : "—"}</td>
-                <td className="text-right font-mono text-fg-muted">{x.file}</td>
-              </tr>
-            );
-          })}
-        </Tabella>
-        {q.isSuccess && q.data.conti.length === 0 && <p className="p-3 text-xs text-fg-dim">Nessun conto {dest}.</p>}
-      </div>
-      {aperto && <Dettaglio id={aperto} chiudi={() => setAperto(null)} />}
     </Apribile>
   );
 }
@@ -182,62 +235,122 @@ function NuovoConto({ dest, fatto }: { dest: "prop" | "live"; fatto: (id: string
   );
 }
 
+// Il dettaglio di un conto prende il posto dell'elenco: in testa chi è e i numeri, poi una scheda per volta
+// (riepilogo, trade reali, sentinella, file, storia delle versioni).
+type SchedaConto = "riepilogo" | "trade" | "sentinella" | "file" | "storia";
+
 function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["lab-conto", id], queryFn: () => lab.conto(id) });
+  const sent = useQuery({ queryKey: ["lab-conto-sent", id], queryFn: () => lab.storiaConto(id), refetchInterval: 60_000 });
   const [modifica, setModifica] = useState(false);
+  const [scheda, setScheda] = useState<SchedaConto>("riepilogo");
   const carica = useMutation({
     mutationFn: async (ff: FileList) => { for (const f of Array.from(ff)) await lab.caricaFileConto(id, f); },
+    onSuccess: () => setScheda("file"),
     onSettled: () => { qc.invalidateQueries({ queryKey: ["lab-conto", id] }); qc.invalidateQueries({ queryKey: ["lab-conti"] }); },
   });
+  const indietro = (
+    <button type="button" onClick={chiudi} className="inline-flex min-h-10 items-center gap-1.5 text-[13px] text-fg-muted hover:text-fg">
+      <span aria-hidden>←</span> Tutti i conti
+    </button>
+  );
   const c = q.data;
-  if (!c) return <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />;
+  if (!c) return <div className="space-y-2">{indietro}<Avvisi testi={[q.isError ? (q.error as Error).message : null]} /></div>;
   const k = c.versione.corpo;
-  const immagini = c.file.filter((f) => /\.(png|jpe?g)$/i.test(f.nome));
+  const avvisi = sent.data?.avvisi ?? [];
+  const ultima = sent.data?.foto.at(-1);
+  const voci: { key: SchedaConto; label: string }[] = [
+    { key: "riepilogo", label: "Riepilogo" }, { key: "trade", label: "Trade reali" },
+    { key: "sentinella", label: `Sentinella${avvisi.length ? ` (${avvisi.length})` : ""}` },
+    { key: "file", label: `File (${c.file.length})` }, { key: "storia", label: `Storia (${c.versioni.length})` },
+  ];
+  const fatti = ([["versioni e micro", strategieTesto(k.strategie)], ["book", k.book_versione ? `v${k.book_versione}` : null],
+    ["regole prop_eval", k.prop_eval_versione ? `v${k.prop_eval_versione}` : null], ["numero del conto", k.account_id],
+    ["acquisto", k.acquisto], ["dal → al", `${k.inizio ?? "—"} → ${k.fine ?? "…"}`], ["P&L lordo", usd(k.pnl_lordo_usd)],
+    ["costo · attivazione", `${usd(k.costo_usd)} · ${usd(k.attivazione_usd)}`], ["nota", k.nota || null]] as [string, string | null][])
+    .filter(([, v]) => v);
   return (
-    <Pannello titolo={<span>{c.id} · v{c.versione.n} · {statoConto(k.esito)}
-      <button onClick={chiudi} className="ml-3 text-fg-dim hover:text-fg">chiudi</button></span>}>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-2 text-xs">
-          {([["prop", k.prop], ["broker", k.broker], ["numero del conto", k.account_id], ["versioni", strategieTesto(k.strategie)],
-             ["book", k.book_versione ? `v${k.book_versione}` : null], ["regole prop_eval", k.prop_eval_versione ? `v${k.prop_eval_versione}` : null],
-             ["acquisto", k.acquisto], ["dal → al", `${k.inizio ?? "—"} → ${k.fine ?? "…"}`],
-             ["trade (vinti)", k.trade != null ? `${k.trade} (${k.vinti ?? "—"})` : null], ["P&L lordo / netto", `${usd(k.pnl_lordo_usd)} / ${usd(k.pnl_netto_usd)}`],
-             ["costo / attivazione", `${usd(k.costo_usd)} / ${usd(k.attivazione_usd)}`], ["payout", usd(k.payout_usd)], ["nota", k.nota || null]] as [string, string | null][])
-            .filter(([, v]) => v).map(([l, v]) => (
-              <div key={l} className="flex gap-3"><span className="w-36 shrink-0 text-fg-muted">{l}</span><span className="font-mono text-fg">{v}</span></div>
-            ))}
-          <div className="pt-2"><Bottone onClick={() => setModifica(!modifica)}>{modifica ? "Annulla" : "Aggiorna (versione nuova)"}</Bottone></div>
-          {modifica && <Aggiorna c={c} fatto={() => setModifica(false)} />}
-          <AvvisiConto id={c.id} />
-          <TradeReali id={c.id} />
-          <div className="pt-3 text-[11px] text-fg-muted">VERSIONI</div>
-          {[...c.versioni].reverse().map((v) => (
-            <div key={v.n} className="text-[11px]"><span className="font-mono text-fg">v{v.n}</span> <span className="text-fg-dim">{quando(v.creata_il)} · {v.autore}</span> · {v.nota}
-              <span className="ml-1">{statoConto(v.corpo.esito)}</span></div>
-          ))}
+    <div className="space-y-4">
+      {indietro}
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0">
+          <h3 className="flex flex-wrap items-center gap-3 font-mono text-lg text-fg">{c.id} {statoConto(k.esito)}
+            {k.prova && <span className="font-sans text-xs text-amber-300">conto di prova</span>}</h3>
+          <p className="text-xs text-fg-muted">{k.prop ?? k.broker ?? "—"} · dal {k.inizio ?? "—"}{k.fine ? ` al ${k.fine}` : ""} · versione v{c.versione.n}</p>
         </div>
-        <div className="space-y-2">
-          <div className="text-[11px] text-fg-muted">FILE</div>
-          {c.file.map((f) => (
-            <div key={f.id} className="text-[11px]">
-              <a href={lab.fileConto(c.id, f.id)} target="_blank" rel="noreferrer" className="font-mono text-accent hover:underline">{f.nome}</a>
-              <span className="text-fg-dim"> · {f.tipo} · {(f.byte / 1024).toFixed(0)} kB · {quando(f.caricato_il)}</span>
-            </div>
-          ))}
-          <label className="inline-block cursor-pointer text-[11px] text-fg-muted hover:text-fg">
-            <input type="file" multiple className="hidden" onChange={(e) => e.target.files?.length && carica.mutate(e.target.files)} />
-            {carica.isPending ? "carico…" : "+ carica file (dashboard, ordini, log, report del grafico, note)"}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <label className={cn("inline-flex min-h-10 cursor-pointer items-center rounded border border-border-strong px-3 text-[13px] font-medium text-fg hover:border-accent hover:text-accent",
+                               carica.isPending && "opacity-60")}>
+            <input type="file" multiple className="sr-only" onChange={(e) => e.target.files?.length && carica.mutate(e.target.files)} />
+            {carica.isPending ? "Carico…" : "Carica file"}
           </label>
-          <Avvisi testi={[carica.isError ? (carica.error as Error).message : null]} />
-          {immagini.map((f) => (
-            <a key={f.id} href={lab.fileConto(c.id, f.id)} target="_blank" rel="noreferrer">
-              <img src={lab.fileConto(c.id, f.id)} alt={f.nome} className="mt-2 max-h-80 rounded border border-border" />
-            </a>
-          ))}
+          <Bottone primo={!modifica} onClick={() => setModifica(!modifica)}>{modifica ? "Annulla" : "Aggiorna"}</Bottone>
         </div>
       </div>
-    </Pannello>
+      <Avvisi testi={[carica.isError ? (carica.error as Error).message : null]} />
+      {modifica && <Aggiorna c={c} fatto={() => setModifica(false)} />}
+      <Dati voci={[
+        [<span className={(k.pnl_netto_usd ?? 0) < 0 ? "text-red-400" : ""}>{usd(k.pnl_netto_usd)}</span>, "P&L netto"],
+        [k.trade != null ? `${k.trade}` : "—", k.vinti != null ? `trade · ${k.vinti} vinti` : "trade"],
+        [usd(k.costo_usd + k.attivazione_usd), "costi"],
+        [usd(k.payout_usd), "payout"],
+        ...(ultima ? [[usd(ultima.equity), `dal vivo, ${fa(ultima.ts)}${ultima.distanza != null ? ` · MLL a ${usd(ultima.distanza)}` : ""}`] as [string, string]] : []),
+      ]} />
+      <Viste etichetta="Il conto" voci={voci} attiva={scheda} onScegli={setScheda} />
+      {scheda === "riepilogo" && (
+        <dl className="grid max-w-3xl grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-xs">
+          {fatti.map(([l, v]) => (
+            <div key={l} className="contents"><dt className="text-fg-muted">{l}</dt><dd className="font-mono text-fg [overflow-wrap:anywhere]">{v}</dd></div>
+          ))}
+        </dl>
+      )}
+      {scheda === "trade" && <TradeReali id={c.id} />}
+      {scheda === "sentinella" && (
+        sent.data && (sent.data.foto.length || avvisi.length) ? (
+          <div className="space-y-2">
+            <p className="text-xs text-fg-muted">{sent.data.foto.length} foto del saldo{ultima ? `, l'ultima ${fa(ultima.ts)}` : ""}</p>
+            {avvisi.length > 0 ? <ListaAvvisi avvisi={avvisi.slice(0, 30)} /> : <Stato tono="ok" className="text-xs">Nessun avviso.</Stato>}
+          </div>
+        ) : <Nota>La sentinella non ha ancora guardato questo conto.</Nota>
+      )}
+      {scheda === "file" && (
+        c.file.length ? (
+          <div className="space-y-3">
+            <Tabella testa={["FILE", "TIPO", "PESO", "CARICATO"]}>
+              {c.file.map((f) => (
+                <tr key={f.id}>
+                  <td><a href={lab.fileConto(c.id, f.id)} target="_blank" rel="noreferrer" className="font-mono text-accent hover:underline">{f.nome}</a></td>
+                  <td className="text-fg-muted">{f.tipo}</td>
+                  <td className="text-right font-mono text-fg-muted">{(f.byte / 1024).toFixed(0)} kB</td>
+                  <td className="font-mono text-fg-muted">{quando(f.caricato_il)}</td>
+                </tr>
+              ))}
+            </Tabella>
+            <div className="flex flex-wrap gap-3">
+              {c.file.filter((f) => /\.(png|jpe?g)$/i.test(f.nome)).map((f) => (
+                <a key={f.id} href={lab.fileConto(c.id, f.id)} target="_blank" rel="noreferrer">
+                  <img src={lab.fileConto(c.id, f.id)} alt={f.nome} className="max-h-64 rounded border border-border" />
+                </a>
+              ))}
+            </div>
+          </div>
+        ) : <Nota>Nessun file: dashboard, ordini, log e report del grafico si caricano con «Carica file».</Nota>
+      )}
+      {scheda === "storia" && (
+        <Tabella testa={["VERSIONE", "QUANDO", "CHI", "ESITO", "COSA CAMBIA"]}>
+          {[...c.versioni].reverse().map((v) => (
+            <tr key={v.n}>
+              <td className="font-mono">v{v.n}</td>
+              <td className="whitespace-nowrap font-mono text-fg-muted">{quando(v.creata_il)}</td>
+              <td className="text-fg-muted">{v.autore}</td>
+              <td>{statoConto(v.corpo.esito)}</td>
+              <td>{v.nota}</td>
+            </tr>
+          ))}
+        </Tabella>
+      )}
+    </div>
   );
 }
 
@@ -300,19 +413,6 @@ function Aggiorna({ c, fatto }: { c: Conto; fatto: () => void }) {
   );
 }
 
-function AvvisiConto({ id }: { id: string }) {
-  const s = useQuery({ queryKey: ["lab-conto-sent", id], queryFn: () => lab.storiaConto(id), refetchInterval: 60_000 });
-  const x = s.data;
-  if (!x || (!x.foto.length && !x.avvisi.length)) return null;
-  const ultima = x.foto[x.foto.length - 1];
-  return (
-    <div className="pt-3 text-[11px]">
-      <div className="text-fg-muted">DALLA SENTINELLA · {x.foto.length} foto{ultima ? ` · l'ultima ${fa(ultima.ts)}: ${usd(ultima.equity)}${ultima.distanza != null ? `, MLL a ${usd(ultima.distanza)}` : ""}` : ""}</div>
-      {x.avvisi.slice(0, 10).map((a, i) => <div key={i} className={LIVELLO[a.livello] ?? "text-fg-muted"}>{quando(a.ts)} · {a.testo}</div>)}
-    </div>
-  );
-}
-
 const TONO_FILL: Record<string, ToniStato> = {
   attribuito: "ok", "da verificare": "attenzione", "non attribuito": "problema",
   "in attesa del modello": "attesa", "senza modello": "fuori", "aperte all'avvio": "fuori",
@@ -327,14 +427,32 @@ function TradeReali({ id }: { id: string }) {
   const q = useQuery({ queryKey: ["lab-conto-trade", id], queryFn: () => lab.tradeConto(id), refetchInterval: 60_000 });
   const x = q.data;
   if (q.isError) return <Avvisi testi={[(q.error as Error).message]} />;
-  if (!x || !x.fill.length) return null;
+  if (!x) return <p className="text-xs text-fg-muted">carico…</p>;
+  if (!x.fill.length) return <Nota>Nessun fill ancora: arrivano dal connettore sul VPS.</Nota>;
   const ora = (s: string) => quando(s);
   const riep = (r: Record<string, number>) => Object.entries(r).map(([k, n]) => `${n} ${k}`).join(" · ");
   return (
-    <div className="space-y-2 pt-3 text-[11px]">
-      <div className="text-fg-muted">TRADE REALI · fill {riep(x.riepilogo.fill) || "—"}</div>
-      <div className="text-fg-dim">trade del modello: {riep(x.riepilogo.trade) || "—"}
-        {x.senza_modello.length > 0 && ` · senza modello (fuori dal book): ${x.senza_modello.join(", ")}`}</div>
+    <div className="space-y-3 text-xs">
+      {x.trade.length > 0 && (
+        <section className="space-y-1">
+          <h4 className="text-[13px] font-medium text-fg">Trade del modello <span className="font-normal text-fg-muted">· {riep(x.riepilogo.trade) || "—"}</span></h4>
+        <Tabella testa={["STRATEGIA", "TRADE", "LATO", "INGRESSO (MODELLO)", "STATO", "PUNTI MODELLO", "PUNTI REALI", "SCARTO"]}>
+          {[...x.trade].reverse().slice(0, 40).map((t) => (
+            <tr key={`${t.slug}-${t.giro_id}-${t.n}`}>
+              <td className="font-mono">{t.slug}</td><td className="font-mono">#{t.n}</td><td>{t.lato > 0 ? "long" : "short"}</td>
+              <td className="whitespace-nowrap font-mono">{t.t_in.replace("T", " ").slice(0, 16)}</td>
+              <td><Stato tono={TONO_TRADE[t.stato] ?? "attesa"}>{t.stato}</Stato></td>
+              <td className="text-right font-mono">{t.punti_modello}</td>
+              <td className="text-right font-mono">{t.punti_reali ?? "—"}</td>
+              <td className={cn("text-right font-mono", (t.scarto_punti ?? 0) < 0 ? "text-red-400" : "")}>{t.scarto_punti ?? "—"}</td>
+            </tr>
+          ))}
+        </Tabella>
+        </section>
+      )}
+      <section className="space-y-1">
+        <h4 className="text-[13px] font-medium text-fg">Fill del conto <span className="font-normal text-fg-muted">· {riep(x.riepilogo.fill) || "—"}</span></h4>
+        {x.senza_modello.length > 0 && <p className="text-fg-muted">Senza modello (fuori dal book): {x.senza_modello.join(", ")}</p>}
       <Tabella testa={["ORA", "SIMBOLO", "QTA", "MICRO", "PREZZO", "ESITO", "STRATEGIE"]}>
         {[...x.fill].reverse().slice(0, 40).map((f, i) => (
           <tr key={i}>
@@ -348,20 +466,7 @@ function TradeReali({ id }: { id: string }) {
           </tr>
         ))}
       </Tabella>
-      {x.trade.length > 0 && (
-        <Tabella testa={["STRATEGIA", "TRADE", "LATO", "INGRESSO (MODELLO)", "STATO", "PUNTI MODELLO", "PUNTI REALI", "SCARTO"]}>
-          {[...x.trade].reverse().slice(0, 40).map((t) => (
-            <tr key={`${t.slug}-${t.giro_id}-${t.n}`}>
-              <td className="font-mono">{t.slug}</td><td className="font-mono">#{t.n}</td><td>{t.lato > 0 ? "long" : "short"}</td>
-              <td className="whitespace-nowrap font-mono">{t.t_in.replace("T", " ").slice(0, 16)}</td>
-              <td><Stato tono={TONO_TRADE[t.stato] ?? "attesa"}>{t.stato}</Stato></td>
-              <td className="text-right font-mono">{t.punti_modello}</td>
-              <td className="text-right font-mono">{t.punti_reali ?? "—"}</td>
-              <td className={cn("text-right font-mono", (t.scarto_punti ?? 0) < 0 ? "text-red-400" : "")}>{t.scarto_punti ?? "—"}</td>
-            </tr>
-          ))}
-        </Tabella>
-      )}
+      </section>
       <Spiegazione>Ore del fill: tra due foto del connettore (~: più di 2 minuti fra le due). Prezzo*: stimato dal saldo chiuso
         con la commissione della prop. I punti reali e lo scarto si confrontano con i punti del modello, non con i suoi
         prezzi (il continuo è aggiustato a ogni rollover). Ingresso del modello: ora di Chicago, chiusura della barra.</Spiegazione>
