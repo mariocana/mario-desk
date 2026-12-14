@@ -27,6 +27,24 @@ const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs fo
 
 type Azione = { slug: string; tipo: "prova" | "metti" | "togli" | "escludi" | "riammetti" };
 
+// I riquadri del riepilogo in testa a Prop e Live: un clic porta alla sezione (id) che riassumono.
+export function Riquadri({ children }: { children: React.ReactNode }) {
+  return <div className="grid grid-cols-1 gap-px overflow-hidden rounded border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">{children}</div>;
+}
+
+export function Riquadro({ id, titolo, valore, sotto, evidenza = false }: {
+  id: string; titolo: string; valore: React.ReactNode; sotto: string; evidenza?: boolean;
+}) {
+  return (
+    <button type="button" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })}
+      className={cn("min-w-0 p-4 text-left transition-colors hover:bg-bg-elevated", evidenza ? "bg-amber-950/30" : "bg-bg-panel")}>
+      <div className="text-xs text-fg-muted">{titolo}</div>
+      <div className="mt-0.5 font-mono text-lg text-fg">{valore}</div>
+      <div className="text-xs text-fg-muted">{sotto}</div>
+    </button>
+  );
+}
+
 // In testa al tab: quattro riquadri che riassumono le sezioni sotto e ci portano (book, dal vivo, versioni, conti).
 // Le query sono le stesse delle sezioni: react-query non le ripete.
 function Riepilogo() {
@@ -38,22 +56,15 @@ function Riepilogo() {
   const vivo = conta((v.data?.strategie ?? []).map((x) => x.stato));
   const ver = conta((d.data?.versioni ?? []).map((x) => x.stato));
   const t = c.data?.totali;
-  const vai = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-  const riquadro = (id: string, titolo: string, valore: React.ReactNode, sotto: string, evidenza = false) => (
-    <button type="button" onClick={() => vai(id)}
-      className={cn("min-w-0 p-4 text-left transition-colors hover:bg-bg-elevated", evidenza ? "bg-amber-950/30" : "bg-bg-panel")}>
-      <div className="text-xs text-fg-muted">{titolo}</div>
-      <div className="mt-0.5 font-mono text-lg text-fg">{valore}</div>
-      <div className="text-xs text-fg-muted">{sotto}</div>
-    </button>
-  );
+  const riquadro = (id: string, titolo: string, valore: React.ReactNode, sotto: string, evidenza = false) =>
+    <Riquadro id={id} titolo={titolo} valore={valore} sotto={sotto} evidenza={evidenza} />;
   const nVivo = (k: string) => vivo[k] ?? 0;
   const statoVivo = nVivo("critica") ? <Stato tono="problema">{nVivo("critica")} critica</Stato>
     : nVivo("avviso") ? <Stato tono="attenzione">{nVivo("avviso")} {nVivo("avviso") === 1 ? "avviso" : "avvisi"}</Stato>
     : v.data?.strategie.length ? <Stato tono="ok">nessun avviso</Stato> : "—";
   const micro = b.data?.corpo.strategie.reduce((n, x) => n + x.micro, 0) ?? 0;
   return (
-    <div className="grid grid-cols-1 gap-px overflow-hidden rounded border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+    <Riquadri>
       {riquadro("prop-book", "Book in vigore", b.data ? `v${b.data.versione}` : "—",
         b.data ? `${b.data.corpo.strategie.length} versioni · ${micro} micro · ${b.data.corpo.prop}` : "nessun book salvato")}
       {riquadro("prop-dal-vivo", "Dal vivo", statoVivo,
@@ -63,7 +74,7 @@ function Riepilogo() {
         `${ver["da provare"] ?? 0} da provare · ${ver["da riprovare"] ?? 0} da riprovare · ${ver["non entra"] ?? 0} non entrano`)}
       {riquadro("prop-conti", "Conti", t ? `${t.aperti} aperti` : "—",
         t ? `${t.conti} in tutto${t.pass_rate == null ? "" : ` · pass rate ${t.pass_rate}%`}` : "")}
-    </div>
+    </Riquadri>
   );
 }
 
