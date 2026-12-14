@@ -5,13 +5,13 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab, quando, type Genoma, type StatoGenoma } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Nota, Pannello, Tabella, Stato, type ToniStato } from "../gex/ui";
+import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato } from "../gex/ui";
 
 const TONO: Record<StatoGenoma, ToniStato> = { SEED: "attesa", WATCH: "attenzione", CANDIDATE: "ok", RETIRED: "fuori" };
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : x > 0 ? "+" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 0 })}`;
 const f = (x: number | null | undefined, d = 2) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: d }));
-const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs focus:border-accent focus:outline-none";
+const input = "h-10 rounded border border-border-strong bg-bg px-2 font-mono text-xs focus:border-accent focus:outline-none";
 
 export function Paperlab() {
   const qc = useQueryClient();
@@ -25,61 +25,106 @@ export function Paperlab() {
     (ordine.indexOf(a.stato) - ordine.indexOf(b.stato)) || ((b.metriche?.llr ?? 0) - (a.metriche?.llr ?? 0)));
   const vivi = genomi.filter((g) => g.stato !== "RETIRED" || g.pinned);
 
+  const candidati = genomi.filter((g) => g.stato === "CANDIDATE").length;
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded border border-border bg-bg-panel p-3 font-mono text-[11px] text-fg-muted">
-        <span className="text-fg">generazione {x?.generazione?.n ?? "—"}</span>
-        {x?.generazione && <span>dati fino al {x.generazione.per_giorno} · {x.generazione.autore} · {quando(x.generazione.il)}</span>}
-        <span>prossima: al prossimo giorno di dati</span>
-        {x?.giri.map((g) => (
-          <span key={g.mercato} className={g.esito === "ok" ? "" : "text-red-400"} title={g.errore ?? undefined}>
-            {g.mercato} {g.esito === "ok" ? `fino al ${g.al}` : "errore"}
-          </span>
-        ))}
-        <span>oggi <span className="text-fg">{usd(x?.oggi)}</span></span>
-        <span>tutto <span className="text-fg">{usd(x?.netto)}</span> su {x?.trade ?? 0} trade</span>
-        <span className="ml-auto flex items-center gap-2">
-          <label className="flex items-center gap-1"><input type="checkbox" checked={ritirati} onChange={(e) => setRitirati(e.target.checked)} />ritirati</label>
-          <Bottone primo disabled={evolvi.isPending} onClick={() => evolvi.mutate()}>{evolvi.isPending ? "…" : "Evolve"}</Bottone>
-        </span>
-      </div>
+      <header className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold">Paperlab</h1>
+          <p className="flex flex-wrap gap-x-3 text-xs text-fg-muted">
+            <span>generazione {x?.generazione?.n ?? "—"}{x?.generazione && ` · dati fino al ${x.generazione.per_giorno} · ${x.generazione.autore}, ${quando(x.generazione.il)}`}</span>
+            <span>la prossima al prossimo giorno di dati</span>
+            {x?.giri.map((g) => (
+              <span key={g.mercato} title={g.errore ?? undefined}>
+                <Stato tono={g.esito === "ok" ? "ok" : "problema"}>{g.mercato} {g.esito === "ok" ? `fino al ${g.al}` : "errore"}</Stato>
+              </span>
+            ))}
+          </p>
+        </div>
+        <label className="flex items-center gap-2 text-xs text-fg-muted">
+          <input type="checkbox" className="h-4 w-4 accent-accent" checked={ritirati} onChange={(e) => setRitirati(e.target.checked)} />mostra i ritirati
+        </label>
+        <Bottone primo disabled={evolvi.isPending} onClick={() => evolvi.mutate()}>{evolvi.isPending ? "…" : "Evolve"}</Bottone>
+      </header>
       <Avvisi testi={[d.isError ? (d.error as Error).message : null, evolvi.isError ? (evolvi.error as Error).message : null,
                       x?.thread?.errore ? `il thread del Paperlab: ${x.thread.errore}` : null]} />
       {x && (
-        <Nota>{x.genomi_provati} genomi provati finora: con un test al {Math.round(x.soglie.alfa * 100)}% ci si aspettano circa {f(x.falsi_attesi, 1)} CANDIDATE
-          per caso. Solo giorni dopo la nascita di ogni genoma, P&L per 1 micro con commissione e slippage. LLR: il test sequenziale
-          di Wald (CANDIDATE sopra {f(x.soglie.sopra)}, RETIRED sotto {f(x.soglie.sotto)}, SEED sotto {x.soglie.trade_min} trade).
-          Un CANDIDATE si propone: l'idea riparte da s1, e il suo s1 si sovrappone ai giorni del paper.</Nota>
+        <>
+          <Dati voci={[
+            [usd(x.oggi), "oggi"],
+            [usd(x.netto), `tutto, su ${x.trade} trade`],
+            [<Stato tono="ok">{candidati} CANDIDATE</Stato>, `per caso se ne aspettano ≈ ${f(x.falsi_attesi, 1)}`],
+            [x.genomi_provati, `genomi provati, test al ${Math.round(x.soglie.alfa * 100)}%`],
+          ]} />
+          <Nota>Solo giorni dopo la nascita di ogni genoma, P&L per 1 micro con commissione e slippage. LLR: il test sequenziale di Wald
+            (CANDIDATE sopra {f(x.soglie.sopra)}, RETIRED sotto {f(x.soglie.sotto)}, SEED sotto {x.soglie.trade_min} trade); la barra mostra
+            dov'è il genoma tra le due soglie. Un CANDIDATE si propone: l'idea riparte da s1, e il suo s1 si sovrappone ai giorni del paper.</Nota>
+        </>
       )}
-      <div className="rounded border border-border bg-bg-panel p-2">
-        <Tabella testa={["GENOMA", "MERCATO", "STATO", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "LLR", "OGGI"]}>
-          {genomi.map((g) => <Riga key={g.id} g={g} aperto={aperto === g.id} apri={() => setAperto(aperto === g.id ? null : g.id)} />)}
-        </Tabella>
-        {d.isSuccess && genomi.length === 0 && <p className="p-3 text-xs text-fg-dim">Nessun genoma: la generazione 0 nasce al primo giro del Lab.</p>}
-        {d.isSuccess && vivi.length > 0 && vivi.every((g) => !g.metriche?.trade) &&
-          <p className="p-3 text-xs text-fg-dim">Nessun trade ancora: i genomi sono in paper dal giorno dopo la loro nascita.</p>}
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="min-w-0 flex-[999_1_640px] space-y-4">
+          {ordine.map((st) => {
+            const gs = genomi.filter((g) => g.stato === st);
+            return gs.length > 0 && (
+              <section key={st} aria-label={st}>
+                <h2 className="mb-2 flex items-baseline gap-2 text-sm font-semibold">
+                  <Stato tono={TONO[st]} className="font-mono">{st}</Stato><span className="text-xs font-normal text-fg-muted">{gs.length}</span>
+                </h2>
+                <div className="rounded border border-border bg-bg-panel p-2">
+                  <Tabella testa={["GENOMA", "MERCATO", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "LLR", "OGGI"]}>
+                    {gs.map((g) => <Riga key={g.id} g={g} soglie={x!.soglie} aperto={aperto === g.id}
+                                         apri={() => setAperto(aperto === g.id ? null : g.id)} />)}
+                  </Tabella>
+                </div>
+              </section>
+            );
+          })}
+          {d.isSuccess && genomi.length === 0 && <p className="text-xs text-fg-dim">Nessun genoma: la generazione 0 nasce al primo giro del Lab.</p>}
+          {d.isSuccess && vivi.length > 0 && vivi.every((g) => !g.metriche?.trade) &&
+            <p className="text-xs text-fg-dim">Nessun trade ancora: i genomi sono in paper dal giorno dopo la loro nascita.</p>}
+        </div>
+        {aperto && (
+          <aside className="min-w-0 flex-[1_1_440px] lg:sticky lg:top-4">
+            <Dettaglio key={aperto} id={aperto} chiudi={() => setAperto(null)} />
+          </aside>
+        )}
       </div>
-      {aperto && <Dettaglio id={aperto} chiudi={() => setAperto(null)} />}
     </div>
   );
 }
 
-function Riga({ g, aperto, apri }: { g: Genoma; aperto: boolean; apri: () => void }) {
+// dov'è l'LLR tra la soglia RETIRED (sinistra) e quella CANDIDATE (destra)
+function BarraLlr({ llr, sotto, sopra }: { llr: number | null | undefined; sotto: number; sopra: number }) {
+  if (llr == null) return <span className="text-fg-dim">—</span>;
+  const p = Math.min(1, Math.max(0, (llr - sotto) / (sopra - sotto)));
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span aria-hidden className="relative h-1.5 w-16 rounded-full bg-border-strong">
+        <span className="absolute -top-[3px] h-3 w-1 -translate-x-1/2 rounded-sm bg-fg" style={{ left: `${p * 100}%` }} />
+      </span>
+      {f(llr)}
+    </span>
+  );
+}
+
+function Riga({ g, soglie, aperto, apri }: { g: Genoma; soglie: { sopra: number; sotto: number }; aperto: boolean; apri: () => void }) {
   const m = g.metriche;
   return (
-    <tr className={cn("cursor-pointer align-top", aperto && "bg-bg-elevated")} onClick={apri}>
+    <tr className={cn("align-top", aperto && "bg-accent/5")}>
       <td>
-        <div className="font-mono text-fg">{g.nome}</div>
+        <button type="button" onClick={apri} aria-expanded={aperto}
+                className={cn("text-left font-mono hover:text-accent hover:underline", aperto ? "text-accent" : "text-fg")}>{g.nome}</button>
+        {g.pinned && <span className="ml-1.5 rounded bg-bg-elevated px-1 text-[10px] text-accent">PINNED</span>}
         <div className="text-[11px] text-fg-dim">#{g.id} · gen {g.generazione} · {g.origine} · dal {g.nato_il}{g.proposta ? " · proposto" : ""}</div>
       </td>
       <td className="font-mono">{g.mercato}{g.tf}</td>
-      <td><Stato tono={TONO[g.stato]} className="font-mono">{g.stato}</Stato>{g.pinned && <span className="ml-1 rounded bg-bg-elevated px-1 text-[10px] text-accent">PINNED</span>}</td>
       <td className="text-right font-mono">{m?.trade ?? 0}</td>
       <td className="text-right font-mono">{m?.vinti_pct == null ? "—" : `${f(m.vinti_pct, 0)}%`}</td>
       <td className="text-right font-mono">{f(m?.pf)}</td>
       <td className={cn("text-right font-mono", (m?.netto ?? 0) < 0 ? "text-red-400" : "")}>{usd(m?.netto)}</td>
       <td className="text-right font-mono">{usd(m?.max_dd ? -m.max_dd : null)}</td>
-      <td className="text-right font-mono">{f(m?.llr)}</td>
+      <td className="whitespace-nowrap text-right font-mono"><BarraLlr llr={m?.llr} sotto={soglie.sotto} sopra={soglie.sopra} /></td>
       <td className="text-right font-mono">{usd(m?.oggi)}</td>
     </tr>
   );
@@ -99,7 +144,8 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
   const pinned = !!g && g.segni.filter((s) => s.tipo === "pin" || s.tipo === "unpin").at(-1)?.tipo === "pin";
   const ritirato = !!g?.segni.some((s) => s.tipo === "ritiro");
   return (
-    <Pannello titolo={<span>GENOMA #{id} {g && <>· {g.nome}</>}<button onClick={chiudi} className="ml-3 text-fg-dim hover:text-fg">chiudi</button></span>}>
+    <Pannello titolo={<span className="flex items-center gap-2"><span className="flex-1">GENOMA #{id} {g && <>· {g.nome}</>}</span>
+      <button onClick={chiudi} aria-label="Chiudi" className="h-10 w-10 rounded border border-border-strong text-base text-fg-muted hover:text-fg">×</button></span>}>
       <Avvisi testi={[d.isError ? (d.error as Error).message : null, azione.isError ? (azione.error as Error).message : null,
                       collega.isError ? (collega.error as Error).message : null]} />
       {g && (
@@ -107,7 +153,7 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
           <pre className="whitespace-pre-wrap rounded bg-bg p-3 font-mono text-[11px] text-fg-muted">{g.regole}</pre>
           <p className="text-[11px] text-fg-muted">in paper dal {g.nato_il}{g.al ? ` al ${g.al}` : ""} · {g.metriche?.trade ?? 0} trade · LLR {f(g.metriche?.llr)} · stato {g.stato}</p>
           <div className="flex flex-wrap items-end gap-2">
-            <label className="flex min-w-72 flex-1 flex-col gap-1 text-[11px] text-fg-muted">nota
+            <label className="flex min-w-56 flex-1 flex-col gap-1 text-xs text-fg-muted">nota
               <input value={nota} onChange={(e) => setNota(e.target.value)} className={input} />
             </label>
             <Bottone disabled={azione.isPending} onClick={() => azione.mutate(pinned ? "unpin" : "pin")}>{pinned ? "Unpin" : "Pin"}</Bottone>
