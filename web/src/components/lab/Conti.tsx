@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ESITI_CONTO, lab, quando, type Conto, type CorpoConto, type DalVivo } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato, ApriRiga } from "../gex/ui";
+import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato, ApriRiga, Spiegazione, TitoloSezione } from "../gex/ui";
 
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 2 })}`;
@@ -66,11 +66,7 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
   const t = q.data?.totali;
   return (
     <section className="space-y-3">
-      <h2 className="flex items-center gap-2 font-mono text-xs tracking-wide text-fg-muted">
-        CONTI {dest === "prop" ? "PROP" : "LIVE"}
-        <span className="text-fg-dim">· dal Lab (prima multicharts/live/conti.csv); il saldo dal vivo arriverà da MultiCharts sul VPS</span>
-        <Bottone className="ml-auto" onClick={() => setNuovo(!nuovo)}>{nuovo ? "Annulla" : "Apri un conto"}</Bottone>
-      </h2>
+      <TitoloSezione azioni={<Bottone onClick={() => setNuovo(!nuovo)}>{nuovo ? "Annulla" : "Apri un conto"}</Bottone>}>Conti</TitoloSezione>
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
       <StatoSentinella />
       {nuovo && <NuovoConto dest={dest} fatto={(id) => { setNuovo(false); setAperto(id); }} />}
@@ -366,9 +362,9 @@ function TradeReali({ id }: { id: string }) {
           ))}
         </Tabella>
       )}
-      <Nota>Ore del fill: tra due foto del connettore (~: più di 2 minuti fra le due). Prezzo*: stimato dal saldo chiuso
+      <Spiegazione>Ore del fill: tra due foto del connettore (~: più di 2 minuti fra le due). Prezzo*: stimato dal saldo chiuso
         con la commissione della prop. I punti reali e lo scarto si confrontano con i punti del modello, non con i suoi
-        prezzi (il continuo è aggiustato a ogni rollover). Ingresso del modello: ora di Chicago, chiusura della barra.</Nota>
+        prezzi (il continuo è aggiustato a ogni rollover). Ingresso del modello: ora di Chicago, chiusura della barra.</Spiegazione>
     </div>
   );
 }

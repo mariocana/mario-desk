@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { lab, quando, type PropSim, type RovinaSim, type Simulazione, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella, Stato, type ToniStato, ApriRiga } from "../gex/ui";
+import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella, Stato, type ToniStato, ApriRiga, Spiegazione } from "../gex/ui";
 
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 0 })}`;
@@ -100,8 +100,7 @@ function Modulo({ onFatta, modo }: { onFatta: (id: number) => void; modo: Modo }
   });
 
   return (
-    <Pannello titolo={personale ? "CONTO PERSONALE · il rischio di rovina per size: scegli le strategie e i micro della size ×1"
-                                 : "SIMULATORE DELLE PROP · scegli le strategie, i micro, le prop"}>
+    <Pannello titolo={personale ? "NUOVA SIMULAZIONE · strategie e micro della size ×1" : "NUOVA SIMULAZIONE · strategie, micro, prop"}>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-2">
           <input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="cerca una strategia" className={cn(input, "w-full")} />
@@ -192,12 +191,12 @@ function Modulo({ onFatta, modo }: { onFatta: (id: number) => void; modo: Modo }
           </div>
           <Avvisi testi={[m.isError ? (m.error as Error).message : null]} />
           {personale
-            ? <Nota>I valori di partenza vengono dalla bozza di verifica_live (conto e rovina) e la commissione da quella di MNQ
+            ? <Spiegazione>I valori di partenza vengono dalla bozza di verifica_live (conto e rovina) e la commissione da quella di MNQ
                 della prop {propDefault ?? ""}: scrivi quella del tuo broker. Lo slippage è quello del perimetro. 2.000 anni
                 possibili a blocchi di 5 sessioni su tutti i feriali, tutte le size sugli stessi percorsi; la rovina si misura
-                nel punto peggiore dentro la giornata e un conto in rovina smette di operare. La simulazione si conta per il live.</Nota>
-            : <Nota>Senza combinazioni si prova la griglia: tutti i micro di ciascuna, almeno una accesa. Le size scelte guardando
-            queste tabelle sono scelte sugli stessi dati: il pass rate vero sarà più basso.</Nota>}
+                nel punto peggiore dentro la giornata e un conto in rovina smette di operare. La simulazione si conta per il live.</Spiegazione>
+            : <Spiegazione>Senza combinazioni si prova la griglia: tutti i micro di ciascuna, almeno una accesa. Le size scelte guardando
+            queste tabelle sono scelte sugli stessi dati: il pass rate vero sarà più basso.</Spiegazione>}
         </div>
       </div>
     </Pannello>
@@ -254,11 +253,11 @@ function Risultato({ id }: { id: number }) {
       {r && Object.entries(r.prop).map(([k, p]) => <TabellaProp key={k} p={p} nomi={s.richiesta.strategie.map((x) => x.nome)} />)}
       {r?.funded && <Funded f={r.funded} />}
       {r?.personale && <Rovina r={r.personale} rischio={s.richiesta.personale?.rischio_pct ?? 5} conto={s.richiesta.personale?.conto ?? 0} />}
-      {r && !r.personale && <Nota>Pass rate iid: giorni ricampionati con reimmissione (tentativi indipendenti); contiguo: finestre vere dello
+      {r && !r.personale && <Spiegazione>Pass rate iid: giorni ricampionati con reimmissione (tentativi indipendenti); contiguo: finestre vere dello
         storico; edge zero: gli stessi trade senza la media (quanto viene dalla fortuna). gg = giorni mediani al pass;
         $/funded = prezzo dell'eval / pass rate + attivazione. I giorni sono feriali, anche senza trade: la scadenza di
         una prop è di calendario. Le simulazioni prima dell'8/12/2026 contavano solo i giorni con trade, e per le
-        strategie che operano poco erano ottimiste. Non è un verdetto.</Nota>}
+        strategie che operano poco erano ottimiste. Non è un verdetto.</Spiegazione>}
     </Pannello>
   );
 }
@@ -305,9 +304,9 @@ function TabellaProp({ p, nomi }: { p: PropSim; nomi: string[] }) {
           </tr>
         ))}
       </Tabella>
-      {scenari && <Nota>Gli scenari della giornata sono sui giorni del book con queste size, su tutti i feriali (anche senza trade):
+      {scenari && <Spiegazione>Gli scenari della giornata sono sui giorni del book con queste size, su tutti i feriali (anche senza trade):
         il giorno peggiore e il migliore sono uno solo dello storico; il 5° e il 95° (un giorno su 20) sono quelli su cui
-        conviene ragionare. "Dentro il giorno" è il punto più basso della giornata peggiore, trade dopo trade.</Nota>}
+        conviene ragionare. "Dentro il giorno" è il punto più basso della giornata peggiore, trade dopo trade.</Spiegazione>}
     </div>
   );
 }
@@ -368,8 +367,8 @@ function Funded({ f }: { f: NonNullable<NonNullable<Simulazione["risultato"]>["f
           {!m.passi.length && <p className="text-xs text-fg-dim">Nessun conto arriva al primo payout.</p>}
         </div>
       )}
-      {f.proposta != null && <Nota>La proposta per il funded è la riga con l'EV a tentativo più alto (pass dell'eval × EV del
-        funded − prezzo del tentativo). Clicca una riga per il suo passo per passo.</Nota>}
+      {f.proposta != null && <Spiegazione>La proposta per il funded è la riga con l'EV a tentativo più alto (pass dell'eval × EV del
+        funded − prezzo del tentativo). Clicca una riga per il suo passo per passo.</Spiegazione>}
     </div>
   );
 }
@@ -427,9 +426,9 @@ function Rovina({ r, rischio, conto }: { r: RovinaSim; rischio: number; conto: n
           </tr>
         ))}
       </Tabella>
-      <Nota>Size ×k vuol dire ogni strategia a k volte i micro della size ×1, su gli stessi percorsi. Un conto in rovina smette
+      <Spiegazione>Size ×k vuol dire ogni strategia a k volte i micro della size ×1, su gli stessi percorsi. Un conto in rovina smette
         di operare e chiude al livello di stop. I micro insieme sono un massimo (tutte le strategie dentro nello stesso
-        momento). Le size scelte su questa tabella sono scelte sugli stessi dati: il rischio vero sarà più alto.</Nota>
+        momento). Le size scelte su questa tabella sono scelte sugli stessi dati: il rischio vero sarà più alto.</Spiegazione>
     </div>
   );
 }

@@ -2,9 +2,9 @@
 // Sta nel tab Prop; si cambia da lì (metti / togli, con il blocco morbido) o in Impostazioni; da qui si manda al
 // simulatore così com'è.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lab, quando } from "@/lib/lab";
+import { lab } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, ApriRiga } from "../gex/ui";
+import { Avvisi, Bottone, Nota, Pannello, Tabella, ApriRiga, Spiegazione } from "../gex/ui";
 import { Verdetti } from "./Strategie";
 
 const f2 = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 2 }));
@@ -29,14 +29,12 @@ export function BookVista({ apri, simulatore, impostazioni }: { apri: (slug: str
   const uccise = corpo.strategie.filter((x) => per[x.slug]?.uccisa);
   return (
     <div className="space-y-4">
-      <Dati voci={[
-        [corpo.prop, "prop"], [`v${b.data!.versione}`, "versione del book"], [corpo.deciso_il, "deciso il"],
-        [corpo.attivo_dal ?? "—", "attivo dal"], [`${corpo.strategie.reduce((a, x) => a + x.micro, 0)} micro`, "in tutto"],
-        [`${b.data!.autore} · ${quando(b.data!.creata_il)}`, "salvato"],
-      ]} />
+      <p className="text-xs text-fg-muted">
+        {corpo.prop} · v{b.data!.versione} · deciso il {corpo.deciso_il}{corpo.attivo_dal ? ` · attivo dal ${corpo.attivo_dal}` : " · non ancora attivo"}
+      </p>
       <Avvisi tono="attenzione" testi={[uccise.length ? `Nel book ma uccise: ${uccise.map((x) => x.slug).join(", ")}.` : null]} />
       <Avvisi testi={[simula.isError ? (simula.error as Error).message : null]} />
-      <Pannello titolo={<span>LE VERSIONI NEL BOOK <span className="text-fg-dim">· {b.data!.nota}</span></span>}>
+      <Pannello>
         <Tabella testa={["STRATEGIA · VERSIONE", "MICRO", "PASSO", "GRAFICO", "OOS: N", "PF", "t", "COSTRUZIONE"]}>
           {corpo.strategie.map((x) => {
             const s = per[x.slug];
@@ -64,7 +62,7 @@ export function BookVista({ apri, simulatore, impostazioni }: { apri: (slug: str
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Bottone primo disabled={simula.isPending} onClick={() => simula.mutate()}>Simula il book</Bottone>
           <Bottone onClick={impostazioni}>Il book in Impostazioni (versioni, JSON)</Bottone>
-          <Nota>La simulazione usa l'OOS rappresentativo di ogni versione, con questi micro, sulla prop del book.</Nota>
+          <Spiegazione>La simulazione usa l'OOS rappresentativo di ogni versione, con questi micro, sulla prop del book.</Spiegazione>
         </div>
       </Pannello>
     </div>

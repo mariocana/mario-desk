@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Area, ComposedChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { lab, quando, type DettagliVivo, type StatoVivo } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Nota, Tabella, Stato, type ToniStato } from "../gex/ui";
+import { Avvisi, Nota, Tabella, Stato, type ToniStato, Spiegazione, TitoloSezione } from "../gex/ui";
 
 const TONO: Record<StatoVivo, ToniStato> = { rodaggio: "attesa", buona: "ok", avviso: "attenzione", critica: "problema" };
 const usd = (x: number | null | undefined) =>
@@ -22,10 +22,7 @@ export function DalVivo() {
   const s = d?.soglie;
   return (
     <section className="space-y-3">
-      <h2 className="font-mono text-xs tracking-wide text-fg-muted">
-        DAL VIVO CONTRO IL BACKTEST{" "}
-        <span className="text-fg-dim">· il modello in avanti dall'ingresso nel book, contro l'OOS · $ per 1 micro con i costi della prop e lo slippage del perimetro</span>
-      </h2>
+      <TitoloSezione>Dal vivo</TitoloSezione>
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
       <Avvisi tono="attenzione" testi={[d && !s ? `Soglie non scritte nel perimetro v${d.perimetro_versione}: il Lab dà i numeri ma nessuno stato. Vanno in destinazioni.prop.stati, prima di partire.` : null]} />
       <div className="rounded border border-border bg-bg-panel p-2">
@@ -64,14 +61,14 @@ export function DalVivo() {
           })}
         </Tabella>
         {q.isSuccess && !d?.strategie.length && <p className="p-3 text-xs text-fg-dim">Nessuna strategia nel book con un modello in avanti.</p>}
-        <Nota>
+        <Spiegazione>
           <b className="font-medium text-fg-muted">Una sana sta in</b>: sui percorsi del backtest, la quota dei passi dopo il rodaggio che
           finirebbero in avviso e in critica con le soglie di oggi. Quanto spesso una strategia sana darebbe lo stesso stato.{" "}
           {s
             ? `Stato (perimetro v${d?.perimetro_versione}): rodaggio fino a ${s.rodaggio_trade} trade; avviso con gli ultimi ${s.finestra_trade} sotto il ${s.avviso_percentile}° o il drawdown oltre il ${s.drawdown_avviso_percentile}°; critica sotto l'${s.critico_percentile}° o oltre il ${s.drawdown_critico_percentile}°. `
             : ""}
           Percentili sui percorsi dell'OOS a blocchi di trade consecutivi (il ventaglio a blocchi di sessioni, su tutti i feriali). Il drawdown è quello attuale dall'ultimo massimo, contro il drawdown massimo dei percorsi lunghi quanto il dal vivo: quando recupera, rientra. Il Lab propone; togliere o rimettere una versione nel book lo decide Mario.
-        </Nota>
+        </Spiegazione>
       </div>
       {aperta && d?.strategie.find((r) => r.slug === aperta)?.dettagli && (
         <Dettaglio x={d.strategie.find((r) => r.slug === aperta)!.dettagli!} il={d.strategie.find((r) => r.slug === aperta)!.il} />

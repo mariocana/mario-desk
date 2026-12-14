@@ -42,10 +42,9 @@ export function LabPanel() {
   }, []);
   const ver = useQuery({ queryKey: ["lab-verifica"], queryFn: lab.verifica, refetchInterval: 300_000, retry: 1 });
 
-  // Costruire (le strategie e il Paperlab), Usare (la prop e il live); impostazioni e integrità in fondo
+  // impostazioni e integrità in fondo
   const voci: VoceVista<Vista["v"]>[] = [
-    { key: "strategie", label: "Strategie", gruppo: "Costruire" }, { key: "paperlab", label: "Paperlab", gruppo: "Costruire" },
-    { key: "prop", label: "Prop", gruppo: "Usare" }, { key: "live", label: "Live", gruppo: "Usare" },
+    { key: "strategie", label: "Strategie" }, { key: "paperlab", label: "Paperlab" }, { key: "prop", label: "Prop" }, { key: "live", label: "Live" },
     { key: "impostazioni", label: "Impostazioni", destra: true }, { key: "integrita", label: "Integrità", destra: true },
   ];
   return (

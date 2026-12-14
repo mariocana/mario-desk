@@ -3,7 +3,7 @@
 // vigore quando verifica_live non è una bozza; finché lo è si può solo escludere o riammettere.
 import { useQuery } from "@tanstack/react-query";
 import { lab, quando } from "@/lib/lab";
-import { Bottone, Nota, Pannello, Stato, Tabella } from "../gex/ui";
+import { Bottone, Nota, Pannello, Spiegazione, Stato, Tabella, TitoloSezione } from "../gex/ui";
 import { Riquadri, Riquadro, Versioni } from "./Prop";
 import { Conti } from "./Conti";
 import { Simulatore } from "./Simulatore";
@@ -21,10 +21,7 @@ export function LiveVista({ apri, impostazioni }: { apri: (slug: string) => void
   return (
     <div className="space-y-6">
       <header className="space-y-3">
-        <div>
-          <h1 className="text-xl font-semibold">Live</h1>
-          <p className="text-xs text-fg-muted">il portafoglio sul conto vero, le versioni che possono entrare, il conto personale e i conti live</p>
-        </div>
+        <h1 className="text-xl font-semibold">Live</h1>
         <Riquadri>
           <Riquadro id="live-portafoglio" titolo="Portafoglio" valore={pf.data ? `v${pf.data.versione}` : "—"}
             sotto={p ? `${p.strategie.length} versioni · conto ${p.conto.toLocaleString("it-IT")} $ · ${p.attivo_dal ? `attivo dal ${p.attivo_dal}` : "non ancora attivo"}` : "nessun portafoglio salvato"} />
@@ -38,7 +35,9 @@ export function LiveVista({ apri, impostazioni }: { apri: (slug: string) => void
       </header>
       <div id="live-versioni" className="scroll-mt-4"><Versioni apri={apri} dest="live" /></div>
       <div id="live-portafoglio" className="scroll-mt-4">
-      <Pannello titolo="PORTAFOGLIO">
+      <section className="space-y-3">
+      <TitoloSezione azioni={<Bottone onClick={impostazioni}>verifica_live in Impostazioni</Bottone>}>Portafoglio</TitoloSezione>
+      <Pannello>
         {pf.data ? (
           <>
             <p className="mb-2 text-[11px] text-fg-muted">v{pf.data.versione} · conto {pf.data.corpo.conto.toLocaleString("it-IT")} $ · deciso il {pf.data.corpo.deciso_il}
@@ -63,15 +62,12 @@ export function LiveVista({ apri, impostazioni }: { apri: (slug: string) => void
             ? "Finché verifica_live è una bozza la prova d'ingresso live non si fa: si può solo escludere o riammettere."
             : "La prima versione entra con una prova d'ingresso live passata contro il portafoglio v0 (vuoto), oppure con una deroga scritta: dalla tabella qui sopra."}</Nota>
         )}
-        <Nota>La size piena è quella decisa; in uso c'è la frazione dello scalino (verifica_live). Gli scalini salgono a mano, una versione nuova del portafoglio, dopo i trade per scalino: il forward si misura quando ci sono i conti (fase 2). Lo spegnimento viene dagli stati del dal vivo (fase 3).</Nota>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Bottone onClick={impostazioni}>verifica_live in Impostazioni</Bottone>
-          {vl.data && <span className="text-[11px] text-fg-dim">v{vl.data.versione}{bozza ? " (bozza)" : ""} · {vl.data.autore} · {quando(vl.data.creata_il)} · {vl.data.nota}</span>}
-        </div>
+        <Spiegazione>La size piena è quella decisa; in uso c'è la frazione dello scalino (verifica_live). Gli scalini salgono a mano, una versione nuova del portafoglio, dopo i trade per scalino: il forward si misura quando ci sono i conti (fase 2). Lo spegnimento viene dagli stati del dal vivo (fase 3).</Spiegazione>
       </Pannello>
+      </section>
       </div>
       <section className="space-y-3">
-        <h2 className="font-mono text-xs tracking-wide text-fg-muted">CONTO PERSONALE <span className="text-fg-dim">· il rischio di rovina per size: libero, non decide niente, ma ogni simulazione si conta per il live</span></h2>
+        <TitoloSezione>Conto personale</TitoloSezione>
         <Simulatore modo="personale" />
       </section>
       <div id="live-conti" className="scroll-mt-4"><Conti dest="live" /></div>

@@ -117,6 +117,28 @@ export function ApriRiga({ children, aperta, className }: { children: ReactNode;
   );
 }
 
+// Il titolo di una sezione di pagina (Book, Dal vivo, Conti...): corto, senza spiegazioni in coda; le azioni a destra.
+export function TitoloSezione({ children, azioni }: { children: ReactNode; azioni?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <h2 className="text-base font-semibold text-fg">{children}</h2>
+      {azioni && <div className="ml-auto flex flex-wrap items-center gap-2">{azioni}</div>}
+    </div>
+  );
+}
+
+// Le spiegazioni lunghe (come si leggono i numeri, da dove vengono): chiuse, si aprono a richiesta.
+export function Spiegazione({ children }: { children: ReactNode }) {
+  return (
+    <details className="group mt-2 text-xs text-fg-muted">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 py-1 text-fg-dim hover:text-fg">
+        <span aria-hidden className="transition-transform group-open:rotate-90">›</span>come si legge
+      </summary>
+      <div className="mt-1 max-w-3xl leading-relaxed">{children}</div>
+    </details>
+  );
+}
+
 export function Nota({ children }: { children: ReactNode }) {
   return <p className="mt-2 text-[11px] leading-relaxed text-fg-dim">{children}</p>;
 }

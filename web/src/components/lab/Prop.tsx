@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab, quando, type Book, type PortafoglioLive, type Strategia, type StatoDest, type VoceDest } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Nota, Pannello, Tabella, Stato, type ToniStato } from "../gex/ui";
+import { Avvisi, Bottone, Nota, Pannello, Spiegazione, Tabella, TitoloSezione, Stato, type ToniStato } from "../gex/ui";
 import { BookVista } from "./Book";
 import { Simulatore } from "./Simulatore";
 import { Conti } from "./Conti";
@@ -83,21 +83,18 @@ export function PropVista({ apri, impostazioni }: { apri: (slug: string) => void
   return (
     <div className="space-y-6">
       <header className="space-y-3">
-        <div>
-          <h1 className="text-xl font-semibold">Prop</h1>
-          <p className="text-xs text-fg-muted">il book in vigore, come va dal vivo, le versioni che possono entrare, il simulatore e i conti</p>
-        </div>
+        <h1 className="text-xl font-semibold">Prop</h1>
         <Riepilogo />
       </header>
       <section id="prop-book" className="scroll-mt-4 space-y-3">
-        <h2 className="font-mono text-xs tracking-wide text-fg-muted">IL BOOK IN VIGORE</h2>
+        <TitoloSezione>Book in vigore</TitoloSezione>
         <BookVista apri={apri} simulatore={(id) => { setSim(id); document.getElementById("prop-simulatore")?.scrollIntoView({ behavior: "smooth" }); }}
                    impostazioni={impostazioni} />
       </section>
       <div id="prop-dal-vivo" className="scroll-mt-4"><DalVivo /></div>
       <div id="prop-versioni" className="scroll-mt-4"><Versioni apri={apri} dest="prop" /></div>
-      <section id="prop-simulatore" className="space-y-3">
-        <h2 className="font-mono text-xs tracking-wide text-fg-muted">SIMULATORE <span className="text-fg-dim">· libero: non decide niente, ma ogni simulazione si conta accanto alla prova d'ingresso</span></h2>
+      <section id="prop-simulatore" className="scroll-mt-4 space-y-3">
+        <TitoloSezione>Simulatore</TitoloSezione>
         <Simulatore aperta={sim} setAperta={setSim} />
       </section>
       <div id="prop-conti" className="scroll-mt-4"><Conti dest="prop" /></div>
@@ -122,12 +119,7 @@ export function Versioni({ apri, dest }: { apri: (slug: string) => void; dest: "
 
   return (
     <section className="space-y-3">
-      <h2 className="font-mono text-xs tracking-wide text-fg-muted">
-        LE VERSIONI PER {dest === "prop" ? "LA PROP" : "IL LIVE"}{" "}
-        {dest === "prop" && d.data?.book && <span className="text-fg-dim">· prova d'ingresso contro il book v{d.data.book.versione} su {d.data.book.prop}</span>}
-        {dest === "live" && d.data?.prova_possibile && <span className="text-fg-dim">· prova d'ingresso contro il portafoglio {d.data.book ? `v${d.data.book.versione}` : "v0 (vuoto)"}</span>}
-        {d.data && !d.data.prova_possibile && <span className="text-fg-dim">· la prova d'ingresso non si fa ancora (verifica_live è una bozza)</span>}
-      </h2>
+      <TitoloSezione>Versioni</TitoloSezione>
       <Avvisi testi={[d.isError ? (d.error as Error).message : null]} />
       <div className="rounded border border-border bg-bg-panel p-2">
         <Tabella testa={["STRATEGIA · VERSIONE", "STATO", "ULTIMA PROVA", "SIMULAZIONI", "OOS: N", "PF", "t", ""]}>
@@ -172,9 +164,9 @@ export function Versioni({ apri, dest }: { apri: (slug: string) => void; dest: "
           })}
         </Tabella>
         {d.isSuccess && voci.length === 0 && <p className="p-3 text-xs text-fg-dim">Nessuna versione viva con un OOS.</p>}
-        <Nota>{dest === "prop"
+        <Spiegazione>{dest === "prop"
           ? "Lo stato è del Lab, calcolato: la prova d'ingresso si fa contro il book in vigore, una volta per versione del book. Una versione nuova entra nel book con una prova passata, oppure con una deroga scritta (resta sulla voce)."
-          : "Lo stato per il live è del Lab, calcolato, ed è indipendente da quello per la prop: una versione può essere attiva nel book e da provare (o esclusa) per il live. La prova d'ingresso live si fa contro il portafoglio in vigore (v0 se non c'è): edge sull'IS, dal vivo della fase 3, bilancio di rischio sul conto. Una versione entra nel portafoglio con una prova passata, oppure con una deroga scritta."}</Nota>
+          : "Lo stato per il live è del Lab, calcolato, ed è indipendente da quello per la prop: una versione può essere attiva nel book e da provare (o esclusa) per il live. La prova d'ingresso live si fa contro il portafoglio in vigore (v0 se non c'è): edge sull'IS, dal vivo della fase 3, bilancio di rischio sul conto. Una versione entra nel portafoglio con una prova passata, oppure con una deroga scritta."}</Spiegazione>
       </div>
       {azione && (dest === "live" ? !pf.isLoading : bk.data) && (
         <Pannello titolo={<span>{TITOLO[azione.tipo]} · <span className="text-fg">{azione.slug}</span></span>}>
