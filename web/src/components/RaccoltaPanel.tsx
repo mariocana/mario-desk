@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Play, Upload } from "lucide-react";
 import { api, type BridgeDatalake, type Campo, type Lavoro, type Orario, type ValoreCampo } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { Stato, type ToniStato } from "./gex/ui";
+import { Avvisi, Bottone, Stato, type ToniStato } from "./gex/ui";
 
 const GIORNI = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
 const MODI: Record<string, string> = { "": "normale", "--full": "completo", "--replace": "sostituisci" };
@@ -118,135 +118,197 @@ export function RaccoltaPanel() {
   const d = elenco.data;
   const gruppi = d ? [...d.gruppi, ...new Set(d.lavori.map((l) => l.gruppo).filter((g) => !d.gruppi.includes(g)))] : [];
 
+  const scelta = d?.lavori.find((l) => l.id === logId);
+  const tutte = d?.lavori ?? [];
+  const inErrore = tutte.filter((l) => esitoDi(l) === "errore").length;
+  const senzaChiave = tutte.filter((l) => l.chiavi.some((k) => !k.presente)).length;
+
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden">
-      <div className="flex w-[58%] min-w-[520px] flex-col overflow-y-auto border-r border-border p-4">
-        <h2 className="mb-3 font-mono text-xs tracking-wide text-fg-muted">FONTI DEL DATALAKE</h2>
-        {errore && <div className="mb-3 rounded border border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-300">{errore}</div>}
-        {elenco.isError && <div className="text-xs text-red-300">datalake non risponde: {String(elenco.error)}</div>}
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-[1360px] space-y-4 p-4">
+        <header>
+          <h1 className="text-xl font-semibold">Raccolta</h1>
+          {d && (
+            <p className="flex flex-wrap gap-x-2 text-xs text-fg-muted">
+              <span>{tutte.length} fonti in {gruppi.length} gruppi · {tutte.filter((l) => l.orario.automatico).length} automatiche</span>
+              {inErrore > 0 && <Stato tono="problema">{inErrore} in errore</Stato>}
+              {senzaChiave > 0 && <Stato tono="attenzione">{senzaChiave} senza chiave</Stato>}
+            </p>
+          )}
+        </header>
+        <Avvisi testi={[errore, elenco.isError ? `datalake non risponde: ${String(elenco.error)}` : null]} />
         {d && !d.pianificatore && (
-          <div className="mb-3 rounded border border-border bg-bg-elevated px-3 py-2 text-xs text-fg-muted">
-            In locale la raccolta è sempre a mano (il Mac non è sempre acceso): gli orari si salvano, ma qui parte
-            tutto dal bottone AVVIA. Partono da soli solo dove il pianificatore è acceso.
-          </div>
+          <Avvisi tono="info" testi={["In locale la raccolta è sempre a mano (il Mac non è sempre acceso): gli orari si salvano, ma qui " +
+            "parte tutto dal bottone Avvia. Partono da soli solo dove il pianificatore è acceso."]} />
         )}
-        {d && gruppi.map((g) => {
-          const lavori = d.lavori.filter((l) => l.gruppo === g);
-          if (!lavori.length) return null;
-          const chiuso = chiusi.includes(g);
-          const errori = lavori.filter((l) => esitoDi(l) === "errore").length;
-          const auto = lavori.filter((l) => l.orario.automatico).length;
-          return (
-            <section key={g} className="mb-3">
-              <button type="button" onClick={() => giraGruppo(g)}
-                      className="flex w-full items-center gap-2 border-b border-border py-1.5 text-left font-mono text-[11px] tracking-wide text-fg-muted hover:text-fg">
-                {chiuso ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                <span className="text-fg">{g.toUpperCase()}</span>
-                <span className="text-fg-dim">· {lavori.length} {lavori.length === 1 ? "fonte" : "fonti"}{auto ? ` · ${auto} automatiche` : ""}</span>
-                {errori > 0 && <span className="text-red-400">· {errori} in errore</span>}
-                {lavori.some((l) => l.in_corso) && <span className="text-accent">· in corso</span>}
-              </button>
-              {!chiuso && (
-                <div className="mt-2 space-y-2">
-                  {lavori.map((l) => (
-                    <SchedaFonte key={l.id} l={l} aperta={logId === l.id} pianificatore={d.pianificatore}
-                                 occupato={!!occupato} onApri={() => setAperto(aperto === l.id ? null : l.id)}
-                                 onAvvia={(modo) => avvia.mutate({ id: l.id, modo })}
-                                 multicharts={l.id === "multicharts" ? d.multicharts : undefined}
-                                 bridge={l.id === "multicharts" ? d.bridge : undefined} />
-                  ))}
-                </div>
-              )}
-            </section>
-          );
-        })}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="border-b border-border px-4 py-2 font-mono text-[11px] tracking-wide text-fg-muted">
-          LOG {logId ? `· ${d?.lavori.find((l) => l.id === logId)?.nome ?? logId}` : ""}
-          {log.data?.in_corso && <span className="ml-2 text-accent">in corso…</span>}
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="min-w-0 flex-[999_1_600px] space-y-3">
+            {d && gruppi.map((g) => {
+              const lavori = d.lavori.filter((l) => l.gruppo === g);
+              if (!lavori.length) return null;
+              const chiuso = chiusi.includes(g);
+              const errori = lavori.filter((l) => esitoDi(l) === "errore").length;
+              const auto = lavori.filter((l) => l.orario.automatico).length;
+              return (
+                <section key={g}>
+                  <button type="button" onClick={() => giraGruppo(g)} aria-expanded={!chiuso}
+                          className="flex w-full flex-wrap items-center gap-x-2 rounded py-2 text-left text-xs text-fg-muted hover:text-fg">
+                    {chiuso ? <ChevronRight aria-hidden className="h-4 w-4" /> : <ChevronDown aria-hidden className="h-4 w-4" />}
+                    <span className="text-sm font-semibold text-fg">{g}</span>
+                    <span>{lavori.length} {lavori.length === 1 ? "fonte" : "fonti"}{auto ? ` · ${auto} automatiche` : ""}</span>
+                    {errori > 0 && <Stato tono="problema">{errori} in errore</Stato>}
+                    {lavori.some((l) => l.in_corso) && <Stato tono="attesa">in corso</Stato>}
+                  </button>
+                  {!chiuso && (
+                    <div className="overflow-x-auto rounded border border-border bg-bg-panel">
+                      <table className="w-full text-[13px]">
+                        <thead>
+                          <tr className="text-left font-mono text-[11px] tracking-wide text-fg-muted">
+                            <th scope="col" className="w-[36%] border-b border-border-strong px-3 py-2 font-normal">FONTE</th>
+                            <th scope="col" className="w-[24%] border-b border-border-strong px-3 py-2 font-normal">ORARIO</th>
+                            <th scope="col" className="w-[24%] border-b border-border-strong px-3 py-2 font-normal">ULTIMO GIRO</th>
+                            <th scope="col" className="border-b border-border-strong px-3 py-2"><span className="sr-only">Azione</span></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {lavori.map((l) => (
+                            <RigaFonte key={l.id} l={l} aperta={logId === l.id} occupato={!!occupato}
+                                       onApri={() => setAperto(aperto === l.id ? null : l.id)}
+                                       onAvvia={() => avvia.mutate({ id: l.id, modo: l.modi.length ? l.modi[0] : undefined })} />
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+          <aside aria-label={scelta ? scelta.nome : "Fonte"} className="min-w-0 flex-[1_1_400px] rounded border border-border bg-bg-panel lg:sticky lg:top-4">
+            {scelta && d ? (
+              <DettaglioFonte key={scelta.id} l={scelta} pianificatore={d.pianificatore} occupato={!!occupato}
+                              onChiudi={() => setAperto(null)} onAvvia={(modo) => avvia.mutate({ id: scelta.id, modo })}
+                              log={logId ? (log.data?.righe.join("\n") || "nessun log: questo lavoro non è ancora partito") : ""}
+                              logInCorso={!!log.data?.in_corso}
+                              multicharts={scelta.id === "multicharts" ? d.multicharts : undefined}
+                              bridge={scelta.id === "multicharts" ? d.bridge : undefined} />
+            ) : (
+              <p className="p-4 text-xs text-fg-muted">Apri una fonte per vederne orario, chiavi, impostazioni e log.</p>
+            )}
+          </aside>
         </div>
-        <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap px-4 py-3 font-mono text-[11px] leading-relaxed text-fg-muted">
-          {logId ? (log.data?.righe.join("\n") || "nessun log: questo lavoro non è ancora partito") : "apri una fonte per vederne il log"}
-        </pre>
       </div>
     </div>
   );
 }
 
-// Una fonte: in testa nome, esito e AVVIA; aperta, tutto il resto.
-function SchedaFonte({ l, aperta, pianificatore, occupato, onApri, onAvvia, multicharts, bridge }: {
-  l: Lavoro; aperta: boolean; pianificatore: boolean; occupato: boolean;
-  onApri: () => void; onAvvia: (modo?: string) => void;
+// i giorni dell'orario in breve: ogni giorno, lun–ven, o l'elenco
+function giorniTesto(g: number[]) {
+  if (g.length === 7) return "ogni giorno";
+  if (g.join() === "0,1,2,3,4") return "lun–ven";
+  return g.map((d) => GIORNI[d]).join(" ");
+}
+
+// Una fonte nella tabella del suo gruppo: il nome apre il dettaglio a lato.
+function RigaFonte({ l, aperta, occupato, onApri, onAvvia }: {
+  l: Lavoro; aperta: boolean; occupato: boolean; onApri: () => void; onAvvia: () => void;
+}) {
+  const esito = esitoDi(l);
+  const manca = l.chiavi.filter((k) => !k.presente);
+  const cambiati = l.campi.filter((c) => c.cambiato).length;
+  const td = cn("border-b border-border px-3 py-2 align-middle group-last:border-b-0", aperta && "bg-accent/5");
+  return (
+    <tr className="group">
+      <td className={td}>
+        <button type="button" onClick={onApri} aria-expanded={aperta}
+                className={cn("text-left font-medium hover:text-accent hover:underline", aperta ? "text-accent" : "text-fg")}>
+          {l.nome}
+        </button>
+        {(manca.length > 0 || cambiati > 0) && (
+          <div className="mt-0.5 flex flex-wrap gap-x-3 text-[11px]">
+            {manca.length > 0 && <Stato tono="attenzione">manca {manca.map((k) => k.nome).join(", ")}</Stato>}
+            {cambiati > 0 && <span className="text-fg-muted">{cambiati} {cambiati === 1 ? "impostazione cambiata" : "impostazioni cambiate"}</span>}
+          </div>
+        )}
+      </td>
+      <td className={cn(td, "font-mono text-xs")}>
+        {l.orario.automatico ? `${giorniTesto(l.orario.giorni)} ${l.orario.ora}` : <Stato tono="fuori">a mano</Stato>}
+      </td>
+      <td className={cn(td, "text-xs")}>
+        <Stato tono={tonoEsito(esito)}>{esito}</Stato>
+        {l.ultimo && <span className="ml-2 font-mono text-[11px] text-fg-dim">{quando(l.ultimo.avviato)} · {l.ultimo.secondi}s</span>}
+      </td>
+      <td className={cn(td, "text-right")}>
+        {l.in_corso ? <span className="text-xs text-fg-muted">sta girando</span>
+          : manca.length ? <span className="text-xs text-fg-muted">serve la chiave</span>
+          : (
+            <button type="button" disabled={occupato} onClick={onAvvia} title={occupato ? "sta girando un altro lavoro" : undefined}
+                    className="inline-flex h-10 items-center gap-1.5 rounded border border-border-strong px-3 text-[13px] font-medium text-fg hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-30">
+              <Play aria-hidden className="h-3 w-3" /> {esito === "errore" ? "Riprova" : "Avvia"}
+            </button>
+          )}
+      </td>
+    </tr>
+  );
+}
+
+// La fonte aperta, a lato: orario, chiavi, impostazioni, caricamento MultiCharts, modo e avvio, log.
+function DettaglioFonte({ l, pianificatore, occupato, onChiudi, onAvvia, log, logInCorso, multicharts, bridge }: {
+  l: Lavoro; pianificatore: boolean; occupato: boolean; onChiudi: () => void; onAvvia: (modo?: string) => void;
+  log: string; logInCorso: boolean;
   multicharts?: { nome: string; mb: number | null; caricato: string | null }[];
   bridge?: BridgeDatalake;
 }) {
   const [modo, setModo] = useState(l.modi[0] ?? "");
-  const esito = esitoDi(l);
   const manca = l.chiavi.filter((k) => !k.presente);
-  const cambiati = l.campi.filter((c) => c.cambiato).length;
   return (
-    <div className={cn("rounded border border-border", aperta ? "bg-bg-elevated" : "bg-bg-panel")}>
-      <div className="flex items-center gap-3 px-3 py-2">
-        <button type="button" onClick={onApri} aria-expanded={aperta}
-                className="-m-1 flex min-w-0 flex-1 items-start gap-3 rounded p-1 text-left hover:bg-bg-elevated">
-        {aperta ? <ChevronDown aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg-dim" /> : <ChevronRight aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg-dim" />}
-        <span className="block min-w-0 flex-1">
-          <span className="block text-[13px] font-medium text-fg">{l.nome}</span>
-          <span className="mt-0.5 flex flex-wrap gap-x-3 font-mono text-[11px] text-fg-dim">
-            <span>{l.orario.automatico ? `automatico ${l.orario.ora}` : "a mano"}</span>
-            {cambiati > 0 && <span className="text-accent">{cambiati} {cambiati === 1 ? "impostazione cambiata" : "impostazioni cambiate"}</span>}
-            {manca.length > 0 && <Stato tono="attenzione">manca {manca.map((k) => k.nome).join(", ")}</Stato>}
-          </span>
-        </span>
-        </button>
-        <div className="whitespace-nowrap text-right font-mono text-xs">
-          <Stato tono={tonoEsito(esito)}>{esito}</Stato>
-          <div className="text-[11px] text-fg-dim">{quando(l.ultimo?.avviato)}{l.ultimo ? ` · ${l.ultimo.secondi}s` : ""}</div>
+    <div className="space-y-4 p-4 text-xs">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold text-fg">{l.nome}</h2>
+          <p className="text-fg-muted">{l.descrizione}</p>
         </div>
-        <div className="flex items-center">
-          {l.modi.length > 0 && (
-            <select value={modo} onChange={(e) => setModo(e.target.value)} aria-label="Modo"
-                    className="mr-2 h-10 rounded border border-border-strong bg-bg-panel px-1.5 font-mono text-xs">
+        <button type="button" onClick={onChiudi} aria-label="Chiudi"
+                className="h-10 w-10 shrink-0 rounded border border-border-strong text-base text-fg-muted hover:text-fg">×</button>
+      </div>
+      <Riga titolo="ORARIO"><OrarioCella l={l} acceso={pianificatore} /></Riga>
+      {l.chiavi.length > 0 && (
+        <Riga titolo="CHIAVI">
+          <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px]">
+            {l.chiavi.map((k) => <Stato key={k.nome} tono={k.presente ? "ok" : "attenzione"}>{k.nome}</Stato>)}
+          </div>
+          {manca.length > 0 && <div className="mt-1 text-[11px] text-fg-dim">Si mettono in mario-desk/locale/.env, poi docker compose up -d datalake: qui non si scrivono.</div>}
+        </Riga>
+      )}
+      {l.campi.length > 0 && <Riga titolo="IMPOSTAZIONI"><Impostazioni l={l} /></Riga>}
+      {multicharts && <CaricaMultiCharts file={multicharts} bridge={bridge} />}
+      <div className="flex flex-wrap items-center gap-2">
+        {l.modi.length > 0 && (
+          <label className="flex items-center gap-2 text-fg-muted">Modo
+            <select value={modo} onChange={(e) => setModo(e.target.value)}
+                    className="h-10 rounded border border-border-strong bg-bg-panel px-1.5 font-mono text-xs text-fg">
               {l.modi.map((m) => <option key={m} value={m}>{MODI[m] ?? m}</option>)}
             </select>
-          )}
-          <button disabled={occupato || manca.length > 0} onClick={() => onAvvia(l.modi.length ? modo : undefined)}
-                  title={manca.length ? `mancano ${manca.map((k) => k.nome).join(", ")}` : occupato ? "sta girando un altro lavoro" : ""}
-                  className="inline-flex h-10 items-center gap-1.5 rounded border border-border-strong px-3 font-mono text-xs text-fg hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-30">
-            <Play aria-hidden className="h-3 w-3" /> AVVIA
-          </button>
-        </div>
+          </label>
+        )}
+        <Bottone primo className="ml-auto" disabled={occupato || manca.length > 0} onClick={() => onAvvia(l.modi.length ? modo : undefined)}
+                 title={manca.length ? `mancano ${manca.map((k) => k.nome).join(", ")}` : occupato ? "sta girando un altro lavoro" : undefined}>
+          Avvia ora
+        </Bottone>
       </div>
-      {aperta && (
-        <div className="space-y-4 border-t border-border px-3 py-3 pl-9 text-xs">
-          <p className="text-fg-muted">{l.descrizione}</p>
-          <Riga titolo="ORARIO"><OrarioCella l={l} acceso={pianificatore} /></Riga>
-          {l.chiavi.length > 0 && (
-            <Riga titolo="CHIAVI">
-              <div className="flex flex-wrap gap-1.5">
-                {l.chiavi.map((k) => (
-                  <span key={k.nome} className={cn("rounded border px-1.5 py-0.5 font-mono text-[10px]",
-                    k.presente ? "border-green-900 text-green-400" : "border-amber-900 text-amber-400")}>
-                    {k.presente ? "✓" : "✗"} {k.nome}
-                  </span>
-                ))}
-              </div>
-              {manca.length > 0 && <div className="mt-1 text-[10px] text-fg-dim">Si mettono in mario-desk/locale/.env, poi docker compose up -d datalake: qui non si scrivono.</div>}
-            </Riga>
-          )}
-          {l.campi.length > 0 && <Riga titolo="IMPOSTAZIONI"><Impostazioni l={l} /></Riga>}
-          {multicharts && <CaricaMultiCharts file={multicharts} bridge={bridge} />}
-        </div>
-      )}
+      <Riga titolo={`LOG${logInCorso ? " · in corso…" : ""}`}>
+        <pre className="max-h-[420px] min-h-[120px] overflow-auto whitespace-pre-wrap rounded border border-border bg-bg p-3 font-mono text-[11px] leading-relaxed text-fg-muted">
+          {log}
+        </pre>
+      </Riga>
     </div>
   );
 }
 
 function Riga({ titolo, children }: { titolo: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[90px_1fr] gap-3">
-      <div className="pt-0.5 font-mono text-[10px] tracking-wide text-fg-dim">{titolo}</div>
+    <div className="flex flex-col gap-1.5">
+      <div className="font-mono text-[11px] tracking-wide text-fg-dim">{titolo}</div>
       <div className="min-w-0">{children}</div>
     </div>
   );
