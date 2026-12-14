@@ -41,13 +41,22 @@ export function Impostazioni({ iniziale }: { iniziale?: string }) {
     <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
       <Pannello titolo="TIPI">
         <div className="space-y-1">
-          {(el.data?.impostazioni ?? []).map((x) => (
-            <button key={x.tipo} onClick={() => setTipo(x.tipo)}
-              className={cn("block w-full rounded px-2 py-1 text-left text-xs", x.tipo === tipo ? "bg-bg-elevated text-accent" : "text-fg-muted hover:text-fg")}>
-              {NOMI[x.tipo] ?? x.tipo}
-              <span className="ml-1 font-mono text-[10px] text-fg-dim">{x.versione ? `v${x.versione}` : "da seminare"}</span>
-            </button>
-          ))}
+          {([["in uso", false], ["superate", true]] as const).map(([gruppo, sup]) => {
+            const tipi = (el.data?.impostazioni ?? []).filter((x) => !!x.superata_da === sup);
+            return tipi.length > 0 && (
+              <div key={gruppo} className="pb-2">
+                <div className="px-2 pb-1 pt-2 font-mono text-[11px] tracking-wide text-fg-dim">{gruppo.toUpperCase()}</div>
+                {tipi.map((x) => (
+                  <button key={x.tipo} onClick={() => setTipo(x.tipo)} aria-current={x.tipo === tipo ? "true" : undefined}
+                    className={cn("flex w-full items-baseline justify-between gap-2 rounded px-2 py-2 text-left text-[13px]",
+                      x.tipo === tipo ? "bg-accent/10 text-accent" : "text-fg-muted hover:bg-bg-elevated hover:text-fg")}>
+                    <span className={sup ? "line-through" : ""}>{NOMI[x.tipo] ?? x.tipo}</span>
+                    <span className="font-mono text-[11px] text-fg-dim">{x.versione ? `v${x.versione}` : "da seminare"}</span>
+                  </button>
+                ))}
+              </div>
+            );
+          })}
         </div>
         <Avvisi testi={[el.isError ? (el.error as Error).message : null]} />
       </Pannello>
@@ -89,7 +98,7 @@ export function Impostazioni({ iniziale }: { iniziale?: string }) {
           <Pannello titolo={`COSA CAMBIA DALLA V${diff.data.da} ALLA V${diff.data.a}`}>
             <Tabella testa={["VALORE", "PRIMA", "DOPO"]}>
               {diff.data.cambi.map((c) => (
-                <tr key={c.percorso}><td className="font-mono">{c.percorso}</td><td className="font-mono text-red-300">{fmt(c.prima)}</td><td className="font-mono text-green-300">{fmt(c.dopo)}</td></tr>
+                <tr key={c.percorso}><td className="font-mono">{c.percorso}</td><td className="font-mono text-fg-muted line-through">{fmt(c.prima)}</td><td className="font-mono font-semibold text-fg">{fmt(c.dopo)}</td></tr>
               ))}
             </Tabella>
           </Pannello>
