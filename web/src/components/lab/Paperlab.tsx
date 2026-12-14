@@ -14,11 +14,9 @@ const f = (x: number | null | undefined, d = 2) => (x == null ? "—" : x.toLoca
 const input = "h-10 rounded border border-border-strong bg-bg px-2 font-mono text-xs focus:border-accent focus:outline-none";
 
 export function Paperlab() {
-  const qc = useQueryClient();
   const [ritirati, setRitirati] = useState(false);
   const [aperto, setAperto] = useState<string | null>(null);
   const d = useQuery({ queryKey: ["lab-paperlab", ritirati], queryFn: () => lab.paperlab(ritirati), refetchInterval: 60_000 });
-  const evolvi = useMutation({ mutationFn: lab.evolvi, onSuccess: () => qc.invalidateQueries({ queryKey: ["lab-paperlab"] }) });
   const x = d.data;
   const ordine: StatoGenoma[] = ["CANDIDATE", "WATCH", "SEED", "RETIRED"];
   const genomi = [...(x?.genomi ?? [])].sort((a, b) =>
@@ -45,9 +43,8 @@ export function Paperlab() {
         <label className="flex items-center gap-2 text-xs text-fg-muted">
           <input type="checkbox" className="h-4 w-4 accent-accent" checked={ritirati} onChange={(e) => setRitirati(e.target.checked)} />mostra i ritirati
         </label>
-        <Bottone primo disabled={evolvi.isPending} onClick={() => evolvi.mutate()}>{evolvi.isPending ? "…" : "Evolve"}</Bottone>
       </header>
-      <Avvisi testi={[d.isError ? (d.error as Error).message : null, evolvi.isError ? (evolvi.error as Error).message : null,
+      <Avvisi testi={[d.isError ? (d.error as Error).message : null,
                       x?.thread?.errore ? `il thread del Paperlab: ${x.thread.errore}` : null]} />
       {x && (
         <>
