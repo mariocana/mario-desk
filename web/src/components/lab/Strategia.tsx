@@ -17,16 +17,22 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
   const s = q.data;
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
+      <header className="flex flex-wrap items-center gap-3">
         <Bottone onClick={indietro}>← Strategie</Bottone>
-        <h2 className="font-mono text-sm text-fg">
-          {s ? <>{s.versione.strategia_titolo} <span className="text-accent">· versione {s.versione.nome}</span> <span className="text-fg-dim">({slug})</span></> : slug}
-        </h2>
-        {s && (eIdea(s) && s.uccisa
-          ? <span className="font-mono text-xs text-red-400">CHIUSA</span>
-          : <span className="font-mono text-xs text-fg-muted">passo {s.passo}</span>)}
-        {s && <Verdetti s={s} />}
-      </div>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold">
+            {s ? <>{s.versione.strategia_titolo} <span className="text-accent">· versione {s.versione.nome}</span></> : slug}
+          </h1>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
+            <span className="font-mono">{slug}</span>
+            {s && (eIdea(s) && s.uccisa
+              ? <Stato tono="problema">chiusa al passo {s.uccisa.passo}</Stato>
+              : <span>passo {s.passo}</span>)}
+            {s && s.ferma.length > 0 && <Stato tono="attenzione">ferma: replica MultiCharts</Stato>}
+            {s && <Verdetti s={s} />}
+          </p>
+        </div>
+      </header>
       <Avvisi testi={[
         q.isError ? (q.error as Error).message : null,
         s && eIdea(s) && s.uccisa ? `Chiusa al passo ${s.uccisa.passo} il ${quando(s.uccisa.ts)}.` : null,
@@ -47,16 +53,19 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
             [s.madre ? <button className="text-accent" onClick={() => apri(s.madre!)}>{s.madre}</button> : "—", "madre"],
             [s.perimetro_versione ? `v${s.perimetro_versione}` : "—", "perimetro alla nascita"],
           ]} />
-          <VersioneVista s={s} apri={apri} />
-          {eIdea(s) && <MotoreIdea s={s} />}
-          <NumeriVista s={s} />
-          {s.numeri?.is?.n ? <RobustezzaVista slug={slug} /> : null}
-          <Documenti s={s} />
-          <CodiceVista s={s} />
-          <Reports s={s} />
-          <Runs slug={slug} />
-          <Giudizi s={s} />
-          <Cronologia s={s} />
+          <Indice voci={[["versione", "Versione"], ...(eIdea(s) ? [["motore", "Motore"] as [string, string]] : []), ["numeri", "Numeri"],
+            ...(s.numeri?.is?.n ? [["robustezza", "Robustezza"] as [string, string]] : []), ["documenti", "Documenti"], ["codice", "Codice"],
+            ["report", "Report"], ["run", "Run"], ["giudizi", "Giudizi"], ["cronologia", "Cronologia"]]} />
+          <Sezione id="versione"><VersioneVista s={s} apri={apri} /></Sezione>
+          {eIdea(s) && <Sezione id="motore"><MotoreIdea s={s} /></Sezione>}
+          <Sezione id="numeri"><NumeriVista s={s} /></Sezione>
+          {s.numeri?.is?.n ? <Sezione id="robustezza"><RobustezzaVista slug={slug} /></Sezione> : null}
+          <Sezione id="documenti"><Documenti s={s} /></Sezione>
+          <Sezione id="codice"><CodiceVista s={s} /></Sezione>
+          <Sezione id="report"><Reports s={s} /></Sezione>
+          <Sezione id="run"><Runs slug={slug} /></Sezione>
+          <Sezione id="giudizi"><Giudizi s={s} /></Sezione>
+          <Sezione id="cronologia"><Cronologia s={s} /></Sezione>
         </>
       )}
     </div>
@@ -67,6 +76,25 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
 // e fuso non stanno nei report: li scrive Mario, e ogni modifica è una riga nuova
 // Gli export di MultiCharts a colpo d'occhio (09/12/2026): per s1, IS e OOS la replica ok (verde), non ok (rosso),
 // l'export caricato ma la replica non ancora fatta (ambra), o l'export che manca (grigio).
+// L'indice delle sezioni della pagina: resta in alto mentre si scorre, un clic porta alla sezione (bottoni, non link:
+// l'hash è già la strada del desk, #lab/s/<slug>).
+function Indice({ voci }: { voci: [string, string][] }) {
+  return (
+    <nav aria-label="In questa pagina" className="sticky top-0 z-10 -mx-4 flex flex-wrap gap-2 border-b border-border bg-bg/95 px-4 py-2 backdrop-blur">
+      {voci.map(([id, nome]) => (
+        <button key={id} type="button" onClick={() => document.getElementById(`lab-${id}`)?.scrollIntoView({ behavior: "smooth" })}
+           className="rounded-full border border-border-strong px-3 py-1.5 font-mono text-xs text-fg-muted hover:border-accent hover:text-accent">
+          {nome}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function Sezione({ id, children }: { id: string; children: ReactNode }) {
+  return <div id={`lab-${id}`} className="scroll-mt-16">{children}</div>;
+}
+
 function ReplicaMC({ s }: { s: DettaglioStrategia }) {
   const caricati = new Set((s.report ?? []).filter((r) => r.fonte === "mc").map((r) => r.fase));
   const fasi: [string, string][] = [["s1", "S1"], ["is", "IS"], ["oos", "OOS"]];
