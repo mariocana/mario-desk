@@ -27,22 +27,69 @@ const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs fo
 
 type Azione = { slug: string; tipo: "prova" | "metti" | "togli" | "escludi" | "riammetti" };
 
+// In testa al tab: quattro riquadri che riassumono le sezioni sotto e ci portano (book, dal vivo, versioni, conti).
+// Le query sono le stesse delle sezioni: react-query non le ripete.
+function Riepilogo() {
+  const b = useQuery({ queryKey: ["lab-imp", "book", undefined], queryFn: () => lab.book(), retry: false });
+  const v = useQuery({ queryKey: ["lab-dal-vivo", "prop"], queryFn: () => lab.dalVivo("prop"), refetchInterval: 60_000 });
+  const d = useQuery({ queryKey: ["lab-dest", "prop"], queryFn: () => lab.destinazione("prop"), refetchInterval: 60_000 });
+  const c = useQuery({ queryKey: ["lab-conti", "prop"], queryFn: () => lab.conti("prop") });
+  const conta = <T extends string>(xs: (T | null | undefined)[]) => xs.reduce<Record<string, number>>((m, x) => (x ? { ...m, [x]: (m[x] ?? 0) + 1 } : m), {});
+  const vivo = conta((v.data?.strategie ?? []).map((x) => x.stato));
+  const ver = conta((d.data?.versioni ?? []).map((x) => x.stato));
+  const t = c.data?.totali;
+  const vai = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  const riquadro = (id: string, titolo: string, valore: React.ReactNode, sotto: string, evidenza = false) => (
+    <button type="button" onClick={() => vai(id)}
+      className={cn("min-w-0 p-4 text-left transition-colors hover:bg-bg-elevated", evidenza ? "bg-amber-950/30" : "bg-bg-panel")}>
+      <div className="text-xs text-fg-muted">{titolo}</div>
+      <div className="mt-0.5 font-mono text-lg text-fg">{valore}</div>
+      <div className="text-xs text-fg-muted">{sotto}</div>
+    </button>
+  );
+  const nVivo = (k: string) => vivo[k] ?? 0;
+  const statoVivo = nVivo("critica") ? <Stato tono="problema">{nVivo("critica")} critica</Stato>
+    : nVivo("avviso") ? <Stato tono="attenzione">{nVivo("avviso")} {nVivo("avviso") === 1 ? "avviso" : "avvisi"}</Stato>
+    : v.data?.strategie.length ? <Stato tono="ok">nessun avviso</Stato> : "—";
+  const micro = b.data?.corpo.strategie.reduce((n, x) => n + x.micro, 0) ?? 0;
+  return (
+    <div className="grid grid-cols-1 gap-px overflow-hidden rounded border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+      {riquadro("prop-book", "Book in vigore", b.data ? `v${b.data.versione}` : "—",
+        b.data ? `${b.data.corpo.strategie.length} versioni · ${micro} micro · ${b.data.corpo.prop}` : "nessun book salvato")}
+      {riquadro("prop-dal-vivo", "Dal vivo", statoVivo,
+        `${nVivo("buona")} buona · ${nVivo("rodaggio")} rodaggio · ${nVivo("avviso")} avviso · ${nVivo("critica")} critica`,
+        nVivo("critica") + nVivo("avviso") > 0)}
+      {riquadro("prop-versioni", "Versioni per la prop", `${ver["pronta"] ?? 0} pronte`,
+        `${ver["da provare"] ?? 0} da provare · ${ver["da riprovare"] ?? 0} da riprovare · ${ver["non entra"] ?? 0} non entrano`)}
+      {riquadro("prop-conti", "Conti", t ? `${t.aperti} aperti` : "—",
+        t ? `${t.conti} in tutto${t.pass_rate == null ? "" : ` · pass rate ${t.pass_rate}%`}` : "")}
+    </div>
+  );
+}
+
 export function PropVista({ apri, impostazioni }: { apri: (slug: string) => void; impostazioni: () => void }) {
   const [sim, setSim] = useState<number | null>(null);
   return (
     <div className="space-y-6">
-      <section className="space-y-3">
+      <header className="space-y-3">
+        <div>
+          <h1 className="text-xl font-semibold">Prop</h1>
+          <p className="text-xs text-fg-muted">il book in vigore, come va dal vivo, le versioni che possono entrare, il simulatore e i conti</p>
+        </div>
+        <Riepilogo />
+      </header>
+      <section id="prop-book" className="scroll-mt-4 space-y-3">
         <h2 className="font-mono text-xs tracking-wide text-fg-muted">IL BOOK IN VIGORE</h2>
         <BookVista apri={apri} simulatore={(id) => { setSim(id); document.getElementById("prop-simulatore")?.scrollIntoView({ behavior: "smooth" }); }}
                    impostazioni={impostazioni} />
       </section>
-      <DalVivo />
-      <Versioni apri={apri} dest="prop" />
+      <div id="prop-dal-vivo" className="scroll-mt-4"><DalVivo /></div>
+      <div id="prop-versioni" className="scroll-mt-4"><Versioni apri={apri} dest="prop" /></div>
       <section id="prop-simulatore" className="space-y-3">
         <h2 className="font-mono text-xs tracking-wide text-fg-muted">SIMULATORE <span className="text-fg-dim">· libero: non decide niente, ma ogni simulazione si conta accanto alla prova d'ingresso</span></h2>
         <Simulatore aperta={sim} setAperta={setSim} />
       </section>
-      <Conti dest="prop" />
+      <div id="prop-conti" className="scroll-mt-4"><Conti dest="prop" /></div>
     </div>
   );
 }

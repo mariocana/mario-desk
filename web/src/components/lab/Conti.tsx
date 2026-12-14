@@ -249,6 +249,9 @@ function Aggiorna({ c, fatto }: { c: Conto; fatto: () => void }) {
   const qc = useQueryClient();
   const [k, setK] = useState<CorpoConto>(c.versione.corpo);
   const [nota, setNota] = useState("");
+  const primaTesto = strategieTesto(c.versione.corpo.strategie);
+  const [strategie, setStrategie] = useState(primaTesto);
+  const cambiate = strategie.trim() !== primaTesto;
   const num = (x: string) => (x.trim() === "" ? null : Number(x.replace(",", ".")));
   const campo = (l: string, chiave: keyof CorpoConto, tipo: "testo" | "numero" | "data" = "numero") => (
     <label key={chiave} className="flex flex-col gap-1 text-[11px] text-fg-muted">{l}
@@ -258,7 +261,10 @@ function Aggiorna({ c, fatto }: { c: Conto; fatto: () => void }) {
   );
   const m = useMutation({
     mutationFn: () => lab.aggiornaConto(c.id, { ...k, costo_usd: k.costo_usd ?? 0, attivazione_usd: k.attivazione_usd ?? 0,
-                                                 payout_usd: k.payout_usd ?? 0, nota: k.nota ?? "" }, nota, c.versione.n),
+                                                 payout_usd: k.payout_usd ?? 0, nota: k.nota ?? "",
+                                                 // versioni cambiate a mano: il conto non è più legato al book
+                                                 strategie: daTesto(strategie), book_versione: cambiate ? null : k.book_versione },
+                                        nota, c.versione.n),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["lab-conto", c.id] }); qc.invalidateQueries({ queryKey: ["lab-conti"] }); fatto(); },
   });
   return (
@@ -275,7 +281,11 @@ function Aggiorna({ c, fatto }: { c: Conto; fatto: () => void }) {
         {campo("costo $", "costo_usd")}{campo("attivazione $", "attivazione_usd")}
         {campo("payout $ (totale)", "payout_usd")}{campo("numero del conto (Rithmic)", "account_id", "testo")}
         {campo("picco del trailing $ (se va corretto)", "picco_usd")}
+        <label className="col-span-2 flex flex-col gap-1 text-[11px] text-fg-muted">versioni e micro (slug micro, separati da virgola)
+          <input value={strategie} onChange={(e) => setStrategie(e.target.value)} className={input} />
+        </label>
       </div>
+      {cambiate && k.book_versione != null && <Nota>{`Cambiando le versioni il conto non è più legato al book v${k.book_versione}.`}</Nota>}
       <label className="flex flex-col gap-1 text-[11px] text-fg-muted">nota del conto
         <input value={k.nota ?? ""} onChange={(e) => setK({ ...k, nota: e.target.value })} className={input} />
       </label>
@@ -287,7 +297,7 @@ function Aggiorna({ c, fatto }: { c: Conto; fatto: () => void }) {
         <input value={nota} onChange={(e) => setNota(e.target.value)} className={input} />
       </label>
       <div className="flex items-center gap-2">
-        <Bottone primo disabled={!nota.trim() || m.isPending} onClick={() => m.mutate()}>Salva v{c.versione.n + 1}</Bottone>
+        <Bottone primo disabled={!nota.trim() || !daTesto(strategie).length || m.isPending} onClick={() => m.mutate()}>Salva v{c.versione.n + 1}</Bottone>
         <Avvisi testi={[m.isError ? (m.error as Error).message : null]} />
       </div>
     </div>
