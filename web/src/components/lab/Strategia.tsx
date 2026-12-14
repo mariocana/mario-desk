@@ -26,25 +26,14 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
             <span className="font-mono">{slug}</span>
             {s && (eIdea(s) && s.uccisa
-              ? <Stato tono="problema">chiusa al passo {s.uccisa.passo}</Stato>
+              ? <Stato tono="problema">chiusa al passo {s.uccisa.passo} il {quando(s.uccisa.ts)}</Stato>
               : <span>passo {s.passo}</span>)}
-            {s && s.ferma.length > 0 && <Stato tono="attenzione">ferma: replica MultiCharts</Stato>}
+            {s && s.ferma.length > 0 && <Stato tono="attenzione">ferma: la replica MultiCharts di {s.ferma.join(", ")} non regge</Stato>}
             {s && <Verdetti s={s} />}
           </p>
         </div>
       </header>
-      <Avvisi testi={[
-        q.isError ? (q.error as Error).message : null,
-        s && eIdea(s) && s.uccisa ? `Chiusa al passo ${s.uccisa.passo} il ${quando(s.uccisa.ts)}.` : null,
-        s?.ferma.length ? `Ferma: la replica in MultiCharts di ${s.ferma.join(", ")} non regge. Finché non si capisce la differenza, la strategia non va avanti.` : null,
-      ]} />
-      <Avvisi tono="info" testi={[
-        s?.storico ? `Storico di lab.py (${s.storico.nome}, ${s.storico.origine.file}${s.storico.origine.commit ? " @ " + s.storico.origine.commit.ultimo : ""}). `
-          + `Stadi ${Object.entries(s.storico.stadi).map(([k, e]) => `${k}=${e}`).join(" ")}. I verdetti sono di lab.py, non del Lab; `
-          + "è un archivio in sola lettura: un nuovo tentativo è un'idea nuova con madre." : null,
-        s && !s.storico && s.verdetti.oos === "valido"
-          ? "Costruita: l'OOS è fatto. Se e dove gira (book prop, portafoglio live) si decide nei tab Prop e Live." : null,
-      ]} />
+      <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
       {s && (
         <>
           <Dati voci={[
@@ -169,7 +158,6 @@ function VersioneVista({ s, apri }: { s: DettaglioStrategia; apri: (slug: string
           <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-0.5 font-mono text-[11px] sm:grid-cols-3 lg:grid-cols-4">
             {input.map(([k, x]) => <div key={k} className="flex justify-between gap-2 border-b border-border/50"><span className="text-fg-muted">{k}</span><span className="text-fg">{x}</span></div>)}
           </div>
-          <Nota>Input del report {v.input_da}: sono quelli da mettere sul grafico in MultiCharts. Nel file del codice i default possono essere quelli di un'altra versione.</Nota>
         </>
       ) : <Nota>Nessun report: gli input arrivano col primo report di questa versione.</Nota>}
     </Pannello>
@@ -464,7 +452,6 @@ function Misura({ r, s }: { r: Run; s: DettaglioStrategia }) {
         {voce(num(m.giorni, 0), "GIORNI")}
       </div>
       {sotto}
-      <Nota>Run fatta prima del 07/12/2026: PF, netto, drawdown e anno per anno ci sono dalle misure nuove.</Nota>
     </Pannello>
   );
 }
@@ -559,7 +546,6 @@ function CodiceVista({ s }: { s: DettaglioStrategia }) {
             {k.data.motore && <span> · motore {JSON.stringify(k.data.motore)}</span>}
           </div>
           <pre className={pre}>{k.data.testo}</pre>
-          {ling === "easylanguage" && <Nota>Da incollare nel PowerLanguage Editor di MultiCharts e compilare come segnale.</Nota>}
         </>
       )}
     </Pannello>
@@ -664,7 +650,6 @@ function Runs({ slug }: { slug: string }) {
         </Bottone>
       </div>
       <Avvisi testi={[nuova.isError ? (nuova.error as Error).message : null, q.isError ? (q.error as Error).message : null]} />
-      <Nota>Ogni run è uno sguardo ai dati e resta nella catena, anche se fallisce. La misura conta nel tetto mensile.</Nota>
     </Pannello>
   );
 }
