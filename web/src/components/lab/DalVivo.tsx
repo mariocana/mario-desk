@@ -34,10 +34,11 @@ export function DalVivo() {
             const x = r.dettagli;
             const w = x?.finestre.find((f) => f.n === (s?.finestra_trade ?? 20));
             return (
-              <tr key={r.slug} className={cn("cursor-pointer align-top", aperta === r.slug && "bg-bg-elevated")}
-                  onClick={() => setAperta(aperta === r.slug ? null : r.slug)}>
+              <tr key={r.slug} className={cn("align-top", aperta === r.slug && "bg-accent/5")}>
                 <td>
-                  <div className="font-mono text-fg">{r.slug}</div>
+                  <button type="button" onClick={() => setAperta(aperta === r.slug ? null : r.slug)} aria-expanded={aperta === r.slug}
+                          disabled={!r.dettagli} className={cn("text-left font-mono hover:text-accent hover:underline disabled:no-underline",
+                            aperta === r.slug ? "text-accent" : "text-fg")}>{r.slug}</button>
                   <div className="text-[11px] text-fg-dim">dal {r.dal}{x?.al ? ` al ${x.al}` : ""}{x?.micro_nel_book ? ` · ${x.micro_nel_book} micro nel book` : ""}</div>
                 </td>
                 <td>
@@ -56,7 +57,7 @@ export function DalVivo() {
                 </td>
                 <td className="text-right font-mono">{x?.ventaglio ? `${n1(x.ventaglio.percentile)}°` : "—"}</td>
                 <td className="text-right font-mono text-[11px]">
-                  {x?.sana ? <span title="sui percorsi del backtest, la quota dei passi dopo il rodaggio che finirebbero in avviso e in critica con le soglie di oggi">avviso {n1(x.sana.avviso_pct)}% · critica {n1(x.sana.critica_pct)}%</span> : <span className="text-fg-dim">—</span>}
+                  {x?.sana ? <span>avviso {n1(x.sana.avviso_pct)}% · critica {n1(x.sana.critica_pct)}%</span> : <span className="text-fg-dim">—</span>}
                 </td>
               </tr>
             );
@@ -64,6 +65,8 @@ export function DalVivo() {
         </Tabella>
         {q.isSuccess && !d?.strategie.length && <p className="p-3 text-xs text-fg-dim">Nessuna strategia nel book con un modello in avanti.</p>}
         <Nota>
+          <b className="font-medium text-fg-muted">Una sana sta in</b>: sui percorsi del backtest, la quota dei passi dopo il rodaggio che
+          finirebbero in avviso e in critica con le soglie di oggi. Quanto spesso una strategia sana darebbe lo stesso stato.{" "}
           {s
             ? `Stato (perimetro v${d?.perimetro_versione}): rodaggio fino a ${s.rodaggio_trade} trade; avviso con gli ultimi ${s.finestra_trade} sotto il ${s.avviso_percentile}° o il drawdown oltre il ${s.drawdown_avviso_percentile}°; critica sotto l'${s.critico_percentile}° o oltre il ${s.drawdown_critico_percentile}°. `
             : ""}
