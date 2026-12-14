@@ -1,11 +1,11 @@
-// I conti (lab/conti.py, 02/12/2026), nella Home (prima nei tab Prop e Live): i totali (pass rate, soldi guadagnati), l'elenco, il
+// I conti (lab/conti.py, 02/12/2026), nella scheda Conti (prima nei tab Prop e Live del Lab): i totali (pass rate, soldi guadagnati), l'elenco, il
 // dettaglio con le versioni e i file, e i moduli per aprire un conto e scriverne una versione nuova. Prendono il
 // posto di multicharts/live/conti.csv. Il collegamento a MultiCharts sul VPS (saldo dal vivo, avvisi) arriverà dopo.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ESITI_CONTO, lab, quando, type AvvisoSentinella, type Conto, type CorpoConto, type DalVivo } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato, ApriRiga, Spiegazione, Apribile, Viste } from "../gex/ui";
+import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato, ApriRiga, Viste } from "../gex/ui";
 
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 2 })}`;
@@ -79,7 +79,7 @@ const daTesto = (t: string) => t.split(",").map((x) => x.trim()).filter(Boolean)
 const IN_CORSO = new Set(["aperto", "funded", "fail da confermare"]);
 type RigaConto = Awaited<ReturnType<typeof lab.conti>>["conti"][number];
 
-export function Conti({ dest, id, titolo = "Conti", aperta = false }: { dest: "prop" | "live"; id: string; titolo?: string; aperta?: boolean }) {
+export function Conti({ dest }: { dest: "prop" | "live" }) {
   const q = useQuery({ queryKey: ["lab-conti", dest], queryFn: () => lab.conti(dest) });
   const [aperto, setAperto] = useState<string | null>(null);
   const [nuovo, setNuovo] = useState(false);
@@ -97,8 +97,13 @@ export function Conti({ dest, id, titolo = "Conti", aperta = false }: { dest: "p
     );
   };
   return (
-    <Apribile id={id} titolo={titolo} iniziale={aperta} riassunto={t ? `${t.aperti} aperti · ${t.conti} in tutto` : undefined}
-              azioni={!aperto && <Bottone onClick={() => setNuovo(!nuovo)}>{nuovo ? "Annulla" : "Apri un conto"}</Bottone>}>
+    <section className="space-y-4">
+      {!aperto && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs text-fg-muted">{t ? `${t.aperti} aperti · ${t.conti} in tutto` : ""}</span>
+          <Bottone className="ml-auto" onClick={() => setNuovo(!nuovo)}>{nuovo ? "Annulla" : "Apri un conto"}</Bottone>
+        </div>
+      )}
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
       {aperto ? (
         <Dettaglio id={aperto} chiudi={() => setAperto(null)} />
@@ -157,7 +162,7 @@ export function Conti({ dest, id, titolo = "Conti", aperta = false }: { dest: "p
           )}
         </>
       )}
-    </Apribile>
+    </section>
   );
 }
 
@@ -466,9 +471,6 @@ function TradeReali({ id }: { id: string }) {
         ))}
       </Tabella>
       </section>
-      <Spiegazione>Ore del fill: tra due foto del connettore (~: più di 2 minuti fra le due). Prezzo*: stimato dal saldo chiuso
-        con la commissione della prop. I punti reali e lo scarto si confrontano con i punti del modello, non con i suoi
-        prezzi (il continuo è aggiustato a ogni rollover). Ingresso del modello: ora di Chicago, chiusura della barra.</Spiegazione>
     </div>
   );
 }

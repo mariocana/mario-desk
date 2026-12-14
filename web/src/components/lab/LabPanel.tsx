@@ -5,7 +5,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { lab } from "@/lib/lab";
-import { cn } from "@/lib/cn";
 import { Avvisi, Stato, Viste, type Vista as VoceVista } from "../gex/ui";
 import { Strategie } from "./Strategie";
 import { StrategiaVista } from "./Strategia";

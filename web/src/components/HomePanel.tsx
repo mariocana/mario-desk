@@ -1,21 +1,20 @@
 // Home: la pagina d'apertura del desk. Mette insieme quello che le altre schede sanno già, senza API nuove:
 // cosa c'è da guardare (servizi in errore, avvisi e critiche dal vivo, conti vicini al MLL o da confermare,
-// CANDIDATE del Paperlab, strategie ferme, catene del Lab rotte), i conti prop e live, lo stato dei servizi e gli
-// scatti GEX di oggi. Ogni voce porta alla scheda o alla sezione che la riguarda.
+// CANDIDATE del Paperlab, strategie ferme, catene del Lab rotte), lo stato dei servizi e gli scatti GEX di oggi.
+// Ogni voce porta alla scheda che la riguarda.
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { gex, oraRoma } from "@/lib/gex";
 import { lab } from "@/lib/lab";
 import { useSpie, type Esito } from "./Spie";
-import { apriSezione, Stato, type ToniStato } from "./gex/ui";
-import { Conti, StatoSentinella } from "./lab/Conti";
+import { Stato, type ToniStato } from "./gex/ui";
+import { StatoSentinella } from "./lab/Conti";
 
 const vaiA = "inline-flex h-10 items-center rounded border border-border-strong px-3 text-[13px] font-medium text-fg hover:border-accent hover:text-accent";
 const TONO_SPIA: Record<Esito["stato"], ToniStato> = { ok: "ok", ko: "problema", giu: "attenzione", attesa: "attesa" };
 const TONO_SLOT: Record<string, ToniStato> = { ok: "ok", errore: "problema", saltato: "problema", "in attesa": "attesa", weekend: "fuori" };
 
-// link: un'altra scheda (#lab/prop); sezione: una sezione di questa pagina (i conti)
-type Voce = { tono: ToniStato; testo: ReactNode; dove: string; link?: string; sezione?: string };
+type Voce = { tono: ToniStato; testo: ReactNode; dove: string; link: string };
 
 function Riquadro({ titolo, children }: { titolo: string; children: ReactNode }) {
   return (
@@ -61,12 +60,12 @@ export function HomePanel() {
     for (const x of d?.conti ?? []) {
       const c = x.versione.corpo;
       const v = x.dal_vivo;
-      const sezione = `home-conti-${dest}`;
+      const link = `#conti/${dest}`;
       if (c.esito === "fail da confermare")
-        voci.push({ tono: "attenzione", testo: <>Conto <span className="font-mono">{x.id}</span>: fail da confermare.</>, dove: `Conti ${dest}`, sezione });
+        voci.push({ tono: "attenzione", testo: <>Conto <span className="font-mono">{x.id}</span>: fail da confermare.</>, dove: `Conti ${dest}`, link });
       else if ((c.esito === "aperto" || c.esito === "funded") && v?.distanza != null && v.mll && v.distanza / v.mll < 0.25)
         voci.push({ tono: v.distanza <= 0 ? "problema" : "attenzione",
-                    testo: <>Conto <span className="font-mono">{x.id}</span>: il MLL è a ${Math.round(v.distanza).toLocaleString("it-IT")}.</>, dove: `Conti ${dest}`, sezione });
+                    testo: <>Conto <span className="font-mono">{x.id}</span>: il MLL è a ${Math.round(v.distanza).toLocaleString("it-IT")}.</>, dove: `Conti ${dest}`, link });
     }
   });
   const candidati = (pl.data?.genomi ?? []).filter((x) => x.stato === "CANDIDATE" && !x.proposta);
@@ -97,20 +96,13 @@ export function HomePanel() {
               {voci.map((v, i) => (
                 <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-[13px]">
                   <span className="min-w-0 flex-1"><Stato tono={v.tono} className="whitespace-normal">{v.testo}</Stato></span>
-                  {v.sezione ? (
-                    <button type="button" onClick={() => apriSezione(v.sezione!)} className={vaiA}>{v.dove} ↓</button>
-                  ) : (
-                    <a href={v.link} className={vaiA}>{v.dove} →</a>
-                  )}
+                  <a href={v.link} className={vaiA}>{v.dove} →</a>
                 </li>
               ))}
             </ul>
           ) : caricando ? <p className="text-xs text-fg-muted">controllo…</p>
             : <Stato tono="ok" className="text-[13px]">Niente da guardare.</Stato>}
         </Riquadro>
-
-        <Conti dest="prop" id="home-conti-prop" titolo="Conti prop" aperta />
-        <Conti dest="live" id="home-conti-live" titolo="Conti live" aperta />
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Riquadro titolo="SERVIZI">

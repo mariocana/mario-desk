@@ -1,11 +1,11 @@
 // Il tab Prop (02/12/2026): il book in vigore, le versioni con il loro stato per la prop (lab/ingressi.py), la
-// prova d'ingresso contro il book, le esclusioni, il simulatore libero (i conti stanno nella Home). Le strategie non
+// prova d'ingresso contro il book, le esclusioni, il simulatore libero (i conti stanno nella scheda Conti). Le strategie non
 // hanno uno stato: quello che si decide qui vale solo per la prop.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab, quando, type Book, type PortafoglioLive, type Strategia, type StatoDest, type VoceDest } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Apribile, apriSezione, Avvisi, Bottone, Nota, Pannello, Spiegazione, Tabella, TitoloSezione, Stato, type ToniStato } from "../gex/ui";
+import { Apribile, apriSezione, Avvisi, Bottone, Nota, Pannello, Tabella, TitoloSezione, Stato, type ToniStato } from "../gex/ui";
 import { BookVista } from "./Book";
 import { Simulatore } from "./Simulatore";
 import { DalVivo } from "./DalVivo";
@@ -157,9 +157,6 @@ export function Versioni({ apri, dest }: { apri: (slug: string) => void; dest: "
           })}
         </Tabella>
         {d.isSuccess && voci.length === 0 && <p className="p-3 text-xs text-fg-dim">Nessuna versione viva con un OOS.</p>}
-        <Spiegazione>{dest === "prop"
-          ? "Lo stato è del Lab, calcolato: la prova d'ingresso si fa contro il book in vigore, una volta per versione del book. Una versione nuova entra nel book con una prova passata, oppure con una deroga scritta (resta sulla voce)."
-          : "Lo stato per il live è del Lab, calcolato, ed è indipendente da quello per la prop: una versione può essere attiva nel book e da provare (o esclusa) per il live. La prova d'ingresso live si fa contro il portafoglio in vigore (v0 se non c'è): edge sull'IS, dal vivo della fase 3, bilancio di rischio sul conto. Una versione entra nel portafoglio con una prova passata, oppure con una deroga scritta."}</Spiegazione>
       </div>
       {azione && (dest === "live" ? !pf.isLoading : bk.data) && (
         <Pannello titolo={<span>{TITOLO[azione.tipo]} · <span className="text-fg">{azione.slug}</span></span>}>

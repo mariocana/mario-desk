@@ -12,7 +12,7 @@ import { Spie } from "./Spie";
 // tabs drawn by this app itself
 // (GEX draws cboe-gex's JSON API, through mario-desk's proxy at /gex/api: present even when datalake is down)
 const NATIVE = [{ key: "home", label: "Home" }, { key: "data", label: "Dati" }, { key: "raccolta", label: "Raccolta" }, { key: "gex", label: "GEX" },
-                { key: "lab", label: "Lab" }];
+                { key: "lab", label: "Lab" }, { key: "conti", label: "Conti" }];
 
 // "#gex/live" -> tab "gex" (the part after the slash is the tab's own view)
 // pages reached from elsewhere than the tab row (the gear)
@@ -47,11 +47,11 @@ export function useDeskTab() {
   return { tab, setTab, apps, visited };
 }
 
-// in gruppi, separati da una linea: Home; il Lab; i mercati (GEX e le pagine del datalake, COT ed Equity); i dati
+// in gruppi, separati da una linea: Home; il Lab e i Conti; i mercati (GEX e le pagine del datalake, COT ed Equity); i dati
 const nativa = (k: string) => NATIVE.find((n) => n.key === k)!;
 
 export function TopTabs({ tab, apps, onChange }: { tab: string; apps: DeskApp[]; onChange: (t: string) => void }) {
-  const gruppi = [[nativa("home")], [nativa("lab")], [nativa("gex"), ...apps], [nativa("data"), nativa("raccolta")]];
+  const gruppi = [[nativa("home")], [nativa("lab"), nativa("conti")], [nativa("gex"), ...apps], [nativa("data"), nativa("raccolta")]];
   return (
     <nav aria-label="Schede" className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-bg-panel px-3 py-1">
       <span aria-hidden className="mr-2 flex h-6 w-6 items-center justify-center rounded bg-accent font-mono text-[10px] font-bold text-bg">MD</span>

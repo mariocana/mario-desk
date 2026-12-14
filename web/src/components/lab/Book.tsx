@@ -4,7 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Nota, Pannello, Tabella, ApriRiga, Spiegazione } from "../gex/ui";
+import { Avvisi, Bottone, Nota, Pannello, Tabella, ApriRiga } from "../gex/ui";
 import { Verdetti } from "./Strategie";
 
 const f2 = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 2 }));
@@ -62,7 +62,6 @@ export function BookVista({ apri, simulatore, impostazioni }: { apri: (slug: str
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Bottone primo disabled={simula.isPending} onClick={() => simula.mutate()}>Simula il book</Bottone>
           <Bottone onClick={impostazioni}>Il book in Impostazioni (versioni, JSON)</Bottone>
-          <Spiegazione>La simulazione usa l'OOS rappresentativo di ogni versione, con questi micro, sulla prop del book.</Spiegazione>
         </div>
       </Pannello>
     </div>

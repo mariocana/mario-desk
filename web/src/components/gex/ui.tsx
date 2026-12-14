@@ -161,18 +161,6 @@ export function Apribile({ id, titolo, riassunto, azioni, iniziale = false, chil
   );
 }
 
-// Le spiegazioni lunghe (come si leggono i numeri, da dove vengono): chiuse, si aprono a richiesta.
-export function Spiegazione({ children }: { children: ReactNode }) {
-  return (
-    <details className="group mt-2 text-xs text-fg-muted">
-      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 py-1 text-fg-dim hover:text-fg">
-        <span aria-hidden className="transition-transform group-open:rotate-90">›</span>come si legge
-      </summary>
-      <div className="mt-1 max-w-3xl leading-relaxed">{children}</div>
-    </details>
-  );
-}
-
 export function Nota({ children }: { children: ReactNode }) {
   return <p className="mt-2 text-[11px] leading-relaxed text-fg-dim">{children}</p>;
 }
