@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab, quando, type Genoma, type StatoGenoma } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato } from "../gex/ui";
+import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato, Spiegazione } from "../gex/ui";
 
 const TONO: Record<StatoGenoma, ToniStato> = { SEED: "attesa", WATCH: "attenzione", CANDIDATE: "ok", RETIRED: "fuori" };
 const usd = (x: number | null | undefined) =>
@@ -57,9 +57,9 @@ export function Paperlab() {
             [<Stato tono="ok">{candidati} CANDIDATE</Stato>, `per caso se ne aspettano ≈ ${f(x.falsi_attesi, 1)}`],
             [x.genomi_provati, `genomi provati, test al ${Math.round(x.soglie.alfa * 100)}%`],
           ]} />
-          <Nota>Solo giorni dopo la nascita di ogni genoma, P&L per 1 micro con commissione e slippage. LLR: il test sequenziale di Wald
+          <Spiegazione>Solo giorni dopo la nascita di ogni genoma, P&L per 1 micro con commissione e slippage. LLR: il test sequenziale di Wald
             (CANDIDATE sopra {f(x.soglie.sopra)}, RETIRED sotto {f(x.soglie.sotto)}, SEED sotto {x.soglie.trade_min} trade); la barra mostra
-            dov'è il genoma tra le due soglie. Un CANDIDATE si propone: l'idea riparte da s1, e il suo s1 si sovrappone ai giorni del paper.</Nota>
+            dov'è il genoma tra le due soglie. Un CANDIDATE si propone: l'idea riparte da s1, e il suo s1 si sovrappone ai giorni del paper.</Spiegazione>
         </>
       )}
       <div className="flex flex-wrap items-start gap-4">

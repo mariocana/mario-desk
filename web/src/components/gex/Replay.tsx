@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { gex, giorno, type LiveReplay } from "@/lib/gex";
-import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella } from "./ui";
+import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella, Spiegazione } from "./ui";
 
 const LV: [keyof LiveReplay, string, string, boolean][] = [
   ["flip", "flip", "#f0c040", false], ["gamma_max", "gamma max", "#4caf50", false], ["put_max", "put più forte", "#d76ad0", false],
@@ -149,7 +149,7 @@ function Lettore({ live: liveRaw, barre: barreRaw, dr }: { live: LiveReplay[]; b
         </div>
         <input type="range" min={A} max={B - 1} step={1} value={t} onChange={(e) => { setPlay(false); setT(+e.target.value); }} className="w-full accent-amber-500" />
         <canvas ref={cv} className="mt-2 block h-[480px] w-full" />
-        <Nota>Prezzo ES stimato = SPX a 1 minuto + offset dello scatto. Orari sull'asse: Roma, sotto New York. I livelli sono a gradini: valgono fino al dato successivo. Tasti: spazio = play, frecce = 1 minuto (con maiusc 5).</Nota>
+        <Spiegazione>Prezzo ES stimato = SPX a 1 minuto + offset dello scatto. Orari sull'asse: Roma, sotto New York. I livelli sono a gradini: valgono fino al dato successivo. Tasti: spazio = play, frecce = 1 minuto (con maiusc 5).</Spiegazione>
       </Pannello>
       <div className="grid gap-4 lg:grid-cols-2">
         <Dati voci={[

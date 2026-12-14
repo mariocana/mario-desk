@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { eIdea, lab, quando, type DettaglioStrategia, type Giudizio, type Numeri, type Robustezza, type Run } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella, Stato, type ToniStato, ApriRiga } from "../gex/ui";
+import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella, Stato, type ToniStato, ApriRiga, Spiegazione } from "../gex/ui";
 import { Equity } from "./Equity";
 import { Verdetti } from "./Strategie";
 
@@ -225,7 +225,7 @@ function RobustezzaVista({ slug }: { slug: string }) {
     </Tabella>
   );
   return (
-    <Pannello titolo={<span>ROBUSTEZZA <span className="text-fg-dim">· solo l'IS · {r.nome_file} · {r.dal} → {r.al} · {r.trade} trade · costo {usd(r.costo_per_trade)} a trade (commissione {usd(r.commissione_rt)} + slippage {r.slippage_tick_per_lato} tick per lato)</span></span>}>
+    <Pannello titolo={<span>ROBUSTEZZA <span className="text-fg-dim">· solo l'IS</span></span>}>
       <div className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-2">
         {r.esiti ? (
           <div>
@@ -250,9 +250,10 @@ function RobustezzaVista({ slug }: { slug: string }) {
       {g && <Heatmap g={g} />}
       {g && <div className="mt-1 text-[11px] text-fg-muted">controlli 1-6 sull'IS della SPEC v{r.is_spec_versione ?? "?"} · griglia sul codice v{g.codice_versione}, SPEC v{g.spec_versione}</div>}
       {diversa && <Avvisi tono="attenzione" testi={[`La griglia è della SPEC v${g!.spec_versione}, l'IS dei controlli 1-6 della SPEC v${r.is_spec_versione}: sono due versioni diverse della regola.`]} />}
-      <Nota>I controlli 7-11 chiedono la griglia: una run del motore (tipo «griglia», nel pannello delle run) su tutti i
-        punti degli intervalli scritti nella SPEC, solo sull'IS. Per le strategie dello storico (il book) la griglia non
-        c'è: la loro SPEC è un archivio.</Nota>
+      <Spiegazione>Report {r.nome_file}, {r.dal} → {r.al}, {r.trade} trade, costo {usd(r.costo_per_trade)} a trade (commissione{" "}
+        {usd(r.commissione_rt)} + slippage {r.slippage_tick_per_lato} tick per lato). I controlli 7-11 chiedono la griglia: una run del
+        motore (tipo «griglia», nel pannello delle run) su tutti i punti degli intervalli scritti nella SPEC, solo sull'IS. Per le
+        strategie dello storico (il book) la griglia non c'è: la loro SPEC è un archivio.</Spiegazione>
     </Pannello>
   );
 }
@@ -479,7 +480,7 @@ function Meccanica({ r }: { r: Run }) {
   const voce = (v: ReactNode, l: string) => <div><div className="font-mono text-base text-fg">{v}</div><div className="text-[10px] tracking-wide text-fg-dim">{l}</div></div>;
   const orari = ((m.ingressi_orari_piu_frequenti ?? []) as [string, number][]).map(([o, n]) => `${o} (${n})`).join(", ");
   return (
-    <Pannello titolo={<span>MECCANICA <span className="text-fg-dim">· run #{r.id} · {r.dal} → {r.al} · cosa fa, non se guadagna</span></span>}>
+    <Pannello titolo={<span>MECCANICA <span className="text-fg-dim">· run #{r.id} · {r.dal} → {r.al}</span></span>}>
       <div className="grid grid-cols-4 gap-3 sm:grid-cols-6">
         {voce(num(m.trade, 0), "TRADE")}
         {voce(`${num(m.long, 0)} / ${num(m.short, 0)}`, "LONG / SHORT")}

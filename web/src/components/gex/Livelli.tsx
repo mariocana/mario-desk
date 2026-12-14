@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { gex, giorno, num, oraRoma, pct, segno, type Livelli as DatiLivelli } from "@/lib/gex";
 import { Payoff, Profilo } from "./grafici";
-import { Avvisi, Bottone, Campo, Dati, N, Nota, Numero, Pannello, Scelta, Tabella } from "./ui";
+import { Avvisi, Bottone, Campo, Dati, N, Nota, Numero, Pannello, Scelta, Tabella, Spiegazione } from "./ui";
 
 const GAMBE = ["P3", "P2", "P1", "C1", "C2", "C3"];
 
@@ -113,10 +113,10 @@ function StrutturaPannello({ d, bozza, setBozza, applica }: {
               <tr key={g.nome}><td>{g.nome}</td><td>{g.lato} {g.tipo}</td><N>{g.strike}</N><N>{num(g.prezzo_future)}</N><N>{num(g.prezzo)}</N><N>{pct(g.iv, 1)}</N></tr>
             ))}
           </Tabella>
-          <Nota>
+          <Spiegazione>
             {s.credito >= 0 ? "credito" : "debito"} netto {num(Math.abs(s.credito))} punti su 10 contratti per gamba. Lato di chi l'ha montata;
             i market maker hanno l'opposto. Quantità e lato sono l'ipotesi di Serafini, non un dato.
-          </Nota>
+          </Spiegazione>
           {s.saltate.length > 0 && <Nota>{s.saltate.join("; ")}</Nota>}
         </div>
         <div>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab, quando } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella, ApriRiga } from "../gex/ui";
+import { Avvisi, Bottone, Campo, Nota, Pannello, Scelta, Tabella, ApriRiga, Spiegazione } from "../gex/ui";
 
 const pre = "max-h-[520px] overflow-auto rounded border border-border bg-bg p-3 font-mono text-[11px] leading-relaxed scrollbar-thin";
 const NOMI: Record<string, string> = {
@@ -89,7 +89,7 @@ export function Impostazioni({ iniziale }: { iniziale?: string }) {
                   <Bottone onClick={() => setModifica(false)}>Annulla</Bottone>
                 </div>
                 <Avvisi testi={[jsonErr, salva.isError ? (salva.error as Error).message : null]} />
-                <Nota>Vale per quello che viene giudicato da ora: le idee e i verdetti di prima restano con la versione del loro giorno.</Nota>
+                <Spiegazione>Vale per quello che viene giudicato da ora: le idee e i verdetti di prima restano con la versione del loro giorno.</Spiegazione>
               </div>
             )}
           </Pannello>
