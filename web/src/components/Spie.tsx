@@ -13,9 +13,9 @@ import { gex } from "@/lib/gex";
 import { lab } from "@/lib/lab";
 import { Stato, type ToniStato } from "./gex/ui";
 
-type Esito = { stato: "ok" | "ko" | "giu" | "attesa"; testo: string };
+export type Esito = { stato: "ok" | "ko" | "giu" | "attesa"; testo: string };
 
-function useSpie(): Record<"gex" | "raccolta" | "bridge", Esito> {
+export function useSpie(): Record<"gex" | "raccolta" | "bridge", Esito> {
   const g = useQuery({ queryKey: ["spia-gex"], queryFn: gex.stato, refetchInterval: 60_000, retry: 1 });
   const r = useQuery({ queryKey: ["spia-raccolta"], queryFn: api.raccolta, refetchInterval: 60_000, retry: 1 });
   const b = useQuery({ queryKey: ["spia-bridge"], queryFn: lab.bridge, refetchInterval: 60_000, retry: 1 });

@@ -11,14 +11,15 @@ import { Spie } from "./Spie";
 
 // tabs drawn by this app itself
 // (GEX draws cboe-gex's JSON API, through mario-desk's proxy at /gex/api: present even when datalake is down)
-const NATIVE = [{ key: "data", label: "Dati" }, { key: "raccolta", label: "Raccolta" }, { key: "gex", label: "GEX" },
+const NATIVE = [{ key: "oggi", label: "Oggi" }, { key: "data", label: "Dati" }, { key: "raccolta", label: "Raccolta" }, { key: "gex", label: "GEX" },
                 { key: "lab", label: "Lab" }];
 
 // "#gex/live" -> tab "gex" (the part after the slash is the tab's own view)
 // pages reached from elsewhere than the tab row (the gear)
 const HIDDEN = ["settings"];
 
-const fromHash = () => window.location.hash.replace(/^#/, "").split("/")[0] || "data";
+// senza hash si apre Oggi
+const fromHash = () => window.location.hash.replace(/^#/, "").split("/")[0] || "oggi";
 
 export function useDeskTab() {
   const [tab, setTabState] = useState<string>(fromHash);
@@ -29,25 +30,25 @@ export function useDeskTab() {
   const setTab = (t: string) => {
     setTabState(t);
     setVisited((v) => (v.has(t) ? v : new Set(v).add(t)));
-    if (fromHash() !== t) window.history.replaceState(null, "", t === "data" ? window.location.pathname : `#${t}`);
+    if (fromHash() !== t) window.history.replaceState(null, "", t === "oggi" ? window.location.pathname : `#${t}`);
   };
   useEffect(() => {
     const onHash = () => setTab(fromHash());
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
-  // a hash for a desk that is not mounted falls back to the data tab
+  // a hash for a desk that is not mounted falls back to Oggi
   useEffect(() => {
-    if ((appsQuery.isSuccess || appsQuery.isError) && !NATIVE.some((n) => n.key === tab) && !HIDDEN.includes(tab) && !apps.some((a) => a.key === tab)) setTab("data");
+    if ((appsQuery.isSuccess || appsQuery.isError) && !NATIVE.some((n) => n.key === tab) && !HIDDEN.includes(tab) && !apps.some((a) => a.key === tab)) setTab("oggi");
   }, [appsQuery.isSuccess, appsQuery.isError, tab]);
   return { tab, setTab, apps, visited };
 }
 
-// in gruppi, separati da una linea: il Lab; i mercati (GEX e le pagine del datalake, COT ed Equity); i dati
+// in gruppi, separati da una linea: Oggi; il Lab; i mercati (GEX e le pagine del datalake, COT ed Equity); i dati
 const nativa = (k: string) => NATIVE.find((n) => n.key === k)!;
 
 export function TopTabs({ tab, apps, onChange }: { tab: string; apps: DeskApp[]; onChange: (t: string) => void }) {
-  const gruppi = [[nativa("lab")], [nativa("gex"), ...apps], [nativa("data"), nativa("raccolta")]];
+  const gruppi = [[nativa("oggi")], [nativa("lab")], [nativa("gex"), ...apps], [nativa("data"), nativa("raccolta")]];
   return (
     <nav aria-label="Schede" className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-bg-panel px-3 py-1">
       <span aria-hidden className="mr-2 flex h-6 w-6 items-center justify-center rounded bg-accent font-mono text-[10px] font-bold text-bg">MD</span>

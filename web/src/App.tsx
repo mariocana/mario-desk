@@ -8,6 +8,7 @@ import { RaccoltaPanel } from "./components/RaccoltaPanel";
 import { GexPanel } from "./components/gex/GexPanel";
 import { LabPanel } from "./components/lab/LabPanel";
 import { SettingsPanel } from "./components/settings/SettingsPanel";
+import { OggiPanel } from "./components/OggiPanel";
 import { TopTabs, useDeskTab } from "./components/TopTabs";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Layer } from "./lib/api";
@@ -74,6 +75,7 @@ export function App() {
         <iframe key={a.key} src={a.path} title={a.label}
                 className={tab === a.key ? "min-h-0 w-full flex-1 border-0 bg-bg" : "hidden"} />
       ))}
+      {tab === "oggi" && <OggiPanel />}
       {tab === "raccolta" && <RaccoltaPanel />}
       {tab === "gex" && <GexPanel />}
       {tab === "lab" && <LabPanel />}
