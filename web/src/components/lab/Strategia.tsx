@@ -185,8 +185,9 @@ function RobustezzaVista({ slug }: { slug: string }) {
   const q = useQuery({ queryKey: ["lab-robustezza", slug], queryFn: () => lab.robustezza(slug), retry: false });
   const r = q.data;
   const usd = (x: number | null | undefined) => (x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(Math.round(x)).toLocaleString("it-IT")}`);
+  const valore = (k: string, gr = false) => (gr ? r?.griglia?.esiti_griglia?.[k] : r?.esiti?.[k]);
   const esito = (k: string, gr = false) => {
-    const e = gr ? r?.griglia?.esiti_griglia?.[k] : r?.esiti?.[k];
+    const e = valore(k, gr);
     return e == null ? <span className="text-fg-dim">—</span> : e ? <Stato tono="ok">passa</Stato> : <Stato tono="problema">non passa</Stato>;
   };
   if (q.isError) return <Pannello titolo="ROBUSTEZZA"><p className="text-xs text-fg-dim">{(q.error as Error).message}</p></Pannello>;
@@ -207,23 +208,44 @@ function RobustezzaVista({ slug }: { slug: string }) {
     ["11 · PBO", g ? <>{num(g.pbo, 2)}</> : "—", g ? "probabilità che il migliore della griglia sia sotto la mediana fuori campione" : "serve la griglia", esito("pbo", true)],
   ];
   const diversa = g && r.is_spec_versione != null && g.spec_versione !== r.is_spec_versione;
+  // la striscia degli 11 controlli: ● passa, ▲ non passa, ○ senza esito (o senza griglia)
+  const chiavi: [string, boolean][] = [["costi_x2", false], ["costi_x4", false], ["senza_migliori", false], ["permutazione", false],
+    ["anni", false], ["dsr", false], ["vicini", true], ["griglia", true], ["wf", true], ["wf_fila", true], ["pbo", true]];
+  const striscia = chiavi.map(([k, gr]) => valore(k, gr));
+  const tabella = (rr: typeof righe) => (
+    <Tabella testa={["CONTROLLO", "NUMERO", "COSA DICE", "ESITO"]}>
+      {rr.map(([c, v, d, e]) => (
+        <tr key={c}>
+          <td className="whitespace-nowrap text-fg">{c}</td>
+          <td className="whitespace-nowrap font-mono">{v}</td>
+          <td className="text-xs text-fg-muted">{d}</td>
+          <td className="text-right text-xs">{e}</td>
+        </tr>
+      ))}
+    </Tabella>
+  );
   return (
     <Pannello titolo={<span>ROBUSTEZZA <span className="text-fg-dim">· solo l'IS · {r.nome_file} · {r.dal} → {r.al} · {r.trade} trade · costo {usd(r.costo_per_trade)} a trade (commissione {usd(r.commissione_rt)} + slippage {r.slippage_tick_per_lato} tick per lato)</span></span>}>
-      <div className="mb-2 text-xs">
-        {r.esiti ? <span className="font-mono text-fg">{r.passati} su {r.controlli} controlli passati{!g && " (senza la griglia: 1-6)"}</span>
-                 : <span className="text-fg-muted">Nessun esito: le soglie non sono nel perimetro (blocco «robustezza»). Sono solo i numeri.</span>}
-        <span className="text-fg-dim"> · informativa, non ferma la prova d'ingresso</span>
+      <div className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-2">
+        {r.esiti ? (
+          <div>
+            <div className="font-mono text-3xl font-semibold text-fg">{r.passati}<span className="text-lg text-fg-muted"> su {r.controlli}</span></div>
+            <div className="text-xs text-fg-muted">controlli passati{!g && " (senza la griglia: 1-6)"} · informativa, non ferma la prova d'ingresso</div>
+          </div>
+        ) : <p className="text-xs text-fg-muted">Nessun esito: le soglie non sono nel perimetro (blocco «robustezza»). Sono solo i numeri.</p>}
+        <ol aria-label="Gli 11 controlli" className="flex gap-1">
+          {striscia.map((e, i) => (
+            <li key={i} title={righe[i][0]} className={cn("flex h-8 w-8 items-center justify-center rounded font-mono text-[11px]",
+              e == null ? "border border-dashed border-border-strong text-fg-dim" : e ? "bg-green-500/20 text-green-300" : "bg-red-500/20 text-red-300")}>
+              {e == null ? i + 1 : e ? `${i + 1}✓` : `${i + 1}✗`}
+            </li>
+          ))}
+        </ol>
       </div>
-      <Tabella testa={["CONTROLLO", "NUMERO", "COSA DICE", "ESITO"]}>
-        {righe.map(([c, v, d, e]) => (
-          <tr key={c}>
-            <td className="whitespace-nowrap text-fg">{c}</td>
-            <td className="whitespace-nowrap font-mono">{v}</td>
-            <td className="text-[11px] text-fg-muted">{d}</td>
-            <td className="text-right text-xs">{e}</td>
-          </tr>
-        ))}
-      </Tabella>
+      <h4 className="mb-1 text-xs font-semibold text-fg">Sull'IS · controlli 1-6</h4>
+      {tabella(righe.slice(0, 6))}
+      <h4 className="mb-1 mt-4 text-xs font-semibold text-fg">Sulla griglia · controlli 7-11</h4>
+      {tabella(righe.slice(6))}
       {r.avviso && <Nota>{r.avviso}</Nota>}
       {g && <Heatmap g={g} />}
       {g && <div className="mt-1 text-[11px] text-fg-muted">controlli 1-6 sull'IS della SPEC v{r.is_spec_versione ?? "?"} · griglia sul codice v{g.codice_versione}, SPEC v{g.spec_versione}</div>}
@@ -242,18 +264,26 @@ function Heatmap({ g }: { g: NonNullable<Robustezza["griglia"]> }) {
   const cella = (x?: { netto: number; t: number | null; p: Record<string, number> }) => {
     if (!x) return <td />;
     const spec = nomi.every((k) => x.p[k] === g.spec[k]);
-    const a = Math.min(0.85, 0.15 + (0.7 * Math.abs(x.netto)) / max);
+    // blu se guadagna, arancio se perde (non rosso/verde: si distinguono anche senza i colori), più pieno quanto più grande
+    const a = Math.min(0.85, 0.12 + (0.73 * Math.abs(x.netto)) / max);
     return (
-      <td key={JSON.stringify(x.p)} title={`t ${x.t == null ? "—" : x.t.toFixed(2)}`} className={cn("text-right font-mono text-[11px]", spec && "outline outline-1 outline-accent")}
-          style={{ background: x.netto >= 0 ? `rgba(74,222,128,${a})` : `rgba(248,113,113,${a})` }}>
-        {Math.round(x.netto).toLocaleString("it-IT")}
+      <td key={JSON.stringify(x.p)} title={`t ${x.t == null ? "—" : x.t.toFixed(2)}${spec ? " · il punto della SPEC" : ""}`}
+          className={cn("text-right font-mono text-[11px] text-fg", spec && "outline outline-2 -outline-offset-2 outline-white")}
+          style={{ background: x.netto >= 0 ? `rgba(96,165,250,${a})` : `rgba(251,146,60,${a})` }}>
+        {spec && <span className="mr-1 text-[9px] font-semibold tracking-wide">SPEC</span>}
+        {x.netto < 0 ? "−" : ""}{Math.abs(Math.round(x.netto)).toLocaleString("it-IT")}
       </td>
     );
   };
   const trova = (p: Record<string, number>) => g.heatmap.find((x) => nomi.every((k) => x.p[k] === p[k]));
   return (
     <div className="mt-3">
-      <div className="mb-1 text-xs text-fg-muted">GRIGLIA · run #{g.run_id} · {g.punti} punti · netto IS per punto, il riquadro è il punto della SPEC</div>
+      <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
+        <span>GRIGLIA · run #{g.run_id} · {g.punti} punti · netto IS per punto</span>
+        <span className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-10 rounded-sm" style={{ background: "linear-gradient(90deg, rgba(251,146,60,.85), rgba(251,146,60,.12), rgba(96,165,250,.12), rgba(96,165,250,.85))" }} />
+          perde · guadagna</span>
+        <span><span className="rounded-sm px-1 outline outline-2 -outline-offset-2 outline-white">SPEC</span> il punto della SPEC</span>
+      </div>
       {nomi.length === 1 && (
         <Tabella testa={[nomi[0], ...g.intervalli[nomi[0]].map(String)]}>
           <tr><td className="text-fg-muted">netto</td>{g.intervalli[nomi[0]].map((v) => cella(trova({ [nomi[0]]: v })))}</tr>
@@ -271,7 +301,7 @@ function Heatmap({ g }: { g: NonNullable<Robustezza["griglia"]> }) {
           {[...g.heatmap].sort((x, y) => y.netto - x.netto).slice(0, 40).map((x) => (
             <tr key={JSON.stringify(x.p)} className={cn(nomi.every((k) => x.p[k] === g.spec[k]) && "bg-bg-elevated")}>
               {nomi.map((k) => <td key={k} className="font-mono">{x.p[k]}</td>)}
-              <td className={cn("text-right font-mono", x.netto >= 0 ? "text-green-400" : "text-red-400")}>{Math.round(x.netto).toLocaleString("it-IT")}</td>
+              <td className={cn("text-right font-mono", x.netto >= 0 ? "text-sky-300" : "text-orange-300")}>{x.netto < 0 ? "−" : ""}{Math.abs(Math.round(x.netto)).toLocaleString("it-IT")}</td>
               <td className="text-right font-mono">{x.t == null ? "—" : x.t.toFixed(2)}</td>
               <td className="text-right font-mono">{x.trade}</td>
             </tr>
