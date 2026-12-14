@@ -254,7 +254,8 @@ function TestoProva({ id, dest, chiudi }: { id: number; dest: string; chiudi: ()
   return (
     <Pannello titolo={<span>PROVA D'INGRESSO #{id} {x && <>· {x.slug} · <span className={x.esito === "passa" ? "text-green-400" : "text-red-400"}>{x.esito}</span></>}
       <button onClick={chiudi} className="ml-3 text-fg-dim hover:text-fg">chiudi</button></span>}>
-      <Avvisi testi={[p.isError ? (p.error as Error).message : null, ...(x?.avvisi ?? [])]} />
+      <Avvisi testi={[p.isError ? (p.error as Error).message : null]} />
+      <Avvisi tono="attenzione" testi={x?.avvisi ?? []} />
       {x && (
         <>
           <p className="mb-2 text-[11px] text-fg-muted">

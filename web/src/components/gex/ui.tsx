@@ -26,15 +26,49 @@ export function Dati({ voci }: { voci: [ReactNode, ReactNode, boolean?][] }) {
   );
 }
 
-export function Avvisi({ testi }: { testi: (string | null | undefined)[] }) {
+// Gli avvisi hanno tre toni, ognuno col suo segno oltre al colore: info (i), attenzione (■), errore (▲).
+// Senza tono restano errori, come prima: i messaggi delle API che non rispondono.
+export type Tono = "info" | "attenzione" | "errore";
+const TONI: Record<Tono, { segno: string; riquadro: string; segnoColore: string }> = {
+  info: { segno: "i", riquadro: "border-sky-900/70 bg-sky-950/30 text-fg", segnoColore: "text-sky-300" },
+  attenzione: { segno: "■", riquadro: "border-amber-900/70 bg-amber-950/30 text-amber-100", segnoColore: "text-amber-400" },
+  errore: { segno: "▲", riquadro: "border-red-900 bg-red-950/40 text-red-100", segnoColore: "text-red-400" },
+};
+
+export function Avvisi({ testi, tono = "errore" }: { testi: (string | null | undefined)[]; tono?: Tono }) {
   const t = testi.filter(Boolean) as string[];
   if (!t.length) return null;
+  const s = TONI[tono];
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" role={tono === "errore" ? "alert" : undefined}>
       {t.map((x, i) => (
-        <div key={i} className="rounded border border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-200">{x}</div>
+        <div key={i} className={cn("flex gap-2.5 rounded border px-3 py-2 text-[13px] leading-snug", s.riquadro)}>
+          <span aria-hidden className={cn("shrink-0 font-semibold", s.segnoColore)}>{s.segno}</span>
+          <span className="min-w-0">{x}</span>
+        </div>
       ))}
     </div>
+  );
+}
+
+// Uno stato con la forma oltre al colore, uguale in ogni scheda: ● a posto, ■ da guardare, ▲ problema,
+// ○ in attesa, — fuori (barrato). Il testo resta quello della scheda (ok, integra, rodaggio, CANDIDATE...).
+export type ToniStato = "ok" | "attenzione" | "problema" | "attesa" | "fuori";
+const STATI: Record<ToniStato, { segno: string; colore: string }> = {
+  ok: { segno: "●", colore: "text-green-400" },
+  attenzione: { segno: "■", colore: "text-amber-400" },
+  problema: { segno: "▲", colore: "text-red-400" },
+  attesa: { segno: "○", colore: "text-fg-muted" },
+  fuori: { segno: "—", colore: "text-fg-dim line-through" },
+};
+
+export function Stato({ tono, children, className }: { tono: ToniStato; children: ReactNode; className?: string }) {
+  const s = STATI[tono];
+  return (
+    <span className={cn("inline-flex items-baseline gap-1.5 whitespace-nowrap", s.colore, className)}>
+      <span aria-hidden className="no-underline">{s.segno}</span>
+      {children}
+    </span>
   );
 }
 
@@ -44,14 +78,14 @@ export function Nota({ children }: { children: ReactNode }) {
 
 export function Campo({ etichetta, children }: { etichetta: string; children: ReactNode }) {
   return (
-    <label className="flex flex-col gap-1 text-[11px] text-fg-muted">
+    <label className="flex flex-col gap-1 text-xs text-fg-muted">
       {etichetta}
       {children}
     </label>
   );
 }
 
-const ctrl = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs text-fg focus:border-accent focus:outline-none";
+const ctrl = "h-10 rounded border border-border-strong bg-bg px-2 font-mono text-xs text-fg focus:border-accent focus:outline-none";
 
 export function Scelta(p: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...p} className={cn(ctrl, p.className)} />;
@@ -64,7 +98,7 @@ export function Numero(p: InputHTMLAttributes<HTMLInputElement>) {
 export function Bottone({ primo, className, ...p }: { primo?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button {...p}
-      className={cn("rounded px-3 py-1 font-mono text-[11px] tracking-wide disabled:cursor-not-allowed disabled:opacity-30",
+      className={cn("inline-flex min-h-10 items-center justify-center rounded px-4 font-mono text-xs tracking-wide disabled:cursor-not-allowed disabled:opacity-30",
         primo ? "bg-accent text-bg hover:bg-accent-hover" : "border border-border-strong text-fg hover:bg-bg-elevated", className)} />
   );
 }

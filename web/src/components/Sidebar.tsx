@@ -32,14 +32,14 @@ export function Sidebar({ selection, onSelect, collapsed, onToggleCollapsed }: P
         <button
           onClick={onToggleCollapsed}
           className="flex h-12 w-full items-center justify-center border-b border-border text-accent transition-colors hover:bg-bg-elevated"
-          title="Expand sidebar"
+          title="Apri il pannello" aria-label="Apri il pannello"
         >
           <Database className="h-4 w-4" />
         </button>
         <button
           onClick={onToggleCollapsed}
           className="flex h-8 w-full items-center justify-center text-fg-muted transition-colors hover:bg-bg-elevated hover:text-fg"
-          title="Expand sidebar"
+          title="Apri il pannello" aria-label="Apri il pannello"
         >
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
@@ -55,7 +55,7 @@ export function Sidebar({ selection, onSelect, collapsed, onToggleCollapsed }: P
         <button
           onClick={onToggleCollapsed}
           className="ml-auto rounded p-1 text-fg-muted transition-colors hover:bg-bg-elevated hover:text-fg"
-          title="Collapse sidebar"
+          title="Chiudi il pannello" aria-label="Chiudi il pannello"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
         </button>
@@ -67,7 +67,7 @@ export function Sidebar({ selection, onSelect, collapsed, onToggleCollapsed }: P
           <input
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Search tables…"
+            placeholder="Cerca una tabella…" aria-label="Cerca una tabella"
             className="w-full rounded border border-border bg-bg px-7 py-1.5 text-xs text-fg placeholder:text-fg-dim focus:border-accent focus:outline-none"
           />
         </div>
@@ -88,7 +88,7 @@ export function Sidebar({ selection, onSelect, collapsed, onToggleCollapsed }: P
       </div>
 
       <div className="border-t border-border px-4 py-2 font-mono text-xs text-fg-dim">
-        medallion · delta lake
+        grezzi · puliti · pronti
       </div>
     </aside>
   );
@@ -140,9 +140,9 @@ function LayerSection({
 
       {isOpen && (
         <div className="pb-1">
-          {q.isLoading && <div className="px-6 py-1 font-mono text-xs text-fg-dim">loading…</div>}
+          {q.isLoading && <div className="px-6 py-1 font-mono text-xs text-fg-dim">carico…</div>}
           {!q.isLoading && tables.length === 0 && (
-            <div className="px-6 py-1 font-mono text-xs text-fg-dim">no tables</div>
+            <div className="px-6 py-1 font-mono text-xs text-fg-dim">nessuna tabella</div>
           )}
           {tables.map((t) => (
             <TableRow

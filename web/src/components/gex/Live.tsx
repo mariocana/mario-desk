@@ -44,7 +44,7 @@ export function Live({ stato }: { stato?: GexStato }) {
         <Nota>{spiega}</Nota>
       </Pannello>
       {!ult ? (
-        <Avvisi testi={[stato?.live.acceso ? "Nessuno scatto live ancora: il primo arriva all'apertura di Wall Street." : null]} />
+        <Avvisi tono="info" testi={[stato?.live.acceso ? "Nessuno scatto live ancora: il primo arriva all'apertura di Wall Street." : null]} />
       ) : (
         <>
           <Dati voci={[

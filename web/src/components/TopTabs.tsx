@@ -4,6 +4,7 @@
 // The active tab lives in the URL hash.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Wrench } from "lucide-react";
 import { api, type DeskApp } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { Spie } from "./Spie";
@@ -61,10 +62,11 @@ export function TopTabs({ tab, apps, onChange }: { tab: string; apps: DeskApp[];
         </button>
       ))}
       <Spie onApri={onChange} />
-      <button onClick={() => onChange("settings")} title="Settings" aria-label="Settings"
-        className={cn("ml-3 rounded px-2 py-1 text-sm leading-none transition-colors",
-          tab === "settings" ? "bg-accent text-bg" : "text-fg-muted hover:bg-bg-elevated hover:text-fg")}>
-        ⚙
+      <button onClick={() => onChange("settings")} aria-current={tab === "settings" ? "page" : undefined}
+        className={cn("ml-3 flex items-center gap-1.5 rounded border border-border-strong px-2.5 py-1 font-mono text-xs transition-colors",
+          tab === "settings" ? "border-accent bg-accent text-bg" : "text-fg-muted hover:bg-bg-elevated hover:text-fg")}>
+        <Wrench aria-hidden className="h-3.5 w-3.5" />
+        Strumenti
       </button>
     </nav>
   );

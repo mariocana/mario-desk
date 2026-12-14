@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Play, Upload } from "lucide-react";
 import { api, type BridgeDatalake, type Campo, type Lavoro, type Orario, type ValoreCampo } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { Stato, type ToniStato } from "./gex/ui";
 
 const GIORNI = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
 const MODI: Record<string, string> = { "": "normale", "--full": "completo", "--replace": "sostituisci" };
@@ -75,8 +76,7 @@ function leggiChiusi(): string[] {
 }
 
 const esitoDi = (l: Lavoro) => (l.in_corso ? "in corso" : l.ultimo?.esito ?? "mai");
-const coloreEsito = (e: string) =>
-  cn(e === "ok" && "text-green-400", e === "errore" && "text-red-400", e === "in corso" && "text-accent", e === "mai" && "text-fg-dim");
+const tonoEsito = (e: string): ToniStato => (e === "ok" ? "ok" : e === "errore" ? "problema" : "attesa");
 
 export function RaccoltaPanel() {
   const qc = useQueryClient();
@@ -198,7 +198,7 @@ function SchedaFonte({ l, aperta, pianificatore, occupato, onApri, onAvvia, mult
           </div>
         </div>
         <div className="whitespace-nowrap text-right font-mono text-[11px]">
-          <span className={coloreEsito(esito)}>{esito}</span>
+          <Stato tono={tonoEsito(esito)}>{esito}</Stato>
           <div className="text-[10px] text-fg-dim">{quando(l.ultimo?.avviato)}{l.ultimo ? ` · ${l.ultimo.secondi}s` : ""}</div>
         </div>
         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>

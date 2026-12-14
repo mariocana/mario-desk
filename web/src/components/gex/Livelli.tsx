@@ -53,7 +53,7 @@ export function Livelli({ scelta, setScelta }: { scelta: Record<string, string>;
         </div>
       </Pannello>
 
-      <Avvisi testi={d.avvisi} />
+      <Avvisi tono="attenzione" testi={d.avvisi} />
       {an && (
         <>
           <Dati voci={[

@@ -67,7 +67,7 @@ export function SettingsPanel() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[1280px] space-y-4 p-4">
-        <h2 className="font-mono text-sm tracking-wide text-fg">SETTINGS</h2>
+        <h2 className="font-mono text-sm tracking-wide text-fg">STRUMENTI</h2>
         <ExportDatabase />
       </div>
     </div>

@@ -22,14 +22,14 @@ export function WorkflowPanel({ onSelect }: Props) {
   if (q.isLoading) {
     return (
       <div className="flex h-full items-center justify-center font-mono text-xs text-fg-dim">
-        loading workflow…
+        carico il flusso…
       </div>
     );
   }
   if (q.isError || !q.data) {
     return (
       <div className="flex h-full items-center justify-center font-mono text-xs text-red-400">
-        workflow.yaml not found or invalid
+        workflow.yaml manca o non si legge
       </div>
     );
   }
@@ -218,7 +218,7 @@ function Graph({ data, onSelect }: { data: Workflow; onSelect: (s: Selection) =>
               );
             })}
             {Object.keys(data[l.key]).length === 0 && (
-              <div className="font-mono text-xs text-fg-dim">no tables</div>
+              <div className="font-mono text-xs text-fg-dim">nessuna tabella</div>
             )}
           </div>
         ))}
@@ -316,12 +316,12 @@ function NodeCard({
       {layerKey === "bronze" && source && (
         <div className="mb-2 space-y-0.5 font-mono text-[10px] text-fg-dim">
           <div>
-            <span className="text-fg-muted">source · </span>
+            <span className="text-fg-muted">fonte · </span>
             {node.source} <span className="text-fg-dim">({source.type})</span>
           </div>
           {node.grain && (
             <div>
-              <span className="text-fg-muted">grain · </span>
+              <span className="text-fg-muted">grana · </span>
               {node.grain}
             </div>
           )}

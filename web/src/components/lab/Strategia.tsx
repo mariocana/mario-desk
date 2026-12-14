@@ -29,13 +29,15 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
       </div>
       <Avvisi testi={[
         q.isError ? (q.error as Error).message : null,
+        s && eIdea(s) && s.uccisa ? `Chiusa al passo ${s.uccisa.passo} il ${quando(s.uccisa.ts)}.` : null,
+        s?.ferma.length ? `Ferma: la replica in MultiCharts di ${s.ferma.join(", ")} non regge. Finché non si capisce la differenza, la strategia non va avanti.` : null,
+      ]} />
+      <Avvisi tono="info" testi={[
         s?.storico ? `Storico di lab.py (${s.storico.nome}, ${s.storico.origine.file}${s.storico.origine.commit ? " @ " + s.storico.origine.commit.ultimo : ""}). `
           + `Stadi ${Object.entries(s.storico.stadi).map(([k, e]) => `${k}=${e}`).join(" ")}. I verdetti sono di lab.py, non del Lab; `
           + "è un archivio in sola lettura: un nuovo tentativo è un'idea nuova con madre." : null,
         s && !s.storico && s.verdetti.oos === "valido"
           ? "Costruita: l'OOS è fatto. Se e dove gira (book prop, portafoglio live) si decide nei tab Prop e Live." : null,
-        s && eIdea(s) && s.uccisa ? `Chiusa al passo ${s.uccisa.passo} il ${quando(s.uccisa.ts)}.` : null,
-        s?.ferma.length ? `Ferma: la replica in MultiCharts di ${s.ferma.join(", ")} non regge. Finché non si capisce la differenza, la strategia non va avanti.` : null,
       ]} />
       {s && (
         <>
@@ -197,7 +199,7 @@ function RobustezzaVista({ slug }: { slug: string }) {
       {r.avviso && <Nota>{r.avviso}</Nota>}
       {g && <Heatmap g={g} />}
       {g && <div className="mt-1 text-[11px] text-fg-muted">controlli 1-6 sull'IS della SPEC v{r.is_spec_versione ?? "?"} · griglia sul codice v{g.codice_versione}, SPEC v{g.spec_versione}</div>}
-      {diversa && <Avvisi testi={[`La griglia è della SPEC v${g!.spec_versione}, l'IS dei controlli 1-6 della SPEC v${r.is_spec_versione}: sono due versioni diverse della regola.`]} />}
+      {diversa && <Avvisi tono="attenzione" testi={[`La griglia è della SPEC v${g!.spec_versione}, l'IS dei controlli 1-6 della SPEC v${r.is_spec_versione}: sono due versioni diverse della regola.`]} />}
       <Nota>I controlli 7-11 chiedono la griglia: una run del motore (tipo «griglia», nel pannello delle run) su tutti i
         punti degli intervalli scritti nella SPEC, solo sull'IS. Per le strategie dello storico (il book) la griglia non
         c'è: la loro SPEC è un archivio.</Nota>
@@ -671,7 +673,7 @@ function GiudizioAperto({ g }: { g: Giudizio }) {
   });
   return (
     <div className="mt-3 space-y-2">
-      <Avvisi testi={g.avvisi} />
+      <Avvisi tono="attenzione" testi={g.avvisi} />
       {g.verdetti.map((v) => (
         <div key={v.id} className="text-[11px]"><span className={ESITO[v.esito]}>{v.esito}</span> · {v.autore} · {quando(v.creato_il)}{v.nota && ` · ${v.nota}`}</div>
       ))}

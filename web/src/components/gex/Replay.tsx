@@ -31,7 +31,7 @@ export function Replay() {
           </Scelta>
         </Campo>
       </Pannello>
-      <Avvisi testi={[r.avviso]} />
+      <Avvisi tono="attenzione" testi={[r.avviso]} />
       {!r.avviso && r.giorno && <Lettore key={r.giorno} live={r.live} barre={r.barre} dr={r.diff_roma_min ?? 360} />}
     </div>
   );

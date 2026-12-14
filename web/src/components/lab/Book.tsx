@@ -34,8 +34,8 @@ export function BookVista({ apri, simulatore, impostazioni }: { apri: (slug: str
         [corpo.attivo_dal ?? "—", "attivo dal"], [`${corpo.strategie.reduce((a, x) => a + x.micro, 0)} micro`, "in tutto"],
         [`${b.data!.autore} · ${quando(b.data!.creata_il)}`, "salvato"],
       ]} />
-      <Avvisi testi={[uccise.length ? `Nel book ma uccise: ${uccise.map((x) => x.slug).join(", ")}.` : null,
-                      simula.isError ? (simula.error as Error).message : null]} />
+      <Avvisi tono="attenzione" testi={[uccise.length ? `Nel book ma uccise: ${uccise.map((x) => x.slug).join(", ")}.` : null]} />
+      <Avvisi testi={[simula.isError ? (simula.error as Error).message : null]} />
       <Pannello titolo={<span>LE VERSIONI NEL BOOK <span className="text-fg-dim">· {b.data!.nota}</span></span>}>
         <Tabella testa={["STRATEGIA · VERSIONE", "MICRO", "PASSO", "GRAFICO", "OOS: N", "PF", "t", "COSTRUZIONE"]}>
           {corpo.strategie.map((x) => {

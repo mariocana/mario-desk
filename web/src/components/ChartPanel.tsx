@@ -116,7 +116,7 @@ export function ChartPanel({ selection, schema, symbols, tsFrom, tsTo, normalize
   if (symbols.length === 0) {
     return (
       <div className="flex h-full items-center justify-center p-4 font-mono text-xs text-fg-dim">
-        <span>select at least one symbol in the header to display charts</span>
+        <span>scegli almeno un simbolo qui sopra per vedere i grafici</span>
       </div>
     );
   }
@@ -124,7 +124,7 @@ export function ChartPanel({ selection, schema, symbols, tsFrom, tsTo, normalize
   if (!hasTimestamp) {
     return (
       <div className="flex h-full items-center justify-center p-4 font-mono text-xs text-fg-dim">
-        no timestamp column on this table
+        questa tabella non ha una colonna di data e ora
       </div>
     );
   }
@@ -165,10 +165,10 @@ export function ChartPanel({ selection, schema, symbols, tsFrom, tsTo, normalize
               ? "text-fg-dim cursor-not-allowed"
               : "text-fg-muted hover:border-accent hover:text-accent"
           )}
-          title={charts.length >= 4 ? "Max 4 charts" : "Add a new chart"}
+          title={charts.length >= 4 ? "Al massimo 4 grafici" : "Aggiungi un grafico"}
         >
           <Plus className="h-3 w-3" />
-          add chart
+          aggiungi un grafico
           <span className="text-fg-dim">({charts.length}/4)</span>
         </button>
       </div>
@@ -282,7 +282,7 @@ function ChartCard({
         </span>
         <div className="flex flex-1 min-w-0 items-center gap-2 overflow-x-auto scrollbar-thin">
           {numericCols.length === 0 && (
-            <span className="font-mono text-xs text-fg-dim">no numeric columns</span>
+            <span className="font-mono text-xs text-fg-dim">nessuna colonna numerica</span>
           )}
           {numericCols.map((col) => {
             const active = columns.includes(col);
@@ -315,7 +315,7 @@ function ChartCard({
           <button
             onClick={onRemove}
             className="shrink-0 rounded border border-border p-1 text-fg-muted transition-colors hover:border-red-500/50 hover:text-red-400"
-            title="Remove chart"
+            title="Togli il grafico" aria-label="Togli il grafico"
           >
             <X className="h-3 w-3" />
           </button>
@@ -324,9 +324,9 @@ function ChartCard({
 
       <div className="relative flex-1 min-h-0 w-full">
         {columns.length === 0 ? (
-          <Centered>select one or more series above</Centered>
+          <Centered>scegli una o più serie qui sopra</Centered>
         ) : loading ? (
-          <Centered>loading…</Centered>
+          <Centered>carico…</Centered>
         ) : (
           <div className="absolute inset-0 px-5 pt-4 pb-2">
           <ResponsiveContainer width="100%" height="100%">

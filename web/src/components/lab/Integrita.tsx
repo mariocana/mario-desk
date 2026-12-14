@@ -1,7 +1,7 @@
 // Le catene di hash del Lab (eventi e impostazioni), ricontrollate dal raw: /api/verifica.
 import { useQuery } from "@tanstack/react-query";
 import { lab } from "@/lib/lab";
-import { Avvisi, Nota, Pannello, Tabella } from "../gex/ui";
+import { Avvisi, Nota, Pannello, Stato, Tabella } from "../gex/ui";
 
 export function Integrita() {
   const q = useQuery({ queryKey: ["lab-verifica"], queryFn: lab.verifica });
@@ -9,7 +9,7 @@ export function Integrita() {
   const riga = (nome: string, n: number, ok: boolean, err: string | null) => (
     <tr key={nome}>
       <td className="font-mono">{nome}</td><td className="font-mono">{n}</td>
-      <td className={ok ? "text-green-400" : "text-red-400"}>{ok ? "integra" : "ROTTA"}</td>
+      <td>{ok ? <Stato tono="ok">integra</Stato> : <Stato tono="problema">ROTTA</Stato>}</td>
       <td className="text-fg-muted">{err ?? ""}</td>
     </tr>
   );

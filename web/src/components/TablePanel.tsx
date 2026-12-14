@@ -83,12 +83,12 @@ export function TablePanel({ selection, schema, symbols, tsFrom, tsTo }: Props) 
     <div className="h-full bg-bg p-3">
       <div className="flex h-full flex-col overflow-hidden rounded border border-border bg-bg-panel">
         <div className="flex items-center gap-3 border-b border-border bg-bg-panel px-3 py-1.5 font-mono text-xs">
-          <span className="text-fg-dim uppercase tracking-wider">rows</span>
+          <span className="text-fg-dim uppercase tracking-wider">righe</span>
           <span className="text-fg">
             {formatNumber((page - 1) * PAGE_SIZE + 1)}–
             {formatNumber(Math.min(page * PAGE_SIZE, total))}
           </span>
-          <span className="text-fg-dim">of</span>
+          <span className="text-fg-dim">di</span>
           <span className="text-fg">{formatNumber(total)}</span>
 
           <ColumnsMenu
@@ -184,7 +184,7 @@ export function TablePanel({ selection, schema, symbols, tsFrom, tsTo }: Props) 
                     colSpan={visibleColumns.length || 1}
                     className="px-3 py-4 text-center text-fg-dim"
                   >
-                    loading…
+                    carico…
                   </td>
                 </tr>
               )}
@@ -194,7 +194,7 @@ export function TablePanel({ selection, schema, symbols, tsFrom, tsTo }: Props) 
                     colSpan={visibleColumns.length || 1}
                     className="px-3 py-4 text-center text-fg-dim"
                   >
-                    no data
+                    nessun dato
                   </td>
                 </tr>
               )}
@@ -246,10 +246,10 @@ function ColumnsMenu({
             ? "border-accent text-accent"
             : "border-border text-fg-muted hover:border-accent hover:text-accent"
         )}
-        title="Show/hide columns"
+        title="Mostra o nascondi le colonne"
       >
         <Columns3 className="h-3 w-3" />
-        columns
+        colonne
         <span className="text-fg-dim">
           ({shown}/{allColumns.length})
         </span>
@@ -262,13 +262,13 @@ function ColumnsMenu({
               onClick={() => onChange(new Set())}
               className="rounded border border-border px-1.5 py-0.5 text-fg-muted transition-colors hover:border-accent hover:text-accent"
             >
-              all
+              tutte
             </button>
             <button
               onClick={() => onChange(new Set(allColumns))}
               className="rounded border border-border px-1.5 py-0.5 text-fg-muted transition-colors hover:border-accent hover:text-accent"
             >
-              none
+              nessuna
             </button>
           </div>
           <div className="max-h-72 overflow-y-auto scrollbar-thin py-1">

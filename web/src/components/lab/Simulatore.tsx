@@ -243,7 +243,8 @@ function Risultato({ id }: { id: number }) {
         <div>{s.richiesta.modo === "personale" ? `${s.richiesta.personale?.n_sim.toLocaleString("it-IT")} percorsi` : `${s.richiesta.n_sim.toLocaleString("it-IT")} simulazioni per combinazione · prop_eval v${s.prop_eval_versione}`}
           {s.richiesta.dal || s.richiesta.al ? ` · finestra ${s.richiesta.dal ?? "inizio"} → ${s.richiesta.al ?? "fine"}` : ""}</div>
       </div>
-      <Avvisi testi={[...s.richiesta.avvisi, s.errore]} />
+      <Avvisi tono="attenzione" testi={s.richiesta.avvisi} />
+      <Avvisi testi={[s.errore]} />
       {!r && s.stato !== "errore" && <p className="text-xs text-accent">{s.stato}…</p>}
       {r?.correlazioni && (
         <div className="mb-3 font-mono text-[11px] text-fg-muted">

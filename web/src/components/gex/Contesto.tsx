@@ -21,7 +21,7 @@ export function Contesto() {
   const st = c.stats_stucchi;
   return (
     <div className="space-y-4">
-      <Avvisi testi={c.avvisi} />
+      <Avvisi tono="attenzione" testi={c.avvisi} />
       <Pannello titolo={`SESSIONE DEL ${c.sessione} · VOLATILITÀ ALLA CHIUSURA DEL ${c.chiusura_vol ?? "–"}`}>
         <Tabella testa={["", "ES"]}>
           {righe.map(([t, v]) => <tr key={t}><td className="text-fg-muted">{t}</td><td className="font-mono">{v}</td></tr>)}

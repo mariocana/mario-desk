@@ -9,7 +9,7 @@ import { Live } from "./Live";
 import { Livelli } from "./Livelli";
 import { Replay } from "./Replay";
 import { Storico } from "./Storico";
-import { Avvisi, Bottone } from "./ui";
+import { Avvisi, Bottone, Stato, type ToniStato } from "./ui";
 
 const VISTE = [
   { key: "livelli", label: "Livelli" }, { key: "live", label: "Live" }, { key: "replay", label: "Replay" },
@@ -21,7 +21,7 @@ const daHash = (): Vista => {
   return (VISTE.find((x) => x.key === v)?.key ?? "livelli") as Vista;
 };
 
-const COLORE: Record<string, string> = { ok: "text-green-400", errore: "text-red-400", saltato: "text-red-400" };
+const TONO: Record<string, ToniStato> = { ok: "ok", errore: "problema", saltato: "problema" };
 
 export function GexPanel() {
   const qc = useQueryClient();
@@ -66,8 +66,8 @@ export function GexPanel() {
           stato.isError ? `cboe-gex non risponde: ${(stato.error as Error).message}` : null,
           s?.problema ? `Problema con i dati CBOE. ${s.problema}` : null,
           scatta.isError ? (scatta.error as Error).message : null,
-          ...(s?.avvisi ?? []),
         ]} />
+        <Avvisi tono="attenzione" testi={s?.avvisi ?? []} />
         {s && (
           <details className="rounded border border-border bg-bg-panel px-4 py-2">
             <summary className="cursor-pointer text-[11px] text-fg-muted">Scatti automatici di oggi</summary>
@@ -77,7 +77,7 @@ export function GexPanel() {
                   <tr key={x.ora_ny + x.indice} className="border-t border-border">
                     <td className="py-1 pr-3 font-mono text-fg-muted">{x.ora_ny} NY</td>
                     <td className="py-1 pr-3">{x.nome}</td>
-                    <td className="py-1"><span className={COLORE[x.esito] ?? "text-fg-muted"}>{x.esito}</span>
+                    <td className="py-1"><Stato tono={TONO[x.esito] ?? "attesa"}>{x.esito}</Stato>
                       {x.file && <span className="ml-2 font-mono text-fg-dim">{x.file}</span>}
                       {x.errore && <span className="ml-2 text-fg-dim">{x.errore} ({x.tentativi} tentativi)</span>}</td>
                   </tr>

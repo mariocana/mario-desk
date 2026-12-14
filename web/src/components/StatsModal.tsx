@@ -14,13 +14,13 @@ interface Props {
 }
 
 const FIELDS: { key: string; label: string }[] = [
-  { key: "count", label: "count" },
-  { key: "null_percentage", label: "nulls %" },
-  { key: "approx_unique", label: "unique" },
+  { key: "count", label: "valori" },
+  { key: "null_percentage", label: "vuoti %" },
+  { key: "approx_unique", label: "distinti" },
   { key: "min", label: "min" },
   { key: "max", label: "max" },
-  { key: "avg", label: "mean" },
-  { key: "std", label: "std" },
+  { key: "avg", label: "media" },
+  { key: "std", label: "dev. st." },
   { key: "q25", label: "p25" },
   { key: "q50", label: "p50" },
   { key: "q75", label: "p75" },
@@ -52,21 +52,21 @@ export function StatsModal({ selection, symbols, tsFrom, tsTo, onClose }: Props)
         className="flex max-h-full w-full max-w-6xl flex-col overflow-hidden rounded border border-border-strong bg-bg-panel shadow-2xl"
       >
         <div className="flex items-center gap-3 border-b border-border px-4 py-2.5">
-          <span className="font-mono text-xs uppercase tracking-wider text-fg-dim">stats</span>
+          <span className="font-mono text-xs uppercase tracking-wider text-fg-dim">statistiche</span>
           <span className="font-mono text-sm font-semibold text-fg">
             {selection.layer}/{selection.name}
           </span>
           <span className="font-mono text-xs text-fg-muted">
             {symbols.length === 0
-              ? "all symbols"
+              ? "tutti i simboli"
               : symbols.length === 1
               ? symbols[0]
-              : `${symbols.length} symbols`}
+              : `${symbols.length} simboli`}
           </span>
           <button
             onClick={onClose}
             className="ml-auto rounded p-1 text-fg-muted transition-colors hover:bg-bg-elevated hover:text-fg"
-            title="Close (Esc)"
+            title="Chiudi (Esc)" aria-label="Chiudi"
           >
             <X className="h-4 w-4" />
           </button>
@@ -74,11 +74,11 @@ export function StatsModal({ selection, symbols, tsFrom, tsTo, onClose }: Props)
 
         <div className="flex-1 overflow-auto scrollbar-thin">
           {q.isLoading && (
-            <div className="p-8 text-center font-mono text-xs text-fg-dim">loading…</div>
+            <div className="p-8 text-center font-mono text-xs text-fg-dim">carico…</div>
           )}
           {q.isError && (
             <div className="p-8 text-center font-mono text-xs text-red-400">
-              failed to compute stats
+              statistiche non calcolabili
             </div>
           )}
           {q.data && (
@@ -86,10 +86,10 @@ export function StatsModal({ selection, symbols, tsFrom, tsTo, onClose }: Props)
               <thead className="sticky top-0 z-10 bg-bg-panel">
                 <tr className="border-b border-border">
                   <th className="border-r border-border px-3 py-2 text-left font-medium uppercase tracking-wider text-fg-muted">
-                    column
+                    colonna
                   </th>
                   <th className="border-r border-border px-3 py-2 text-left font-medium uppercase tracking-wider text-fg-muted">
-                    dtype
+                    tipo
                   </th>
                   {FIELDS.map((f) => (
                     <th

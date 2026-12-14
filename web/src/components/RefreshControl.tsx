@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 type Interval = 0 | 10 | 30 | 60 | 300;
 
 const OPTIONS: { value: Interval; label: string }[] = [
-  { value: 0, label: "off" },
+  { value: 0, label: "spento" },
   { value: 10, label: "10s" },
   { value: 30, label: "30s" },
   { value: 60, label: "1m" },
@@ -42,7 +42,7 @@ export function RefreshControl() {
   }, [open]);
 
   const active = interval !== 0;
-  const label = active ? OPTIONS.find((o) => o.value === interval)!.label : "refresh";
+  const label = active ? OPTIONS.find((o) => o.value === interval)!.label : "aggiorna";
 
   return (
     <div ref={ref} className="relative">
@@ -54,7 +54,7 @@ export function RefreshControl() {
             ? "border-accent text-accent"
             : "border-border text-fg-muted hover:border-accent hover:text-accent"
         )}
-        title={active ? `auto-refresh every ${label}` : "refresh data"}
+        title={active ? `si aggiorna da solo ogni ${label}` : "aggiorna i dati"}
       >
         <RefreshCw className={cn("h-3 w-3", spinning && "animate-spin")} />
         {label}
@@ -70,11 +70,11 @@ export function RefreshControl() {
             className="flex w-full items-center gap-2 border-b border-border px-2 py-1.5 text-left text-xs text-fg-muted hover:bg-bg-elevated hover:text-fg"
           >
             <RefreshCw className="h-3 w-3" />
-            refresh now
+            aggiorna ora
           </button>
           <div className="py-1">
             <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-fg-dim">
-              auto-refresh
+              da solo ogni
             </div>
             {OPTIONS.map((o) => {
               const isSelected = o.value === interval;

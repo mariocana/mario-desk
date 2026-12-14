@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { lab } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi } from "../gex/ui";
+import { Avvisi, Stato } from "../gex/ui";
 import { Strategie } from "./Strategie";
 import { StrategiaVista } from "./Strategia";
 import { Impostazioni } from "./Impostazioni";
@@ -57,8 +57,8 @@ export function LabPanel() {
           ))}
           <span className="ml-auto font-mono text-[11px]">
             {ver.isSuccess && (ver.data.ok
-              ? <span className="text-green-400">● catene integre</span>
-              : <button className="text-red-400" onClick={() => vai({ v: "integrita" })}>● catena rotta: vedi integrità</button>)}
+              ? <Stato tono="ok">catene integre</Stato>
+              : <button className="hover:underline" onClick={() => vai({ v: "integrita" })}><Stato tono="problema">catena rotta: vedi integrità</Stato></button>)}
           </span>
         </div>
         <Avvisi testi={[ver.isError ? `il Lab non risponde: ${(ver.error as Error).message}` : null]} />

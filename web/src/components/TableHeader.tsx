@@ -110,10 +110,10 @@ export function TableHeader({
                   ? "bg-accent/10 text-accent"
                   : "text-fg-muted hover:text-fg"
               )}
-              title="Chart view"
+              title="Il grafico e le righe"
             >
               <LineChart className="h-3 w-3" />
-              chart
+              grafico
             </button>
             <button
               onClick={() => onViewChange("workflow")}
@@ -123,10 +123,10 @@ export function TableHeader({
                   ? "bg-accent/10 text-accent"
                   : "text-fg-muted hover:text-fg"
               )}
-              title="Pipeline workflow view"
+              title="Da quali tabelle nasce, e quali ne nascono"
             >
               <GitBranch className="h-3 w-3" />
-              workflow
+              flusso
             </button>
           </div>
 
@@ -141,10 +141,10 @@ export function TableHeader({
                 ? "border-accent bg-accent/10 text-accent"
                 : "border-border text-fg-muted hover:border-accent hover:text-accent"
             )}
-            title="Rebase each chart series to 100 at its first value"
+            title="Ogni serie parte da 100 al suo primo valore"
           >
             <Activity className="h-3 w-3" />
-            normalize
+            base 100
           </button>
 
           {availableSymbols.length > 0 && (
@@ -158,7 +158,7 @@ export function TableHeader({
           {hasTimestamp && (
             <>
               <label className="flex items-center gap-2">
-                <span className="text-fg-dim">start</span>
+                <span className="text-fg-dim">dal</span>
                 <input
                   type="datetime-local"
                   value={tsFrom ?? ""}
@@ -169,7 +169,7 @@ export function TableHeader({
                 />
               </label>
               <label className="flex items-center gap-2">
-                <span className="text-fg-dim">end</span>
+                <span className="text-fg-dim">al</span>
                 <input
                   type="datetime-local"
                   value={tsTo ?? ""}
@@ -181,15 +181,15 @@ export function TableHeader({
               </label>
 
               <div className="flex items-center gap-1">
-                <PresetBtn onClick={() => applyPreset(1)}>1d</PresetBtn>
-                <PresetBtn onClick={() => applyPreset(7)}>7d</PresetBtn>
-                <PresetBtn onClick={() => applyPreset(30)}>30d</PresetBtn>
-                <PresetBtn onClick={() => applyPreset("all")}>all</PresetBtn>
+                <PresetBtn onClick={() => applyPreset(1)}>1g</PresetBtn>
+                <PresetBtn onClick={() => applyPreset(7)}>7g</PresetBtn>
+                <PresetBtn onClick={() => applyPreset(30)}>30g</PresetBtn>
+                <PresetBtn onClick={() => applyPreset("all")}>tutto</PresetBtn>
                 {(tsFrom || tsTo) && (
                   <button
                     onClick={() => applyPreset("all")}
                     className="rounded border border-border p-1 text-fg-muted transition-colors hover:border-accent hover:text-accent"
-                    title="Clear range"
+                    title="Togli il periodo" aria-label="Togli il periodo"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -201,17 +201,17 @@ export function TableHeader({
           <button
             onClick={() => setStatsOpen(true)}
             className="flex items-center gap-1.5 rounded border border-border px-2 py-1 text-xs text-fg-muted transition-colors hover:border-accent hover:text-accent"
-            title="Column statistics"
+            title="Statistiche delle colonne"
           >
             <BarChart3 className="h-3 w-3" />
-            stats
+            statistiche
           </button>
 
           <RefreshControl />
 
           <div className="flex items-center gap-3 border-l border-border pl-3">
-            <span>{formatNumber(table?.rows)} rows</span>
-            <span>{schema.length} cols</span>
+            <span>{formatNumber(table?.rows)} righe</span>
+            <span>{schema.length} colonne</span>
           </div>
         </div>
       </div>
@@ -259,7 +259,7 @@ function SymbolPicker({
   };
 
   const label =
-    selected.length === 0 ? "none"
+    selected.length === 0 ? "nessuno"
     : selected.length === 1 ? selected[0]
     : `${selected[0]} +${selected.length - 1}`;
 
@@ -274,7 +274,7 @@ function SymbolPicker({
             : "border-border text-fg hover:border-accent hover:text-accent"
         )}
       >
-        <span className="text-fg-dim">symbol</span>
+        <span className="text-fg-dim">simbolo</span>
         <span>{label}</span>
         <span className="text-fg-dim">
           ({selected.length}/{available.length})
@@ -288,13 +288,13 @@ function SymbolPicker({
               onClick={() => onChange(available.slice(0, 1))}
               className="rounded border border-border px-1.5 py-0.5 text-fg-muted transition-colors hover:border-accent hover:text-accent"
             >
-              single
+              uno
             </button>
             <button
               onClick={() => onChange([...available])}
               className="rounded border border-border px-1.5 py-0.5 text-fg-muted transition-colors hover:border-accent hover:text-accent"
             >
-              all
+              tutti
             </button>
           </div>
           <div className="max-h-72 overflow-y-auto scrollbar-thin py-1">

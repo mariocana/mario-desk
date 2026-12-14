@@ -28,8 +28,8 @@ export function DalVivo() {
         DAL VIVO CONTRO IL BACKTEST{" "}
         <span className="text-fg-dim">· il modello in avanti dall'ingresso nel book, contro l'OOS · $ per 1 micro con i costi della prop e lo slippage del perimetro</span>
       </h2>
-      <Avvisi testi={[q.isError ? (q.error as Error).message : null,
-        d && !s ? `Soglie non scritte nel perimetro v${d.perimetro_versione}: il Lab dà i numeri ma nessuno stato. Vanno in destinazioni.prop.stati, prima di partire.` : null]} />
+      <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
+      <Avvisi tono="attenzione" testi={[d && !s ? `Soglie non scritte nel perimetro v${d.perimetro_versione}: il Lab dà i numeri ma nessuno stato. Vanno in destinazioni.prop.stati, prima di partire.` : null]} />
       <div className="rounded border border-border bg-bg-panel p-2">
         <Tabella testa={["STRATEGIA", "STATO", "TRADE", "NETTO", `ULTIMI ${s?.finestra_trade ?? 20}`, "DRAWDOWN ORA", "VENTAGLIO", "UNA SANA STA IN"]}>
           {(d?.strategie ?? []).map((r) => {

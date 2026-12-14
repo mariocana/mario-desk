@@ -133,9 +133,9 @@ function EmptyState() {
   return (
     <div className="flex h-full flex-col items-center justify-center text-fg-muted">
       <div className="font-mono text-sm tracking-wide">
-        <span className="text-accent">▸</span> SELECT A TABLE FROM THE SIDEBAR
+        <span className="text-accent">▸</span> SCEGLI UNA TABELLA A SINISTRA
       </div>
-      <div className="mt-2 text-xs text-fg-dim">bronze · silver · gold</div>
+      <div className="mt-2 text-xs text-fg-dim">bronze: grezzi · silver: puliti · gold: pronti</div>
     </div>
   );
 }
