@@ -89,7 +89,7 @@ export interface GenomaDettaglio {
 }
 // la panchina del modello in avanti (14/12/2026): le strategie con il Python fuori dal book, sui giorni nuovi
 export interface Panchina {
-  modello_id: number; slug: string; titolo: string; mercato: string; dal: string; al: string | null; fino: string | null;
+  modello_id: number; slug: string; titolo: string; tipo: "book" | "panchina"; catena: Strategia["catena"]; mercato: string; dal: string; al: string | null; fino: string | null;
   esito: string | null; errore: string | null; aperti: number; costo_micro: number | null; ultimo_trade: string | null;
   trade: number; vinti_pct: number | null; pf: number | null; netto: number; max_dd: number; oggi: number;
 }

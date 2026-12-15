@@ -1,11 +1,15 @@
-// Il tab Paperlab (10/12/2026, fase 8 del piano del live): i genomi fatti di pezzi delle strategie con il Python nel
-// motore, in paper solo sui giorni dopo la loro nascita (lab/paperlab.py). Non promuove niente: un CANDIDATE si
-// propone, e l'idea che ne nasce riparte da s1 con i genomi provati nel k della famiglia.
+// Il tab Paperlab (10/12/2026, fase 8 del piano del live), in tre viste dal 15/12:
+// - Seed: i genomi fatti di pezzi delle strategie con il Python nel motore, in paper solo sui giorni dopo la loro
+//   nascita (lab/paperlab.py). Non promuove niente: un CANDIDATE si propone, e l'idea che ne nasce riparte da s1
+//   con i genomi provati nel k della famiglia.
+// - Idee: il modello in avanti (lab/modello.py) delle idee della ricerca con il Python, sui giorni nuovi.
+// - Strategie: lo stesso per le strategie di Mario (lo storico): quelle del book, quelle in panchina e quelle a cui
+//   manca ancora il Python del motore.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lab, quando, type Genoma, type Panchina as VocePanchina, type StatoGenoma } from "@/lib/lab";
+import { lab, quando, type Genoma, type Panchina as VocePanchina, type StatoGenoma, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Bottone, Dati, Pannello, Tabella, Stato, type ToniStato } from "../gex/ui";
+import { Avvisi, Bottone, Dati, Pannello, Tabella, Stato, Viste, type ToniStato } from "../gex/ui";
 
 const TONO: Record<StatoGenoma, ToniStato> = { SEED: "attesa", WATCH: "attenzione", CANDIDATE: "ok", RETIRED: "fuori" };
 const usd = (x: number | null | undefined) =>
@@ -13,7 +17,23 @@ const usd = (x: number | null | undefined) =>
 const f = (x: number | null | undefined, d = 2) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: d }));
 const input = "h-10 rounded border border-border-strong bg-bg px-2 font-mono text-xs focus:border-accent focus:outline-none";
 
+type VistaPaperlab = "seed" | "idee" | "strategie";
+
 export function Paperlab() {
+  const [vista, setVista] = useState<VistaPaperlab>("seed");
+  return (
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold">Paperlab</h1>
+      <Viste etichetta="Viste del Paperlab" attiva={vista} onScegli={setVista}
+        voci={[{ key: "seed", label: "Seed" }, { key: "idee", label: "Idee" }, { key: "strategie", label: "Strategie" }]} />
+      {vista === "seed" && <Seed />}
+      {vista === "idee" && <InAvanti tipo="idee" />}
+      {vista === "strategie" && <InAvanti tipo="strategie" />}
+    </div>
+  );
+}
+
+function Seed() {
   const [ritirati, setRitirati] = useState(false);
   const [aperto, setAperto] = useState<string | null>(null);
   const d = useQuery({ queryKey: ["lab-paperlab", ritirati], queryFn: () => lab.paperlab(ritirati), refetchInterval: 60_000 });
@@ -29,7 +49,7 @@ export function Paperlab() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold">Paperlab</h1>
+          <p className="mb-1 text-xs text-fg-muted">I genomi: pezzi delle strategie con il Python ricombinati, in paper dal giorno dopo la nascita.</p>
           <p className="flex flex-wrap gap-x-3 text-xs text-fg-muted">
             <span>generazione {x?.generazione?.n ?? "—"}{x?.generazione && ` · dati fino al ${x.generazione.per_giorno} · ${x.generazione.autore}, ${quando(x.generazione.il)}`}</span>
             <span>la prossima al prossimo giorno di dati</span>
@@ -84,51 +104,70 @@ export function Paperlab() {
           </aside>
         )}
       </div>
-      <Panchina />
     </div>
   );
 }
 
-// la panchina (14/12/2026, lab/modello.py): le strategie con il Python fuori dal book, in paper sui giorni nuovi
-function Panchina() {
+// Idee e Strategie (15/12/2026): il modello in avanti (lab/modello.py) sui giorni nuovi, per 1 micro al netto di
+// commissione e slippage. Le idee sono la catena registro (e prova); le strategie lo storico, con quelle del book e
+// quelle a cui manca il Python (senza modello: il motore non legge l'EasyLanguage).
+type RigaAvanti = { slug: string; titolo: string; mercato: string | null; p: VocePanchina | null };
+
+function InAvanti({ tipo }: { tipo: "idee" | "strategie" }) {
   const d = useQuery({ queryKey: ["lab-panchina"], queryFn: lab.panchina, refetchInterval: 300_000 });
-  const righe: VocePanchina[] = [...(d.data?.strategie ?? [])].sort((a, b) => a.slug.localeCompare(b.slug));
-  const giro = (p: VocePanchina) =>
-    p.esito === "errore" ? <span title={p.errore ?? undefined}><Stato tono="problema">errore</Stato></span>
-    : p.fino ? <Stato tono="fuori">{`nel book dal ${p.fino}`}</Stato>
-    : p.al && p.al >= p.dal ? <span className="font-mono">{`fino al ${p.al}`}</span>
-    : <span className="text-fg-dim">dal {p.dal}</span>;
+  const el = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie, enabled: tipo === "strategie" });
+  const storico = (c: string) => c === "storico";
+  const conModello = (d.data?.strategie ?? []).filter((p) => (tipo === "strategie") === storico(p.catena));
+  const righe: RigaAvanti[] = conModello.map((p) => ({ slug: p.slug, titolo: p.titolo, mercato: p.mercato, p }));
+  if (tipo === "strategie") {                     // le strategie dello storico senza un modello: manca il Python
+    const viste = new Set(righe.map((r) => r.slug));
+    for (const x of (el.data?.strategie ?? []) as Strategia[])
+      if (storico(x.catena) && !viste.has(x.slug)) righe.push({ slug: x.slug, titolo: x.titolo, mercato: x.mercato, p: null });
+  }
+  const peso = (r: RigaAvanti) => (r.p?.tipo === "book" ? 0 : r.p ? 1 : 2);
+  righe.sort((a, b) => peso(a) - peso(b) || a.slug.localeCompare(b.slug) || (a.p?.tipo ?? "").localeCompare(b.p?.tipo ?? ""));
+  const senza = righe.filter((r) => !r.p).length;
+  const dove = (r: RigaAvanti) => {
+    const p = r.p;
+    if (!p) return <Stato tono="fuori">manca il Python</Stato>;
+    if (p.esito === "errore") return <span title={p.errore ?? undefined}><Stato tono="problema">errore</Stato></span>;
+    if (p.tipo === "book") return <Stato tono="ok">nel book · dal {p.dal}</Stato>;
+    if (p.fino) return <Stato tono="fuori">{`panchina fino al ${p.fino}`}</Stato>;
+    return <span className="text-fg-muted">panchina · dal {p.dal}</span>;
+  };
   return (
-    <section aria-label="Panchina" className="space-y-2">
-      <h2 className="flex items-baseline gap-2 text-sm font-semibold">Panchina
-        <span className="text-xs font-normal text-fg-muted">{righe.length} strategie con il Python fuori dal book</span>
-      </h2>
+    <section aria-label={tipo} className="space-y-2">
       <p className="text-xs text-fg-muted">
-        Il modello in avanti anche per le strategie fuori dal book, solo sui giorni dopo la loro entrata in panchina:
-        per 1 micro, al netto di commissione e slippage. Non decide niente: una che va bene qui riparte da s1 come
-        idea nuova, e sceglierne la migliore fra tante è già un test multiplo.
+        {tipo === "idee"
+          ? "Le idee della ricerca con il Python nel motore, uccise comprese, in paper sui giorni nuovi: per 1 micro, al netto di commissione e slippage. "
+          : `Le tue strategie: quelle del book con il loro modello in avanti, le altre in panchina sui giorni nuovi, per 1 micro al netto di commissione e slippage.${senza ? ` ${senza} non hanno ancora il Python del motore: senza, il modello non gira.` : ""} `}
+        Non decide niente: una che va bene qui riparte da s1, e sceglierne la migliore fra tante è già un test multiplo.
       </p>
-      <Avvisi testi={[d.isError ? (d.error as Error).message : null]} />
+      <Avvisi testi={[d.isError ? (d.error as Error).message : null, el.isError ? (el.error as Error).message : null]} />
       {righe.length > 0 && (
         <div className="rounded border border-border bg-bg-panel p-2">
-          <Tabella testa={["STRATEGIA", "MERCATO", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "OGGI", "GIRO"]}>
-            {righe.map((p) => (
-              <tr key={p.modello_id}>
-                <td><div className="text-xs">{p.titolo}</div><div className="font-mono text-[11px] text-fg-dim">{p.slug}</div></td>
-                <td className="font-mono">{p.mercato}</td>
-                <td className="text-right font-mono">{p.trade}{p.aperti > 0 && <span className="text-fg-dim"> +{p.aperti}</span>}</td>
-                <td className="text-right font-mono">{p.vinti_pct == null ? "—" : `${f(p.vinti_pct, 0)}%`}</td>
-                <td className="text-right font-mono">{f(p.pf)}</td>
-                <td className="text-right font-mono">{usd(p.netto)}</td>
-                <td className="text-right font-mono">{usd(p.max_dd ? -p.max_dd : 0)}</td>
-                <td className="text-right font-mono">{usd(p.oggi)}</td>
-                <td className="text-[11px]">{giro(p)}</td>
-              </tr>
-            ))}
+          <Tabella testa={[tipo === "idee" ? "IDEA" : "STRATEGIA", "MERCATO", "DOVE", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "OGGI", "DATI"]}>
+            {righe.map((r) => {
+              const p = r.p;
+              return (
+                <tr key={p ? p.modello_id : r.slug} className={cn(!p && "text-fg-dim")}>
+                  <td><div className="text-xs">{r.titolo}</div><div className="font-mono text-[11px] text-fg-dim">{r.slug}</div></td>
+                  <td className="font-mono">{r.mercato ?? "—"}</td>
+                  <td className="text-[11px]">{dove(r)}</td>
+                  <td className="text-right font-mono">{p ? <>{p.trade}{p.aperti > 0 && <span className="text-fg-dim"> +{p.aperti}</span>}</> : "—"}</td>
+                  <td className="text-right font-mono">{p?.vinti_pct == null ? "—" : `${f(p.vinti_pct, 0)}%`}</td>
+                  <td className="text-right font-mono">{f(p?.pf)}</td>
+                  <td className="text-right font-mono">{p ? usd(p.netto) : "—"}</td>
+                  <td className="text-right font-mono">{p ? usd(p.max_dd ? -p.max_dd : 0) : "—"}</td>
+                  <td className="text-right font-mono">{p ? usd(p.oggi) : "—"}</td>
+                  <td className="font-mono text-[11px]">{p?.al && p.al >= p.dal ? `fino al ${p.al}` : p ? "—" : ""}</td>
+                </tr>
+              );
+            })}
           </Tabella>
         </div>
       )}
-      {d.isSuccess && righe.length === 0 && <p className="text-xs text-fg-dim">Nessuna strategia in panchina: arrivano al prossimo giro del modello.</p>}
+      {d.isSuccess && righe.length === 0 && <p className="text-xs text-fg-dim">Niente ancora: arrivano al prossimo giro del modello.</p>}
     </section>
   );
 }
