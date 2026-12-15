@@ -112,6 +112,7 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
   const [passoMin, setPassoMin] = useState("");
   const [catena, setCatena] = useState("lavoro");
   const [cerca, setCerca] = useState("");
+  const [asset, setAsset] = useState("");
   const [ordina, setOrdina] = useState<{ i: number; giu: boolean } | null>(null);
   const tutte = q.data?.strategie ?? [];
   // "lavoro" = il registro e lo storico di lab.py (fase 8); la catena prova resta a parte
@@ -122,9 +123,14 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
                                      idee: tutte.filter((x) => nelGruppo(x, "idee")).length }), [tutte, catena]);
   const conta = useMemo(() => ({ vive: tutte.filter((x) => nelGruppo(x, "idee") && !x.uccisa).length,
                                  uccise: tutte.filter((x) => nelGruppo(x, "idee") && !!x.uccisa).length }), [tutte, catena]);
-  const scegli = (g: Gruppo) => { setGruppo(g); setVita(new Set(["vive", "uccise"])); setOrdina(null); };
+  const scegli = (g: Gruppo) => { setGruppo(g); setVita(new Set(["vive", "uccise"])); setOrdina(null); setAsset(""); };
+  // gli asset (il mercato) davvero presenti nel gruppo e nella catena scelti
+  const assets = useMemo(() => [...new Set(tutte.filter((x) => nelGruppo(x, gruppo) && x.mercato).map((x) => x.mercato as string))].sort(),
+    [tutte, gruppo, catena]);
+  const assetAttivo = assets.includes(asset) ? asset : "";
   const viste = tutte
     .filter((s) => nelGruppo(s, gruppo) && (gruppo === "strategie" || vita.has(vitaDi(s))))
+    .filter((s) => !assetAttivo || s.mercato === assetAttivo)
     .filter((s) => gruppo === "idee" || indicePasso(s.passo) >= PASSO_MIN[passoMin][1])
     .filter((s) => !cerca || `${s.slug} ${s.titolo} ${s.versione?.strategia_titolo ?? ""} ${s.versione?.nome ?? ""}`.toLowerCase().includes(cerca.toLowerCase()))
     .sort((a, b) => b.nata_il.localeCompare(a.nata_il));
@@ -205,6 +211,10 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
           <option value="storico">storico (lab.py)</option>
           <option value="prova">prova (a secco)</option>
           <option value="">tutte le catene</option>
+        </Scelta>
+        <Scelta value={assetAttivo} onChange={(e) => setAsset(e.target.value)} aria-label="filtra per asset">
+          <option value="">tutti gli asset</option>
+          {assets.map((a) => <option key={a} value={a}>{a}</option>)}
         </Scelta>
         {ordina && <button onClick={() => setOrdina(null)} className="text-[11px] text-accent hover:underline">raggruppa per strategia</button>}
         <input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="cerca"
