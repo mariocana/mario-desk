@@ -1,10 +1,9 @@
-// Scheda GEX di Mario Desk: le viste di cboe-gex (livelli, live, replay, storico, contesto) disegnate
+// Scheda GEX di Mario Desk: le viste di cboe-gex (livelli, live, replay, storico; il contesto sta dentro Live) disegnate
 // qui dall'API JSON (cboe-gex/api.py). La sotto-scheda attiva sta nell'hash: #gex/live.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { gex, oraRoma } from "@/lib/gex";
 import { cn } from "@/lib/cn";
-import { Contesto } from "./Contesto";
 import { Live } from "./Live";
 import { Livelli } from "./Livelli";
 import { Replay } from "./Replay";
@@ -13,11 +12,12 @@ import { Avvisi, Bottone, Stato, Viste, type ToniStato } from "./ui";
 
 const VISTE = [
   { key: "livelli", label: "Livelli" }, { key: "live", label: "Live" }, { key: "replay", label: "Replay" },
-  { key: "storico", label: "Storico" }, { key: "contesto", label: "Contesto" },
+  { key: "storico", label: "Storico" },
 ] as const;
 type Vista = (typeof VISTE)[number]["key"];
 const daHash = (): Vista => {
   const v = window.location.hash.split("/")[1];
+  if (v === "contesto") return "live"; // vecchio link: il Contesto ora sta dentro Live
   return (VISTE.find((x) => x.key === v)?.key ?? "livelli") as Vista;
 };
 
@@ -84,7 +84,6 @@ export function GexPanel() {
         {vista === "live" && <Live stato={s} />}
         {vista === "replay" && <Replay />}
         {vista === "storico" && <Storico />}
-        {vista === "contesto" && <Contesto />}
       </div>
     </div>
   );

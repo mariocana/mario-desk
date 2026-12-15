@@ -1,4 +1,5 @@
 // Live: SPX 0DTE ogni 5 minuti durante la sessione. Dati: GET /gex/api/live?d=
+import { Contesto } from "./Contesto";
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { gex, giorno, num, oraRoma, segno, type GexStato } from "@/lib/gex";
@@ -7,6 +8,18 @@ import { Confronto, Timeline } from "./grafici";
 import { Avvisi, Campo, Dati, N, Nota, Pannello, Scelta, Tabella } from "./ui";
 
 export function Live({ stato }: { stato?: GexStato }) {
+  return (
+    <div className="space-y-4">
+      <LiveDati stato={stato} />
+      <section id="contesto" aria-label="Contesto di sessione" className="scroll-mt-4 space-y-2">
+        <h2 className="font-mono text-[11px] tracking-wide text-fg-dim">CONTESTO DI SESSIONE</h2>
+        <Contesto />
+      </section>
+    </div>
+  );
+}
+
+function LiveDati({ stato }: { stato?: GexStato }) {
   const [d, setD] = useState<string | undefined>();
   const [pausa, setPausa] = useState(false);
   const refresh = stato?.live.refresh_s ?? 60;
