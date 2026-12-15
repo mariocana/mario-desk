@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab, quando, type Genoma, type Panchina as VocePanchina, type StatoGenoma, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
+import { ConfrontoAperto, TONO as TONO_VIVO, colorePct, n1, usd as usdVivo } from "./DalVivo";
 import { Avvisi, Bottone, Dati, Pannello, Tabella, Stato, Viste, type ToniStato } from "../gex/ui";
 
 const TONO: Record<StatoGenoma, ToniStato> = { SEED: "attesa", WATCH: "attenzione", CANDIDATE: "ok", RETIRED: "fuori" };
@@ -116,6 +117,7 @@ type RigaAvanti = { slug: string; titolo: string; mercato: string | null; p: Voc
 function InAvanti({ tipo }: { tipo: "idee" | "strategie" }) {
   const d = useQuery({ queryKey: ["lab-panchina"], queryFn: lab.panchina, refetchInterval: 300_000 });
   const el = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie, enabled: tipo === "strategie" });
+  const [aperta, setAperta] = useState<number | null>(null);
   const storico = (c: string) => c === "storico";
   const conModello = (d.data?.strategie ?? []).filter((p) => (tipo === "strategie") === storico(p.catena));
   const righe: RigaAvanti[] = conModello.map((p) => ({ slug: p.slug, titolo: p.titolo, mercato: p.mercato, p }));
@@ -142,16 +144,28 @@ function InAvanti({ tipo }: { tipo: "idee" | "strategie" }) {
           ? "Le idee della ricerca con il Python nel motore, uccise comprese, in paper sui giorni nuovi: per 1 micro, al netto di commissione e slippage. "
           : `Le tue strategie: quelle del book con il loro modello in avanti, le altre in panchina sui giorni nuovi, per 1 micro al netto di commissione e slippage.${senza ? ` ${senza} non hanno ancora il Python del motore: senza, il modello non gira.` : ""} `}
         Non decide niente: una che va bene qui riparte da s1, e sceglierne la migliore fra tante è già un test multiplo.
+        {" "}In avanti contro il backtest: per chi ha un OOS, il modello in avanti contro i percorsi ricampionati del suo OOS, con le soglie di stato della prop e i costi della prop del book; apri la riga per il ventaglio e le tabelle. Chi non ha un OOS ha un trattino.
       </p>
       <Avvisi testi={[d.isError ? (d.error as Error).message : null, el.isError ? (el.error as Error).message : null]} />
       {righe.length > 0 && (
         <div className="rounded border border-border bg-bg-panel p-2">
-          <Tabella testa={[tipo === "idee" ? "IDEA" : "STRATEGIA", "MERCATO", "DOVE", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "OGGI", "DATI"]}>
-            {righe.map((r) => {
+          <Tabella testa={[tipo === "idee" ? "IDEA" : "STRATEGIA", "MERCATO", "DOVE", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "OGGI", "DATI", "IN AVANTI", "ULTIMI N", "DRAWDOWN", "VENTAGLIO"]}>
+            {righe.flatMap((r) => {
               const p = r.p;
-              return (
-                <tr key={p ? p.modello_id : r.slug} className={cn(!p && "text-fg-dim")}>
-                  <td><div className="text-xs">{r.titolo}</div><div className="font-mono text-[11px] text-fg-dim">{r.slug}</div></td>
+              const c = p?.confronto ?? null;
+              const w = c?.finestra;
+              const mid = p?.modello_id;
+              const su = mid != null && aperta === mid;
+              const riga = (
+                <tr key={p ? p.modello_id : r.slug} className={cn("align-top", !p && "text-fg-dim", su && "bg-accent/5")}>
+                  <td>
+                    {c && mid != null ? (
+                      <button type="button" onClick={() => setAperta(su ? null : mid)} aria-expanded={su} className="text-left hover:text-accent hover:underline">
+                        <div className={cn("text-xs", su && "text-accent")}>{r.titolo}</div>
+                      </button>
+                    ) : <div className="text-xs">{r.titolo}</div>}
+                    <div className="font-mono text-[11px] text-fg-dim">{r.slug}</div>
+                  </td>
                   <td className="font-mono">{r.mercato ?? "—"}</td>
                   <td className="text-[11px]">{dove(r)}</td>
                   <td className="text-right font-mono">{p ? <>{p.trade}{p.aperti > 0 && <span className="text-fg-dim"> +{p.aperti}</span>}</> : "—"}</td>
@@ -161,8 +175,22 @@ function InAvanti({ tipo }: { tipo: "idee" | "strategie" }) {
                   <td className="text-right font-mono">{p ? usd(p.max_dd ? -p.max_dd : 0) : "—"}</td>
                   <td className="text-right font-mono">{p ? usd(p.oggi) : "—"}</td>
                   <td className="font-mono text-[11px]">{p?.al && p.al >= p.dal ? `fino al ${p.al}` : p ? "—" : ""}</td>
+                  <td title={c ? `OOS ${c.oos}${p?.tipo === "panchina" ? " · soglie e costi della prop del book" : ""}` : "nessun backtest OOS"}>
+                    {!c ? <span className="text-fg-dim">—</span>
+                      : c.stato ? <><Stato tono={TONO_VIVO[c.stato]} className="font-mono">{c.stato}</Stato>
+                          {c.prima && c.prima !== c.stato && <div className="text-[11px] text-fg-dim">prima: {c.prima}</div>}</>
+                      : <span className="text-[11px] text-fg-dim">senza soglie</span>}
+                  </td>
+                  <td className="text-right font-mono">
+                    {w ? <><span>{usdVivo(w.vivo)}</span> <span className={colorePct(w.percentile)} title={`ultimi ${w.n} trade`}>{n1(w.percentile)}°</span></> : <span className="text-fg-dim">—</span>}
+                  </td>
+                  <td className="text-right font-mono">
+                    {c ? <>{usdVivo(c.drawdown.attuale)} {c.drawdown.percentile != null && <span className={colorePct(100 - c.drawdown.percentile)}>{n1(c.drawdown.percentile)}°</span>}</> : <span className="text-fg-dim">—</span>}
+                  </td>
+                  <td className="text-right font-mono">{c?.ventaglio != null ? `${n1(c.ventaglio)}°` : <span className="text-fg-dim">—</span>}</td>
                 </tr>
               );
+              return su ? [riga, <tr key={`${mid}-dettaglio`}><td colSpan={14} className="!p-0 pt-2"><ConfrontoAperto modelloId={mid!} /></td></tr>] : [riga];
             })}
           </Tabella>
         </div>

@@ -1,75 +1,31 @@
-// Il dal vivo contro il backtest (fase 3 del piano del live, 09/12/2026): per ogni strategia del book in vigore il
-// modello in avanti (il motore sui dati nuovi, dal giorno d'ingresso nel book) contro i percorsi ricampionati del
-// suo OOS, in dollari per 1 micro della prop. Lo stato è del Lab, con le soglie scritte nel perimetro; decide Mario.
-// I conti (i trade veri) arrivano con la fase 2.
-import { useState } from "react";
+// In avanti contro il backtest (fase 3 del piano del live, 09/12/2026; nel Paperlab dal 15/12/2026): il modello in
+// avanti (il motore sui dati nuovi) contro i percorsi ricampionati dell'OOS della strategia, in dollari per 1 micro
+// della prop. Lo stato è del Lab, con le soglie della prop scritte nel perimetro; decide Mario. Vale per ogni modello
+// con un OOS: book, panchina e idee. Il Prop non lo mostra più; i dettagli si aprono dalla riga del Paperlab.
 import { useQuery } from "@tanstack/react-query";
 import { Area, ComposedChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { lab, quando, type DettagliVivo, type StatoVivo } from "@/lib/lab";
 import { cn } from "@/lib/cn";
-import { Avvisi, Tabella, Stato, type ToniStato, TitoloSezione } from "../gex/ui";
+import { Avvisi, Tabella, type ToniStato } from "../gex/ui";
 
-const TONO: Record<StatoVivo, ToniStato> = { rodaggio: "attesa", buona: "ok", avviso: "attenzione", critica: "problema" };
-const usd = (x: number | null | undefined) =>
+export const TONO: Record<StatoVivo, ToniStato> = { rodaggio: "attesa", buona: "ok", avviso: "attenzione", critica: "problema" };
+export const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 0 })}`;
-const n1 = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 1 }));
-const colorePct = (p: number) => (p < 5 ? "text-red-400" : p < 25 ? "text-amber-300" : "text-fg");
+export const n1 = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: 1 }));
+export const colorePct = (p: number) => (p < 5 ? "text-red-400" : p < 25 ? "text-amber-300" : "text-fg");
 
-export function DalVivo() {
-  const q = useQuery({ queryKey: ["lab-dal-vivo", "prop"], queryFn: () => lab.dalVivo("prop"), refetchInterval: 60_000 });
-  const [aperta, setAperta] = useState<string | null>(null);
-  const d = q.data;
-  const s = d?.soglie;
+// Il dettaglio di una riga aperta del Paperlab: lo prende dal Lab solo quando serve.
+export function ConfrontoAperto({ modelloId }: { modelloId: number }) {
+  const q = useQuery({ queryKey: ["lab-confronto", modelloId], queryFn: () => lab.confronto(modelloId), refetchInterval: 300_000 });
   return (
-    <section className="space-y-3">
-      <TitoloSezione>Dal vivo</TitoloSezione>
+    <>
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
-      <Avvisi tono="attenzione" testi={[d && !s ? `Soglie non scritte nel perimetro v${d.perimetro_versione}: il Lab dà i numeri ma nessuno stato. Vanno in destinazioni.prop.stati, prima di partire.` : null]} />
-      <div className="rounded border border-border bg-bg-panel p-2">
-        <Tabella testa={["STRATEGIA", "STATO", "TRADE", "NETTO", `ULTIMI ${s?.finestra_trade ?? 20}`, "DRAWDOWN ORA", "VENTAGLIO", "UNA SANA STA IN"]}>
-          {(d?.strategie ?? []).map((r) => {
-            const x = r.dettagli;
-            const w = x?.finestre.find((f) => f.n === (s?.finestra_trade ?? 20));
-            return (
-              <tr key={r.slug} className={cn("align-top", aperta === r.slug && "bg-accent/5")}>
-                <td>
-                  <button type="button" onClick={() => setAperta(aperta === r.slug ? null : r.slug)} aria-expanded={aperta === r.slug}
-                          disabled={!r.dettagli} className={cn("text-left font-mono hover:text-accent hover:underline disabled:no-underline",
-                            aperta === r.slug ? "text-accent" : "text-fg")}>{r.slug}</button>
-                  <div className="text-[11px] text-fg-dim">dal {r.dal}{x?.al ? ` al ${x.al}` : ""}{x?.micro_nel_book ? ` · ${x.micro_nel_book} micro nel book` : ""}</div>
-                </td>
-                <td>
-                  {r.stato ? <Stato tono={TONO[r.stato]} className="font-mono">{r.stato}</Stato> : <span className="text-fg-dim">{x?.errore ? "errore" : "senza soglie"}</span>}
-                  {r.prima && r.prima !== r.stato && <div className="text-[11px] text-fg-dim">prima: {r.prima}</div>}
-                  {x?.errore && <div className="max-w-56 text-[11px] text-red-400">{x.errore}</div>}
-                </td>
-                <td className="text-right font-mono">{x?.trade ?? "—"}</td>
-                <td className="text-right font-mono">{usd(x?.riepilogo?.vivo.netto)}</td>
-                <td className="text-right font-mono">
-                  {w ? <><span>{usd(w.vivo)}</span> <span className={colorePct(w.percentile)}>{n1(w.percentile)}°</span></> : <span className="text-fg-dim">—</span>}
-                </td>
-                <td className="text-right font-mono">
-                  {x ? <>{usd(x.drawdown.attuale)} {x.drawdown.percentile != null && <span className={colorePct(100 - x.drawdown.percentile)}>{n1(x.drawdown.percentile)}°</span>}</> : "—"}
-                  {x?.drawdown.linea_avviso != null && <div className="text-[11px] text-fg-dim">linee {usd(x.drawdown.linea_avviso)} · {usd(x.drawdown.linea_critica)}</div>}
-                </td>
-                <td className="text-right font-mono">{x?.ventaglio ? `${n1(x.ventaglio.percentile)}°` : "—"}</td>
-                <td className="text-right font-mono text-[11px]">
-                  {x?.sana ? <span>avviso {n1(x.sana.avviso_pct)}% · critica {n1(x.sana.critica_pct)}%</span> : <span className="text-fg-dim">—</span>}
-                </td>
-              </tr>
-            );
-          })}
-        </Tabella>
-        {q.isSuccess && !d?.strategie.length && <p className="p-3 text-xs text-fg-dim">Nessuna strategia nel book con un modello in avanti.</p>}
-      </div>
-      {aperta && d?.strategie.find((r) => r.slug === aperta)?.dettagli && (
-        <Dettaglio x={d.strategie.find((r) => r.slug === aperta)!.dettagli!} il={d.strategie.find((r) => r.slug === aperta)!.il} />
-      )}
-    </section>
+      {q.data && <Dettaglio x={q.data.dettagli} il={q.data.il} />}
+    </>
   );
 }
 
-function Dettaglio({ x, il }: { x: DettagliVivo; il?: string }) {
+export function Dettaglio({ x, il }: { x: DettagliVivo; il?: string }) {
   if (x.errore) return null;
   const v = x.ventaglio;
   const dati = v ? v.giorni.map((g, i) => ({
@@ -105,7 +61,7 @@ function Dettaglio({ x, il }: { x: DettagliVivo; il?: string }) {
             </ResponsiveContainer>
           </div>
         )}
-        <Tabella testa={["ULTIMI N TRADE", "DAL VIVO", "5°", "MEDIANA", "95°", "PERCENTILE"]}>
+        <Tabella testa={["ULTIMI N TRADE", "IN AVANTI", "5°", "MEDIANA", "95°", "PERCENTILE"]}>
           {x.finestre.map((f) => (
             <tr key={f.n}>
               <td className="font-mono">{f.n}</td>
@@ -122,18 +78,18 @@ function Dettaglio({ x, il }: { x: DettagliVivo; il?: string }) {
             </tr>
           ))}
         </Tabella>
-        {!x.finestre.length && <p className="text-xs text-fg-dim">Meno di 10 trade dal vivo: niente finestre ancora.</p>}
+        {!x.finestre.length && <p className="text-xs text-fg-dim">Meno di 10 trade in avanti: niente finestre ancora.</p>}
       </div>
       <div className="space-y-3 rounded border border-border bg-bg-panel p-3">
-        <div className="font-mono text-xs text-fg-muted">CONTRO IL BACKTEST</div>
-        <Tabella testa={["", "DAL VIVO", "OOS"]}>
+        <div className="font-mono text-xs text-fg-muted">IN AVANTI CONTRO IL BACKTEST</div>
+        <Tabella testa={["", "IN AVANTI", "OOS"]}>
           {righe.map(([nome, f]) => (
             <tr key={nome}><td className="text-fg-muted">{nome}</td><td className="text-right font-mono">{f(r.vivo)}</td><td className="text-right font-mono text-fg-muted">{f(r.oos)}</td></tr>
           ))}
         </Tabella>
         <div className="font-mono text-xs text-fg-muted">DRAWDOWN</div>
         <div className="space-y-1 text-xs">
-          <div>attuale <span className="font-mono">{usd(x.drawdown.attuale)}</span> · massimo dal vivo <span className="font-mono">{usd(x.drawdown.massimo)}</span></div>
+          <div>attuale <span className="font-mono">{usd(x.drawdown.attuale)}</span> · massimo in avanti <span className="font-mono">{usd(x.drawdown.massimo)}</span></div>
           {x.drawdown.percentile != null && <div className="text-fg-muted">sui percorsi di {x.trade} trade: {n1(x.drawdown.percentile)}° · 95° {usd(x.drawdown.p95)} · 99° {usd(x.drawdown.p99)}</div>}
           {x.drawdown.linea_avviso != null && <div className="text-fg-muted">linea d'avviso {usd(x.drawdown.linea_avviso)} · critica {usd(x.drawdown.linea_critica)}</div>}
         </div>

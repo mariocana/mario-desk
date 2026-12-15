@@ -8,7 +8,6 @@ import { cn } from "@/lib/cn";
 import { Apribile, apriSezione, Avvisi, Bottone, Nota, Pannello, Tabella, TitoloSezione, Stato, type ToniStato } from "../gex/ui";
 import { BookVista } from "./Book";
 import { Simulatore } from "./Simulatore";
-import { DalVivo } from "./DalVivo";
 
 const TONO: Record<StatoDest, ToniStato> = {
   attiva: "ok", pronta: "ok", "non entra": "problema", "da riprovare": "attenzione", "da provare": "attesa", esclusa: "fuori",
@@ -28,7 +27,7 @@ type Azione = { slug: string; tipo: "prova" | "metti" | "togli" | "escludi" | "r
 
 // I riquadri del riepilogo in testa al Simulatore: un clic porta alla sezione (id) che riassumono.
 export function Riquadri({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-1 gap-px overflow-hidden rounded border border-border bg-border sm:grid-cols-3">{children}</div>;
+  return <div className="grid grid-cols-1 gap-px overflow-hidden rounded border border-border bg-border sm:auto-cols-fr sm:grid-flow-col">{children}</div>;
 }
 
 export function Riquadro({ id, titolo, valore, sotto, evidenza = false }: {
@@ -44,29 +43,20 @@ export function Riquadro({ id, titolo, valore, sotto, evidenza = false }: {
   );
 }
 
-// In testa al tab: tre riquadri che riassumono le sezioni sotto e ci portano (book, dal vivo, versioni).
+// In testa al tab: due riquadri che riassumono le sezioni sotto e ci portano (book, versioni).
 // Le query sono le stesse delle sezioni: react-query non le ripete.
 function Riepilogo() {
   const b = useQuery({ queryKey: ["lab-imp", "book", undefined], queryFn: () => lab.book(), retry: false });
-  const v = useQuery({ queryKey: ["lab-dal-vivo", "prop"], queryFn: () => lab.dalVivo("prop"), refetchInterval: 60_000 });
   const d = useQuery({ queryKey: ["lab-dest", "prop"], queryFn: () => lab.destinazione("prop"), refetchInterval: 60_000 });
   const conta = <T extends string>(xs: (T | null | undefined)[]) => xs.reduce<Record<string, number>>((m, x) => (x ? { ...m, [x]: (m[x] ?? 0) + 1 } : m), {});
-  const vivo = conta((v.data?.strategie ?? []).map((x) => x.stato));
   const ver = conta((d.data?.versioni ?? []).map((x) => x.stato));
   const riquadro = (id: string, titolo: string, valore: React.ReactNode, sotto: string, evidenza = false) =>
     <Riquadro id={id} titolo={titolo} valore={valore} sotto={sotto} evidenza={evidenza} />;
-  const nVivo = (k: string) => vivo[k] ?? 0;
-  const statoVivo = nVivo("critica") ? <Stato tono="problema">{nVivo("critica")} critica</Stato>
-    : nVivo("avviso") ? <Stato tono="attenzione">{nVivo("avviso")} {nVivo("avviso") === 1 ? "avviso" : "avvisi"}</Stato>
-    : v.data?.strategie.length ? <Stato tono="ok">nessun avviso</Stato> : "—";
   const micro = b.data?.corpo.strategie.reduce((n, x) => n + x.micro, 0) ?? 0;
   return (
     <Riquadri>
       {riquadro("prop-book", "Book in vigore", b.data ? `v${b.data.versione}` : "—",
         b.data ? `${b.data.corpo.strategie.length} versioni · ${micro} micro · ${b.data.corpo.prop}` : "nessun book salvato")}
-      {riquadro("prop-dal-vivo", "Dal vivo", statoVivo,
-        `${nVivo("buona")} buona · ${nVivo("rodaggio")} rodaggio · ${nVivo("avviso")} avviso · ${nVivo("critica")} critica`,
-        nVivo("critica") + nVivo("avviso") > 0)}
       {riquadro("prop-versioni", "Versioni per la prop", `${ver["pronta"] ?? 0} pronte`,
         `${ver["da provare"] ?? 0} da provare · ${ver["da riprovare"] ?? 0} da riprovare · ${ver["non entra"] ?? 0} non entrano`)}
     </Riquadri>
@@ -85,7 +75,6 @@ export function PropVista({ apri, impostazioni }: { apri: (slug: string) => void
         <BookVista apri={apri} simulatore={(id) => { setSim(id); apriSezione("prop-simulatore"); }}
                    impostazioni={impostazioni} />
       </section>
-      <div id="prop-dal-vivo" className="scroll-mt-4"><DalVivo /></div>
       <div id="prop-versioni" className="scroll-mt-4"><Versioni apri={apri} dest="prop" /></div>
       <Apribile id="prop-simulatore" titolo="Simulatore">
         <Simulatore aperta={sim} setAperta={setSim} />

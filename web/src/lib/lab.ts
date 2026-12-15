@@ -92,6 +92,7 @@ export interface Panchina {
   modello_id: number; slug: string; titolo: string; tipo: "book" | "panchina"; catena: Strategia["catena"]; mercato: string; dal: string; al: string | null; fino: string | null;
   esito: string | null; errore: string | null; aperti: number; costo_micro: number | null; ultimo_trade: string | null;
   trade: number; vinti_pct: number | null; pf: number | null; netto: number; max_dd: number; oggi: number;
+  confronto: ConfrontoAvanti | null;                       // in avanti contro il backtest: null se non ha un OOS
 }
 // il portafoglio live (fase 7, 09/12/2026): il conto personale, size piena e scalino di ogni versione
 export interface PortafoglioLive { conto: number; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number; scalino: number; deroga?: string }[] }
@@ -344,6 +345,7 @@ export const lab = {
   salvaImpostazione: (tipo: string, corpo: unknown, nota: string, base: number) =>
     post<Impostazione>(`/impostazioni/${tipo}`, { corpo, nota, base_versione: base }),
   dalVivo: (dest: "prop") => get<DalVivo>(`/dal-vivo/${dest}`),
+  confronto: (modelloId: number) => get<{ stato: StatoVivo | null; il: string; dettagli: DettagliVivo }>(`/modello/${modelloId}/confronto`),
   robustezza: (slug: string) => get<Robustezza>(`/strategie/${encodeURIComponent(slug)}/robustezza`),
 };
 
@@ -365,6 +367,14 @@ export interface DettagliVivo {
   drawdown: { attuale: number; massimo: number; percentile?: number; p95?: number; p99?: number; linea_avviso?: number; linea_critica?: number };
   sana?: { avviso_pct: number; critica_pct: number };
   ventaglio?: { giorni: string[]; modello: number[]; p5: number[]; p25: number[]; p50: number[]; p75: number[]; p95: number[]; percentile: number };
+}
+// In avanti contro il backtest (15/12/2026): lo stesso confronto, per ogni modello con un OOS (book, panchina, idee).
+// Qui i numeri della tabella del Paperlab; il dettaglio (ventaglio, tabelle) è lab.confronto(modello_id).
+export interface ConfrontoAvanti {
+  stato: StatoVivo | null; prima: StatoVivo | null; il: string; trade: number; senza_soglie: boolean;
+  finestra: { n: number; vivo: number; percentile: number } | null;
+  drawdown: { attuale: number; percentile?: number; linea_avviso?: number; linea_critica?: number };
+  sana?: { avviso_pct: number; critica_pct: number }; ventaglio?: number; oos: string; netto: number;
 }
 export interface DalVivo {
   destinazione: string; perimetro_versione: number | null; book_versione: number | null; soglie: SoglieVivo | null;
