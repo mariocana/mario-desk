@@ -1,4 +1,4 @@
-// La vista Live del tab «Prop e Live» (02/12/2026, un tab solo dal 15/12): le versioni con il loro stato per il live (lab/ingressi.py, indipendente dalla prop),
+// La vista Live del tab «Simulatore» (02/12/2026, un tab solo dal 15/12): le versioni con il loro stato per il live (lab/ingressi.py, indipendente dalla prop),
 // il portafoglio live (fase 7, 09/12/2026); i conti live stanno nella scheda Conti. La prova d'ingresso live si fa contro il portafoglio in
 // vigore quando verifica_live non è una bozza; finché lo è si può solo escludere o riammettere.
 import { useQuery } from "@tanstack/react-query";

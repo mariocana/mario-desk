@@ -1,5 +1,5 @@
 // Scheda Lab di Mario Desk: il registro di ricerca, la pipeline e il motore (backtest-engine/lab), dalla
-// sua API dietro /lab/. Le viste stanno nell'hash: #lab, #lab/s/<slug>, #lab/prop e #lab/live (un tab solo, «Prop e Live»,
+// sua API dietro /lab/. Le viste stanno nell'hash: #lab, #lab/s/<slug>, #lab/prop e #lab/live (un tab solo, «Simulatore»,
 // con le due viste: book, dal vivo, versioni e simulatore della prop; portafoglio, versioni e conto personale del live;
 // #lab/book e #lab/simulatore portano alla prop; i conti stanno nella scheda Conti),
 // #lab/paperlab (il Paperlab, fase 8), #lab/impostazioni[/<tipo>], #lab/integrita.
@@ -44,7 +44,7 @@ export function LabPanel() {
 
   // impostazioni e integrità in fondo
   const voci: VoceVista<Vista["v"]>[] = [
-    { key: "strategie", label: "Strategie" }, { key: "paperlab", label: "Paperlab" }, { key: "prop", label: "Prop e Live" },
+    { key: "strategie", label: "Strategie" }, { key: "paperlab", label: "Paperlab" }, { key: "prop", label: "Simulatore" },
     { key: "impostazioni", label: "Impostazioni", destra: true }, { key: "integrita", label: "Integrità", destra: true },
   ];
   return (

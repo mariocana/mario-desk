@@ -1,4 +1,4 @@
-// La vista Prop del tab «Prop e Live» (02/12/2026, un tab solo dal 15/12): il book in vigore, le versioni con il loro stato per la prop (lab/ingressi.py), la
+// La vista Prop del tab «Simulatore» (02/12/2026, un tab solo dal 15/12): il book in vigore, le versioni con il loro stato per la prop (lab/ingressi.py), la
 // prova d'ingresso contro il book, le esclusioni, il simulatore libero (i conti stanno nella scheda Conti). Le strategie non
 // hanno uno stato: quello che si decide qui vale solo per la prop.
 import { useState } from "react";
@@ -26,7 +26,7 @@ const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs fo
 
 type Azione = { slug: string; tipo: "prova" | "metti" | "togli" | "escludi" | "riammetti" };
 
-// I riquadri del riepilogo in testa a Prop e Live: un clic porta alla sezione (id) che riassumono.
+// I riquadri del riepilogo in testa al Simulatore: un clic porta alla sezione (id) che riassumono.
 export function Riquadri({ children }: { children: React.ReactNode }) {
   return <div className="grid grid-cols-1 gap-px overflow-hidden rounded border border-border bg-border sm:grid-cols-3">{children}</div>;
 }

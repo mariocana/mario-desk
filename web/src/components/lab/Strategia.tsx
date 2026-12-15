@@ -1,5 +1,5 @@
 // La pagina di una versione (dal 02/12/2026 senza stato di giudizio: passo e ferma; dove gira, e se è tolta, lo
-// dicono i tab Prop e Live; "chiusa" vale solo per le idee): riepilogo, i numeri (come il "representative run" del Lab Terminal: IS e
+// dicono il tab Simulatore; "chiusa" vale solo per le idee): riepilogo, i numeri (come il "representative run" del Lab Terminal: IS e
 // OOS, anno per anno, equity), documenti, codice, report, run del motore, giudizi e verbali, cronologia.
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -359,7 +359,7 @@ function Blocco({ fase, m, nome, sotto, curva }: { fase: string; m: Numeri; nome
   );
 }
 
-// L'idea (07/12/2026): i numeri delle run del motore a vista, come quelli di IS e OOS nei tab Prop e Live. La misura
+// L'idea (07/12/2026): i numeri delle run del motore a vista, come quelli di IS e OOS nel tab Simulatore. La misura
 // ha gli stessi numeri del report (PF, netto, max DD, anno per anno; le run di prima no) più i suoi (errori standard,
 // $ al giorno per micro) e le destinazioni di cui passa i minimi; la meccanica dice cosa fa, non se guadagna.
 function MotoreIdea({ s }: { s: DettaglioStrategia }) {

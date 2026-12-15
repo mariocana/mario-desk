@@ -1,4 +1,4 @@
-// I conti (lab/conti.py, 02/12/2026), nella scheda Conti (prima nei tab Prop e Live del Lab): i totali (pass rate, soldi guadagnati), l'elenco, il
+// I conti (lab/conti.py, 02/12/2026), nella scheda Conti (prima nel tab Simulatore del Lab): i totali (pass rate, soldi guadagnati), l'elenco, il
 // dettaglio con le versioni e i file, e i moduli per aprire un conto e scriverne una versione nuova. Prendono il
 // posto di multicharts/live/conti.csv. Il collegamento a MultiCharts sul VPS (saldo dal vivo, avvisi) arriverà dopo.
 import { useState } from "react";

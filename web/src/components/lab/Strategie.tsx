@@ -1,8 +1,8 @@
 // L'elenco delle strategie (dalla SPEC in poi) e, a parte, delle idee (mai arrivate a una SPEC: il lavoro di
 // /ricerca, aperte o chiuse). Dal 02/12/2026 nessuno stato di giudizio: la costruzione finisce all'OOS e restano il
 // passo, ferma, e i numeri di IS e OOS, ordinabili. Dal 03/12/2026 qui non si dice se una strategia è uccisa: si
-// toglie da un book o da un portafoglio nei tab Prop e Live. Le idee si filtrano ancora fra aperte e chiuse. Dove gira una versione (book prop, portafoglio
-// live) lo dicono i tab Prop e Live, non questa lista. Le strategie sono raggruppate: una strategia (il codice, la
+// toglie da un book o da un portafoglio nel tab Simulatore. Le idee si filtrano ancora fra aperte e chiuse. Dove gira una versione (book prop, portafoglio
+// live) lo dice il tab Simulatore, non questa lista. Le strategie sono raggruppate: una strategia (il codice, la
 // radice della famiglia) e sotto le sue versioni.
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -186,7 +186,7 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
           </button>
         ))}
         <span className="ml-2 text-[11px] text-fg-dim">
-          {gruppo === "strategie" ? "dalla SPEC in poi: la costruzione finisce all'OOS; dove gira lo dicono Prop e Live"
+          {gruppo === "strategie" ? "dalla SPEC in poi: la costruzione finisce all'OOS; dove gira lo dice il Simulatore"
             : "mai arrivate a una SPEC: il lavoro di /ricerca, aperte e chiuse"}
         </span>
         <Esporta />

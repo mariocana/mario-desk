@@ -35,7 +35,7 @@ export const PASSI_IDEA = ["nata", "ipotesi", "critica", "misurata"];
 export const eIdea = (s: { passo: string }) => PASSI_IDEA.includes(s.passo);
 
 // Dal 02/12/2026 una strategia non ha uno stato di giudizio (niente VALIDATED, LIVE, verifiche): la costruzione
-// finisce all'OOS e restano i fatti (il passo, uccisa, ferma) e i numeri. Dove gira lo dicono i tab Prop e Live.
+// finisce all'OOS e restano i fatti (il passo, uccisa, ferma) e i numeri. Dove gira lo dice il tab Simulatore.
 export interface StatoStrategia {
   passo: string;
   // uccisa da Mario nel Lab, o al cimitero di lab.py (storico)
