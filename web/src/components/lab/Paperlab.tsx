@@ -10,12 +10,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lab, quando, type Genoma, type Panchina as VocePanchina, type StatoGenoma, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { ConfrontoAperto, TONO as TONO_VIVO, colorePct, n1, usd as usdVivo } from "./DalVivo";
-import { Avvisi, Bottone, Dati, Pannello, Tabella, Stato, Viste, type ToniStato } from "../gex/ui";
+import { Avvisi, Bottone, Dati, N, Pannello, Tabella, Stato, Viste, type ToniStato } from "../gex/ui";
 
 const TONO: Record<StatoGenoma, ToniStato> = { SEED: "attesa", WATCH: "attenzione", CANDIDATE: "ok", RETIRED: "fuori" };
 const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : x > 0 ? "+" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 0 })}`;
 const f = (x: number | null | undefined, d = 2) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: d }));
+// 2026-12-14 → 14/12 (con l'anno se non è questo)
+const breve = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}${d.slice(0, 4) === String(new Date().getFullYear()) ? "" : `/${d.slice(2, 4)}`}`;
 const input = "h-10 rounded border border-border-strong bg-bg px-2 font-mono text-xs focus:border-accent focus:outline-none";
 
 type VistaPaperlab = "seed" | "idee" | "strategie";
@@ -133,9 +135,9 @@ function InAvanti({ tipo }: { tipo: "idee" | "strategie" }) {
     const p = r.p;
     if (!p) return <Stato tono="fuori">manca il Python</Stato>;
     if (p.esito === "errore") return <span title={p.errore ?? undefined}><Stato tono="problema">errore</Stato></span>;
-    if (p.tipo === "book") return <Stato tono="ok">nel book · dal {p.dal}</Stato>;
-    if (p.fino) return <Stato tono="fuori">{`panchina fino al ${p.fino}`}</Stato>;
-    return <span className="text-fg-muted">panchina · dal {p.dal}</span>;
+    if (p.tipo === "book") return <span title={`nel book dal ${p.dal}`}><Stato tono="ok">book {breve(p.dal)}</Stato></span>;
+    if (p.fino) return <span title={`in panchina fino al ${p.fino}`}><Stato tono="fuori">{`panchina fino ${breve(p.fino)}`}</Stato></span>;
+    return <span className="text-fg-muted" title={`in panchina dal ${p.dal}`}>panchina {breve(p.dal)}</span>;
   };
   return (
     <section aria-label={tipo} className="space-y-2">
@@ -148,8 +150,8 @@ function InAvanti({ tipo }: { tipo: "idee" | "strategie" }) {
       </p>
       <Avvisi testi={[d.isError ? (d.error as Error).message : null, el.isError ? (el.error as Error).message : null]} />
       {righe.length > 0 && (
-        <div className="rounded border border-border bg-bg-panel p-2">
-          <Tabella testa={[tipo === "idee" ? "IDEA" : "STRATEGIA", "MERCATO", "DOVE", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "OGGI", "DATI", "IN AVANTI", "ULTIMI N", "DRAWDOWN", "VENTAGLIO"]}>
+        <div className="rounded border border-border bg-bg-panel p-2 [&_td]:!px-1 [&_th]:!px-1 [&_th]:whitespace-nowrap">
+          <Tabella testa={[tipo === "idee" ? "IDEA" : "STRATEGIA", "DOVE", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "OGGI", "DATI", "IN AVANTI", "ULTIMI N", "DRAWDOWN", "VENTAGLIO"]}>
             {righe.flatMap((r) => {
               const p = r.p;
               const c = p?.confronto ?? null;
@@ -164,33 +166,32 @@ function InAvanti({ tipo }: { tipo: "idee" | "strategie" }) {
                         <div className={cn("text-xs", su && "text-accent")}>{r.titolo}</div>
                       </button>
                     ) : <div className="text-xs">{r.titolo}</div>}
-                    <div className="font-mono text-[11px] text-fg-dim">{r.slug}</div>
+                    <div className="font-mono text-[11px] text-fg-dim [overflow-wrap:anywhere]">{r.mercato && <span className="text-fg-muted">{r.mercato} · </span>}{r.slug}</div>
                   </td>
-                  <td className="font-mono">{r.mercato ?? "—"}</td>
-                  <td className="text-[11px]">{dove(r)}</td>
-                  <td className="text-right font-mono">{p ? <>{p.trade}{p.aperti > 0 && <span className="text-fg-dim"> +{p.aperti}</span>}</> : "—"}</td>
-                  <td className="text-right font-mono">{p?.vinti_pct == null ? "—" : `${f(p.vinti_pct, 0)}%`}</td>
-                  <td className="text-right font-mono">{f(p?.pf)}</td>
-                  <td className="text-right font-mono">{p ? usd(p.netto) : "—"}</td>
-                  <td className="text-right font-mono">{p ? usd(p.max_dd ? -p.max_dd : 0) : "—"}</td>
-                  <td className="text-right font-mono">{p ? usd(p.oggi) : "—"}</td>
-                  <td className="font-mono text-[11px]">{p?.al && p.al >= p.dal ? `fino al ${p.al}` : p ? "—" : ""}</td>
-                  <td title={c ? `OOS ${c.oos}${p?.tipo === "panchina" ? " · soglie e costi della prop del book" : ""}` : "nessun backtest OOS"}>
+                                    <td className="whitespace-nowrap text-[11px]">{dove(r)}</td>
+                  <N>{p ? <>{p.trade}{p.aperti > 0 && <span className="text-fg-dim"> +{p.aperti}</span>}</> : "—"}</N>
+                  <N>{p?.vinti_pct == null ? "—" : `${f(p.vinti_pct, 0)}%`}</N>
+                  <N>{f(p?.pf)}</N>
+                  <N>{p ? usd(p.netto) : "—"}</N>
+                  <N>{p ? usd(p.max_dd ? -p.max_dd : 0) : "—"}</N>
+                  <N>{p ? usd(p.oggi) : "—"}</N>
+                  <td className="whitespace-nowrap font-mono text-[11px]" title={p?.al ? `dati fino al ${p.al}` : undefined}>{p?.al && p.al >= p.dal ? breve(p.al) : p ? "—" : ""}</td>
+                  <td className="whitespace-nowrap" title={c ? `OOS ${c.oos}${p?.tipo === "panchina" ? " · soglie e costi della prop del book" : ""}` : "nessun backtest OOS"}>
                     {!c ? <span className="text-fg-dim">—</span>
                       : c.stato ? <><Stato tono={TONO_VIVO[c.stato]} className="font-mono">{c.stato}</Stato>
                           {c.prima && c.prima !== c.stato && <div className="text-[11px] text-fg-dim">prima: {c.prima}</div>}</>
                       : <span className="text-[11px] text-fg-dim">senza soglie</span>}
                   </td>
-                  <td className="text-right font-mono">
-                    {w ? <><span>{usdVivo(w.vivo)}</span> <span className={colorePct(w.percentile)} title={`ultimi ${w.n} trade`}>{n1(w.percentile)}°</span></> : <span className="text-fg-dim">—</span>}
-                  </td>
-                  <td className="text-right font-mono">
-                    {c ? <>{usdVivo(c.drawdown.attuale)} {c.drawdown.percentile != null && <span className={colorePct(100 - c.drawdown.percentile)}>{n1(c.drawdown.percentile)}°</span>}</> : <span className="text-fg-dim">—</span>}
-                  </td>
-                  <td className="text-right font-mono">{c?.ventaglio != null ? `${n1(c.ventaglio)}°` : <span className="text-fg-dim">—</span>}</td>
+                  <N>
+                    {w ? <><div>{usdVivo(w.vivo)}</div><div className={cn("text-[11px]", colorePct(w.percentile))} title={`ultimi ${w.n} trade`}>{n1(w.percentile)}°</div></> : <span className="text-fg-dim">—</span>}
+                  </N>
+                  <N>
+                    {c ? <><div>{usdVivo(c.drawdown.attuale)}</div>{c.drawdown.percentile != null && <div className={cn("text-[11px]", colorePct(100 - c.drawdown.percentile))}>{n1(c.drawdown.percentile)}°</div>}</> : <span className="text-fg-dim">—</span>}
+                  </N>
+                  <N>{c?.ventaglio != null ? `${n1(c.ventaglio)}°` : <span className="text-fg-dim">—</span>}</N>
                 </tr>
               );
-              return su ? [riga, <tr key={`${mid}-dettaglio`}><td colSpan={14} className="!p-0 pt-2"><ConfrontoAperto modelloId={mid!} /></td></tr>] : [riga];
+              return su ? [riga, <tr key={`${mid}-dettaglio`}><td colSpan={13} className="!p-0 pt-2"><ConfrontoAperto modelloId={mid!} /></td></tr>] : [riga];
             })}
           </Tabella>
         </div>
