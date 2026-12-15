@@ -3,7 +3,7 @@
 // propone, e l'idea che ne nasce riparte da s1 con i genomi provati nel k della famiglia.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lab, quando, type Genoma, type StatoGenoma } from "@/lib/lab";
+import { lab, quando, type Genoma, type Panchina as VocePanchina, type StatoGenoma } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Dati, Pannello, Tabella, Stato, type ToniStato } from "../gex/ui";
 
@@ -84,7 +84,52 @@ export function Paperlab() {
           </aside>
         )}
       </div>
+      <Panchina />
     </div>
+  );
+}
+
+// la panchina (14/12/2026, lab/modello.py): le strategie con il Python fuori dal book, in paper sui giorni nuovi
+function Panchina() {
+  const d = useQuery({ queryKey: ["lab-panchina"], queryFn: lab.panchina, refetchInterval: 300_000 });
+  const righe: VocePanchina[] = [...(d.data?.strategie ?? [])].sort((a, b) => a.slug.localeCompare(b.slug));
+  const giro = (p: VocePanchina) =>
+    p.esito === "errore" ? <span title={p.errore ?? undefined}><Stato tono="problema">errore</Stato></span>
+    : p.fino ? <Stato tono="fuori">{`nel book dal ${p.fino}`}</Stato>
+    : p.al && p.al >= p.dal ? <span className="font-mono">{`fino al ${p.al}`}</span>
+    : <span className="text-fg-dim">dal {p.dal}</span>;
+  return (
+    <section aria-label="Panchina" className="space-y-2">
+      <h2 className="flex items-baseline gap-2 text-sm font-semibold">Panchina
+        <span className="text-xs font-normal text-fg-muted">{righe.length} strategie con il Python fuori dal book</span>
+      </h2>
+      <p className="text-xs text-fg-muted">
+        Il modello in avanti anche per le strategie fuori dal book, solo sui giorni dopo la loro entrata in panchina:
+        per 1 micro, al netto di commissione e slippage. Non decide niente: una che va bene qui riparte da s1 come
+        idea nuova, e sceglierne la migliore fra tante è già un test multiplo.
+      </p>
+      <Avvisi testi={[d.isError ? (d.error as Error).message : null]} />
+      {righe.length > 0 && (
+        <div className="rounded border border-border bg-bg-panel p-2">
+          <Tabella testa={["STRATEGIA", "MERCATO", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "OGGI", "GIRO"]}>
+            {righe.map((p) => (
+              <tr key={p.modello_id}>
+                <td><div className="text-xs">{p.titolo}</div><div className="font-mono text-[11px] text-fg-dim">{p.slug}</div></td>
+                <td className="font-mono">{p.mercato}</td>
+                <td className="text-right font-mono">{p.trade}{p.aperti > 0 && <span className="text-fg-dim"> +{p.aperti}</span>}</td>
+                <td className="text-right font-mono">{p.vinti_pct == null ? "—" : `${f(p.vinti_pct, 0)}%`}</td>
+                <td className="text-right font-mono">{f(p.pf)}</td>
+                <td className="text-right font-mono">{usd(p.netto)}</td>
+                <td className="text-right font-mono">{usd(p.max_dd ? -p.max_dd : 0)}</td>
+                <td className="text-right font-mono">{usd(p.oggi)}</td>
+                <td className="text-[11px]">{giro(p)}</td>
+              </tr>
+            ))}
+          </Tabella>
+        </div>
+      )}
+      {d.isSuccess && righe.length === 0 && <p className="text-xs text-fg-dim">Nessuna strategia in panchina: arrivano al prossimo giro del modello.</p>}
+    </section>
   );
 }
 

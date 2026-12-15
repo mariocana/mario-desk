@@ -87,6 +87,12 @@ export interface GenomaDettaglio {
   metriche: MetricheGenoma | null; trade: { t_in: string; lato: number; p_in: number; t_out: string; p_out: number; nome_out: string; punti: number }[];
   segni: { id: number; tipo: string; nota: string | null; dati: Record<string, unknown>; autore: string; il: string }[];
 }
+// la panchina del modello in avanti (14/12/2026): le strategie con il Python fuori dal book, sui giorni nuovi
+export interface Panchina {
+  modello_id: number; slug: string; titolo: string; mercato: string; dal: string; al: string | null; fino: string | null;
+  esito: string | null; errore: string | null; aperti: number; costo_micro: number | null; ultimo_trade: string | null;
+  trade: number; vinti_pct: number | null; pf: number | null; netto: number; max_dd: number; oggi: number;
+}
 // il portafoglio live (fase 7, 09/12/2026): il conto personale, size piena e scalino di ogni versione
 export interface PortafoglioLive { conto: number; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number; scalino: number; deroga?: string }[] }
 
@@ -289,6 +295,7 @@ export const lab = {
   book: () => get<Impostazione & { corpo: Book }>("/impostazioni/book"),
   paperlab: (ritirati = false) => get<PaperlabElenco>(`/paperlab${ritirati ? "?ritirati=true" : ""}`),
   genoma: (id: string) => get<GenomaDettaglio>(`/paperlab/${id}`),
+  panchina: () => get<{ strategie: Panchina[] }>("/modello/panchina"),
   evolvi: () => post<{ generazione: number; nati: number; ritirati: number; genomi_provati: number }>("/paperlab/evolvi", {}),
   segnoGenoma: (id: string, tipo: "pin" | "unpin" | "ritiro", nota: string) => post<unknown>(`/paperlab/${id}/segno`, { tipo, nota: nota || null }),
   proponi: (id: string, nota: string) => post<{ id: number; regole: string; genomi_provati: number }>(`/paperlab/${id}/proponi`, { nota: nota || null }),
