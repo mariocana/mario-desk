@@ -1,4 +1,4 @@
-// Il tab Live (02/12/2026): le versioni con il loro stato per il live (lab/ingressi.py, indipendente dalla prop),
+// La vista Live del tab «Prop e Live» (02/12/2026, un tab solo dal 15/12): le versioni con il loro stato per il live (lab/ingressi.py, indipendente dalla prop),
 // il portafoglio live (fase 7, 09/12/2026); i conti live stanno nella scheda Conti. La prova d'ingresso live si fa contro il portafoglio in
 // vigore quando verifica_live non è una bozza; finché lo è si può solo escludere o riammettere.
 import { useQuery } from "@tanstack/react-query";
@@ -19,7 +19,6 @@ export function LiveVista({ apri }: { apri: (slug: string) => void }) {
   return (
     <div className="space-y-6">
       <header className="space-y-3">
-        <h1 className="text-xl font-semibold">Live</h1>
         <Riquadri>
           <Riquadro id="live-portafoglio" titolo="Portafoglio" valore={pf.data ? `v${pf.data.versione}` : "—"}
             sotto={p ? `${p.strategie.length} versioni · conto ${p.conto.toLocaleString("it-IT")} $ · ${p.attivo_dal ? `attivo dal ${p.attivo_dal}` : "non ancora attivo"}` : "nessun portafoglio salvato"} />

@@ -1,6 +1,7 @@
 // Scheda Lab di Mario Desk: il registro di ricerca, la pipeline e il motore (backtest-engine/lab), dalla
-// sua API dietro /lab/. Le viste stanno nell'hash: #lab, #lab/s/<slug>, #lab/prop (book, versioni per la prop,
-// simulatore, conti; #lab/book e #lab/simulatore ci portano), #lab/live (versioni per il live, portafoglio, conti),
+// sua API dietro /lab/. Le viste stanno nell'hash: #lab, #lab/s/<slug>, #lab/prop e #lab/live (un tab solo, «Prop e Live»,
+// con le due viste: book, dal vivo, versioni e simulatore della prop; portafoglio, versioni e conto personale del live;
+// #lab/book e #lab/simulatore portano alla prop; i conti stanno nella scheda Conti),
 // #lab/paperlab (il Paperlab, fase 8), #lab/impostazioni[/<tipo>], #lab/integrita.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -43,13 +44,13 @@ export function LabPanel() {
 
   // impostazioni e integrità in fondo
   const voci: VoceVista<Vista["v"]>[] = [
-    { key: "strategie", label: "Strategie" }, { key: "paperlab", label: "Paperlab" }, { key: "prop", label: "Prop" }, { key: "live", label: "Live" },
+    { key: "strategie", label: "Strategie" }, { key: "paperlab", label: "Paperlab" }, { key: "prop", label: "Prop e Live" },
     { key: "impostazioni", label: "Impostazioni", destra: true }, { key: "integrita", label: "Integrità", destra: true },
   ];
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[1280px] space-y-4 p-4">
-        <Viste etichetta="Viste del Lab" voci={voci} attiva={vista.v === "strategia" ? "strategie" : vista.v}
+        <Viste etichetta="Viste del Lab" voci={voci} attiva={vista.v === "strategia" ? "strategie" : vista.v === "live" ? "prop" : vista.v}
           onScegli={(k) => vai({ v: k } as Vista)}>
           <span className="text-xs">
             {ver.isSuccess && (ver.data.ok
@@ -61,6 +62,10 @@ export function LabPanel() {
         {vista.v === "strategie" && <Strategie apri={(slug) => vai({ v: "strategia", slug })} />}
         {vista.v === "strategia" && <StrategiaVista slug={vista.slug} apri={(slug) => vai({ v: "strategia", slug })}
                                                     indietro={() => vai({ v: "strategie" })} />}
+        {(vista.v === "prop" || vista.v === "live") && (
+          <Viste etichetta="Prop o Live" voci={[{ key: "prop", label: "Prop" }, { key: "live", label: "Live" }]}
+            attiva={vista.v} onScegli={(k) => vai({ v: k })} />
+        )}
         {vista.v === "prop" && <PropVista apri={(slug) => vai({ v: "strategia", slug })}
                                           impostazioni={() => vai({ v: "impostazioni", tipo: "book" })} />}
         {vista.v === "paperlab" && <Paperlab />}

@@ -1,4 +1,4 @@
-// Il tab Prop (02/12/2026): il book in vigore, le versioni con il loro stato per la prop (lab/ingressi.py), la
+// La vista Prop del tab «Prop e Live» (02/12/2026, un tab solo dal 15/12): il book in vigore, le versioni con il loro stato per la prop (lab/ingressi.py), la
 // prova d'ingresso contro il book, le esclusioni, il simulatore libero (i conti stanno nella scheda Conti). Le strategie non
 // hanno uno stato: quello che si decide qui vale solo per la prop.
 import { useState } from "react";
@@ -78,7 +78,6 @@ export function PropVista({ apri, impostazioni }: { apri: (slug: string) => void
   return (
     <div className="space-y-6">
       <header className="space-y-3">
-        <h1 className="text-xl font-semibold">Prop</h1>
         <Riepilogo />
       </header>
       <section id="prop-book" className="scroll-mt-4 space-y-3">
