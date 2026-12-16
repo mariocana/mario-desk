@@ -1,8 +1,7 @@
-// Il tab Paperlab (10/12/2026, fase 8 del piano del live), in tre viste dal 15/12:
+// Il tab Paperlab (10/12/2026, fase 8 del piano del live), in due viste (la vista Idee è tolta il 16/12):
 // - Seed: i genomi fatti di pezzi delle strategie con il Python nel motore, in paper solo sui giorni dopo la loro
 //   nascita (lab/paperlab.py). Non promuove niente: un CANDIDATE si propone, e l'idea che ne nasce riparte da s1
 //   con i genomi provati nel k della famiglia.
-// - Idee: il modello in avanti (lab/modello.py) delle idee della ricerca con il Python, sui giorni nuovi.
 // - Strategie: lo stesso per le strategie di Mario (lo storico): quelle del book, quelle in panchina e quelle a cui
 //   manca ancora il Python del motore.
 import { useState } from "react";
@@ -20,7 +19,7 @@ const f = (x: number | null | undefined, d = 2) => (x == null ? "—" : x.toLoca
 const breve = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}${d.slice(0, 4) === String(new Date().getFullYear()) ? "" : `/${d.slice(2, 4)}`}`;
 const input = "h-10 rounded border border-border-strong bg-bg px-2 font-mono text-xs focus:border-accent focus:outline-none";
 
-type VistaPaperlab = "seed" | "idee" | "strategie";
+type VistaPaperlab = "seed" | "strategie";
 
 export function Paperlab() {
   const [vista, setVista] = useState<VistaPaperlab>("seed");
@@ -28,10 +27,9 @@ export function Paperlab() {
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Paperlab</h1>
       <Viste etichetta="Viste del Paperlab" attiva={vista} onScegli={setVista}
-        voci={[{ key: "seed", label: "Seed" }, { key: "idee", label: "Idee" }, { key: "strategie", label: "Strategie" }]} />
+        voci={[{ key: "seed", label: "Seed" }, { key: "strategie", label: "Strategie" }]} />
       {vista === "seed" && <Seed />}
-      {vista === "idee" && <InAvanti tipo="idee" />}
-      {vista === "strategie" && <InAvanti tipo="strategie" />}
+      {vista === "strategie" && <InAvanti />}
     </div>
   );
 }
@@ -111,23 +109,21 @@ function Seed() {
   );
 }
 
-// Idee e Strategie (15/12/2026): il modello in avanti (lab/modello.py) sui giorni nuovi, per 1 micro al netto di
-// commissione e slippage. Le idee sono la catena registro (e prova); le strategie lo storico, con quelle del book e
-// quelle a cui manca il Python (senza modello: il motore non legge l'EasyLanguage).
+// Strategie (15/12/2026): il modello in avanti (lab/modello.py) sui giorni nuovi, per 1 micro al netto di
+// commissione e slippage: le strategie dello storico, con quelle del book e quelle a cui manca il Python (senza
+// modello: il motore non legge l'EasyLanguage).
 type RigaAvanti = { slug: string; titolo: string; mercato: string | null; p: VocePanchina | null };
 
-function InAvanti({ tipo }: { tipo: "idee" | "strategie" }) {
+function InAvanti() {
   const d = useQuery({ queryKey: ["lab-panchina"], queryFn: lab.panchina, refetchInterval: 300_000 });
-  const el = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie, enabled: tipo === "strategie" });
+  const el = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie });
   const [aperta, setAperta] = useState<number | null>(null);
   const storico = (c: string) => c === "storico";
-  const conModello = (d.data?.strategie ?? []).filter((p) => (tipo === "strategie") === storico(p.catena));
+  const conModello = (d.data?.strategie ?? []).filter((p) => storico(p.catena));
   const righe: RigaAvanti[] = conModello.map((p) => ({ slug: p.slug, titolo: p.titolo, mercato: p.mercato, p }));
-  if (tipo === "strategie") {                     // le strategie dello storico senza un modello: manca il Python
-    const viste = new Set(righe.map((r) => r.slug));
-    for (const x of (el.data?.strategie ?? []) as Strategia[])
-      if (storico(x.catena) && !viste.has(x.slug)) righe.push({ slug: x.slug, titolo: x.titolo, mercato: x.mercato, p: null });
-  }
+  const viste = new Set(righe.map((r) => r.slug));   // le strategie dello storico senza un modello: manca il Python
+  for (const x of (el.data?.strategie ?? []) as Strategia[])
+    if (storico(x.catena) && !viste.has(x.slug)) righe.push({ slug: x.slug, titolo: x.titolo, mercato: x.mercato, p: null });
   const peso = (r: RigaAvanti) => (r.p?.tipo === "book" ? 0 : r.p ? 1 : 2);
   righe.sort((a, b) => peso(a) - peso(b) || a.slug.localeCompare(b.slug) || (a.p?.tipo ?? "").localeCompare(b.p?.tipo ?? ""));
   const senza = righe.filter((r) => !r.p).length;
@@ -140,18 +136,16 @@ function InAvanti({ tipo }: { tipo: "idee" | "strategie" }) {
     return <span className="text-fg-muted" title={`in panchina dal ${p.dal}`}>panchina {breve(p.dal)}</span>;
   };
   return (
-    <section aria-label={tipo} className="space-y-2">
+    <section aria-label="strategie" className="space-y-2">
       <p className="text-xs text-fg-muted">
-        {tipo === "idee"
-          ? "Le idee della ricerca con il Python nel motore, uccise comprese, in paper sui giorni nuovi: per 1 micro, al netto di commissione e slippage. "
-          : `Le tue strategie: quelle del book con il loro modello in avanti, le altre in panchina sui giorni nuovi, per 1 micro al netto di commissione e slippage.${senza ? ` ${senza} non hanno ancora il Python del motore: senza, il modello non gira.` : ""} `}
+        {`Le tue strategie: quelle del book con il loro modello in avanti, le altre in panchina sui giorni nuovi, per 1 micro al netto di commissione e slippage.${senza ? ` ${senza} non hanno ancora il Python del motore: senza, il modello non gira.` : ""} `}
         Non decide niente: una che va bene qui riparte da s1, e sceglierne la migliore fra tante è già un test multiplo.
         {" "}In avanti contro il backtest: per chi ha un OOS, il modello in avanti contro i percorsi ricampionati del suo OOS, con le soglie di stato della prop e i costi della prop del book; apri la riga per il ventaglio e le tabelle. Chi non ha un OOS ha un trattino.
       </p>
       <Avvisi testi={[d.isError ? (d.error as Error).message : null, el.isError ? (el.error as Error).message : null]} />
       {righe.length > 0 && (
         <div className="rounded border border-border bg-bg-panel p-2 [&_td]:!px-1 [&_th]:!px-1 [&_th]:whitespace-nowrap">
-          <Tabella testa={[tipo === "idee" ? "IDEA" : "STRATEGIA", "DOVE", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "OGGI", "DATI", "IN AVANTI", "ULTIMI N", "DRAWDOWN", "VENTAGLIO"]}>
+          <Tabella testa={["STRATEGIA", "DOVE", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "OGGI", "DATI", "IN AVANTI", "ULTIMI N", "DRAWDOWN", "VENTAGLIO"]}>
             {righe.flatMap((r) => {
               const p = r.p;
               const c = p?.confronto ?? null;
