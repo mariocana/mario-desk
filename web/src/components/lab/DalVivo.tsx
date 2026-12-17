@@ -1,7 +1,7 @@
 // In avanti contro il backtest (fase 3 del piano del live, 09/12/2026; nel Paperlab dal 15/12/2026): il modello in
 // avanti (il motore sui dati nuovi) contro i percorsi ricampionati dell'OOS della strategia, in dollari per 1 micro
 // della prop. Lo stato è del Lab, con le soglie della prop scritte nel perimetro; decide Mario. Vale per ogni modello
-// con un OOS: book, panchina e idee. Il Prop non lo mostra più; i dettagli si aprono dalla riga del Paperlab.
+// con un OOS: book (di ogni prop), panchina e idee. Il Prop non lo mostra più; i dettagli si aprono dalla riga del Paperlab.
 import { useQuery } from "@tanstack/react-query";
 import { Area, ComposedChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { lab, quando, type DettagliVivo, type StatoVivo } from "@/lib/lab";

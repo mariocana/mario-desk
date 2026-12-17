@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { lab, quando } from "@/lib/lab";
 import { Apribile, Nota, Pannello, Stato, Tabella, TitoloSezione } from "../gex/ui";
-import { Riquadri, Riquadro, Versioni } from "./Prop";
+import { Riquadri, Riquadro, Versioni } from "./Versioni";
 import { Simulatore } from "./Simulatore";
 
 export function LiveVista({ apri }: { apri: (slug: string) => void }) {

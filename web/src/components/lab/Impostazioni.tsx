@@ -11,7 +11,7 @@ const NOMI: Record<string, string> = {
   perimetro: "Perimetro della ricerca", pipeline: "Pipeline: la costruzione", verifica_prop: "Verifica prop",
   verifica_live: "Verifica live", prop_eval: "Prop: regole delle eval", prop_funded: "Prop: regole dei funded",
   pipeline_prop: "Pipeline prop (superata)", pipeline_live: "Pipeline live (superata)",
-  book: "Book della prop", portafoglio_live: "Portafoglio live",
+  book: "Book delle prop", portafoglio_live: "Portafoglio live", commissioni_base: "Commissioni di base",
 };
 const fmt = (x: unknown) => (x === "(assente)" ? <span className="text-fg-dim">assente</span> : JSON.stringify(x));
 
@@ -20,19 +20,24 @@ export function Impostazioni({ iniziale }: { iniziale?: string }) {
   const el = useQuery({ queryKey: ["lab-imp"], queryFn: lab.impostazioni });
   const [tipo, setTipo] = useState(iniziale ?? "perimetro");
   const [v, setV] = useState<number | undefined>();
-  const cur = useQuery({ queryKey: ["lab-imp", tipo, v], queryFn: () => lab.impostazione(tipo, v) });
-  const storia = useQuery({ queryKey: ["lab-imp-storia", tipo], queryFn: () => lab.versioni(tipo) });
-  const diff = useQuery({ queryKey: ["lab-imp-diff", tipo, v], queryFn: () => lab.diff(tipo, undefined, v),
-                          enabled: (cur.data?.versione ?? 1) > 1 });
+  const [scelta, setScelta] = useState<string | null>(null);        // il book ha una catena per prop: la prop
+  const libri = el.data?.impostazioni.find((x) => x.tipo === "book")?.libri ?? {};
+  const chiave = tipo === "book" ? (scelta && scelta in libri ? scelta : Object.keys(libri)[0]) : undefined;
+  const pronta = tipo !== "book" || !!chiave;
+  const cur = useQuery({ queryKey: ["lab-imp", tipo, v, chiave], queryFn: () => lab.impostazione(tipo, v, chiave), enabled: pronta });
+  const storia = useQuery({ queryKey: ["lab-imp-storia", tipo, chiave], queryFn: () => lab.versioni(tipo, chiave), enabled: pronta });
+  const diff = useQuery({ queryKey: ["lab-imp-diff", tipo, v, chiave], queryFn: () => lab.diff(tipo, undefined, v, chiave),
+                          enabled: pronta && (cur.data?.versione ?? 1) > 1 });
   const [modifica, setModifica] = useState(false);
   const [testo, setTesto] = useState("");
   const [nota, setNota] = useState("");
-  const ultima = el.data?.impostazioni.find((x) => x.tipo === tipo)?.versione ?? null;
+  const ultima = tipo === "book" ? (chiave ? libri[chiave] ?? null : null)
+    : el.data?.impostazioni.find((x) => x.tipo === tipo)?.versione ?? null;
   const superata = el.data?.impostazioni.find((x) => x.tipo === tipo)?.superata_da ?? null;
-  useEffect(() => { setModifica(false); setV(undefined); }, [tipo]);
+  useEffect(() => { setModifica(false); setV(undefined); }, [tipo, chiave]);
   const salva = useMutation({
     mutationFn: () => lab.salvaImpostazione(tipo, JSON.parse(testo), nota, ultima ?? 0),
-    onSuccess: () => { setModifica(false); setNota(""); qc.invalidateQueries({ queryKey: ["lab-imp"] }); qc.invalidateQueries({ queryKey: ["lab-imp-storia", tipo] }); qc.invalidateQueries({ queryKey: ["lab-imp-diff", tipo] }); },
+    onSuccess: () => { setModifica(false); setNota(""); qc.invalidateQueries({ queryKey: ["lab-imp"] }); qc.invalidateQueries({ queryKey: ["lab-imp-storia", tipo] }); qc.invalidateQueries({ queryKey: ["lab-imp-diff", tipo] }); qc.invalidateQueries({ queryKey: ["lab-book"] }); qc.invalidateQueries({ queryKey: ["lab-libri"] }); },
   });
   let jsonErr: string | null = null;
   if (modifica) { try { JSON.parse(testo); } catch (e) { jsonErr = `JSON non valido: ${(e as Error).message}`; } }
@@ -51,7 +56,7 @@ export function Impostazioni({ iniziale }: { iniziale?: string }) {
                     className={cn("flex w-full items-baseline justify-between gap-2 rounded px-2 py-2 text-left text-[13px]",
                       x.tipo === tipo ? "bg-accent/10 text-accent" : "text-fg-muted hover:bg-bg-elevated hover:text-fg")}>
                     <span className={sup ? "line-through" : ""}>{NOMI[x.tipo] ?? x.tipo}</span>
-                    <span className="font-mono text-[11px] text-fg-dim">{x.versione ? `v${x.versione}` : "da seminare"}</span>
+                    <span className="font-mono text-[11px] text-fg-dim">{x.libri ? `${Object.keys(x.libri).length} prop` : x.versione ? `v${x.versione}` : "da seminare"}</span>
                   </button>
                 ))}
               </div>
@@ -61,6 +66,17 @@ export function Impostazioni({ iniziale }: { iniziale?: string }) {
         <Avvisi testi={[el.isError ? (el.error as Error).message : null]} />
       </Pannello>
       <div className="min-w-0 space-y-4">
+        {tipo === "book" && (
+          <Pannello titolo="BOOK DELLE PROP">
+            {Object.keys(libri).length === 0 ? <Nota>Nessuna prop ha un book: il primo si crea da Simulatore → Prop.</Nota> : (
+              <label className="flex w-fit flex-col gap-1 text-[11px] text-fg-muted">prop (una catena di versioni per prop)
+                <Scelta value={chiave ?? ""} onChange={(e) => setScelta(e.target.value)}>
+                  {Object.entries(libri).map(([k, n]) => <option key={k} value={k}>{k} · v{n}</option>)}
+                </Scelta>
+              </label>
+            )}
+          </Pannello>
+        )}
         {cur.data && (
           <Pannello titolo={`${(NOMI[tipo] ?? tipo).toUpperCase()} · V${cur.data.versione}${cur.data.versione === ultima ? " (IN VIGORE)" : ""}`}>
             <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] text-fg-muted">

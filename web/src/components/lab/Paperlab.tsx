@@ -131,16 +131,19 @@ function InAvanti() {
     const p = r.p;
     if (!p) return <Stato tono="fuori">manca il Python</Stato>;
     if (p.esito === "errore") return <span title={p.errore ?? undefined}><Stato tono="problema">errore</Stato></span>;
-    if (p.tipo === "book") return <span title={`nel book dal ${p.dal}`}><Stato tono="ok">book {breve(p.dal)}</Stato></span>;
+    if (p.tipo === "book") {
+      const di = p.props.length ? p.props.join(", ") : "nessuna prop (fuori dai book)";
+      return <span title={`nel book di ${di} · il modello parte dal ${p.dal}`}><Stato tono="ok">book {p.props.length ? p.props.join(", ") + " " : ""}{breve(p.dal)}</Stato></span>;
+    }
     if (p.fino) return <span title={`in panchina fino al ${p.fino}`}><Stato tono="fuori">{`panchina fino ${breve(p.fino)}`}</Stato></span>;
     return <span className="text-fg-muted" title={`in panchina dal ${p.dal}`}>panchina {breve(p.dal)}</span>;
   };
   return (
     <section aria-label="strategie" className="space-y-2">
       <p className="text-xs text-fg-muted">
-        {`Le tue strategie: quelle del book con il loro modello in avanti, le altre in panchina sui giorni nuovi, per 1 micro al netto di commissione e slippage.${senza ? ` ${senza} non hanno ancora il Python del motore: senza, il modello non gira.` : ""} `}
+        {`Le tue strategie: quelle nel book di una prop (la prop è nella colonna Dove) con il loro modello in avanti, le altre in panchina sui giorni nuovi, per 1 micro al netto di commissione (commissioni_base) e slippage.${senza ? ` ${senza} non hanno ancora il Python del motore: senza, il modello non gira.` : ""} `}
         Non decide niente: una che va bene qui riparte da s1, e sceglierne la migliore fra tante è già un test multiplo.
-        {" "}In avanti contro il backtest: per chi ha un OOS, il modello in avanti contro i percorsi ricampionati del suo OOS, con le soglie di stato della prop e i costi della prop del book; apri la riga per il ventaglio e le tabelle. Chi non ha un OOS ha un trattino.
+        {" "}In avanti contro il backtest: per chi ha un OOS, il modello in avanti contro i percorsi ricampionati del suo OOS, con le soglie di stato della prop; i costi sono quelli della prop del book se la strategia è in un book, altrimenti commissioni_base; apri la riga per il ventaglio e le tabelle. Chi non ha un OOS ha un trattino.
       </p>
       <Avvisi testi={[d.isError ? (d.error as Error).message : null, el.isError ? (el.error as Error).message : null]} />
       {righe.length > 0 && (
@@ -170,7 +173,7 @@ function InAvanti() {
                   <N>{p ? usd(p.max_dd ? -p.max_dd : 0) : "—"}</N>
                   <N>{p ? usd(p.oggi) : "—"}</N>
                   <td className="whitespace-nowrap font-mono text-[11px]" title={p?.al ? `dati fino al ${p.al}` : undefined}>{p?.al && p.al >= p.dal ? breve(p.al) : p ? "—" : ""}</td>
-                  <td className="whitespace-nowrap" title={c ? `OOS ${c.oos}${p?.tipo === "panchina" ? " · soglie e costi della prop del book" : ""}` : "nessun backtest OOS"}>
+                  <td className="whitespace-nowrap" title={c ? `OOS ${c.oos} · costi: ${c.prop ? `la prop ${c.prop} del book` : "commissioni_base"}` : "nessun backtest OOS"}>
                     {!c ? <span className="text-fg-dim">—</span>
                       : c.stato ? <><Stato tono={TONO_VIVO[c.stato]} className="font-mono">{c.stato}</Stato>
                           {c.prima && c.prima !== c.stato && <div className="text-[11px] text-fg-dim">prima: {c.prima}</div>}</>

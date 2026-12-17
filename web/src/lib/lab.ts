@@ -66,8 +66,19 @@ export interface Versione {
   versioni?: { slug: string; nome: string }[];        // solo nel dettaglio: le versioni della stessa strategia
 }
 
-// il book di una prop (impostazione `book`)
-export interface Book { prop: string; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number; deroga?: string }[] }
+// il book di una prop (impostazione `book`, una catena di versioni per prop dal 17/12/2026)
+export interface Book { prop: string; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number }[] }
+// le prop di prop_eval con il loro book (GET /book) e il book di una prop con il t IS e OOS di ogni voce (GET /book/{prop})
+export interface PropConBook { prop: string; nome: string; conto: number; book: { versione: number; strategie: number; micro: number } | null }
+export interface VoceVistaBook {
+  slug: string; titolo: string; micro: number;
+  t_is: number | null; trade_is: number | null; sotto_is: boolean | null; nota_is: string | null;
+  t_oos: number | null; trade_oos: number | null; sotto_oos: boolean | null; nota_oos: string | null;
+}
+export interface VistaBook {
+  prop: string; nome: string; versione: number | null; corpo: Book | null; perimetro_versione: number | null;
+  soglie: { t_min: number | null; oos_t_min: number | null }; strategie: VoceVistaBook[];
+}
 // il Paperlab (fase 8, 10/12/2026): genomi in paper sui giorni nuovi, solo Mario
 export type StatoGenoma = "SEED" | "WATCH" | "CANDIDATE" | "RETIRED";
 export interface MetricheGenoma { trade: number; vinti_pct: number | null; pf: number | null; netto: number; max_dd: number; llr: number; oggi: number; costo_micro?: number }
@@ -91,6 +102,7 @@ export interface GenomaDettaglio {
 export interface Panchina {
   modello_id: number; slug: string; titolo: string; tipo: "book" | "panchina"; catena: Strategia["catena"]; mercato: string; dal: string; al: string | null; fino: string | null;
   esito: string | null; errore: string | null; aperti: number; costo_micro: number | null; ultimo_trade: string | null;
+  props: string[];                                         // le prop che hanno la strategia nel book in vigore (tipo book)
   trade: number; vinti_pct: number | null; pf: number | null; netto: number; max_dd: number; oggi: number;
   confronto: ConfrontoAvanti | null;                       // in avanti contro il backtest: null se non ha un OOS
 }
@@ -194,7 +206,8 @@ export interface Simulazione {
   } | null;
 }
 
-// le destinazioni (lab/ingressi.py, 02/12/2026): lo stato di ogni versione per la prop e il live, la prova d'ingresso
+// le destinazioni (lab/ingressi.py, 02/12/2026): lo stato di ogni versione e la prova d'ingresso. Dal 17/12/2026 solo
+// per il live: la prop non ha più stati, prove né esclusioni (le prove di prima restano nel DB come storia)
 export type StatoDest = "esclusa" | "attiva" | "pronta" | "non entra" | "da riprovare" | "da provare";
 export interface Ingresso {
   id: number; destinazione: string; slug: string; book_versione: number | null; storico: boolean; esito: "passa" | "non passa";
@@ -264,7 +277,7 @@ export interface TotaliConti {
   attivazione_usd: number; payout_usd: number; guadagno_usd: number; pnl_netto_usd: number;
 }
 
-export interface ImpostazioneBreve { tipo: string; versione: number | null; creata_il: string | null; autore: string | null; nota: string | null; superata_da: string | null }
+export interface ImpostazioneBreve { tipo: string; versione: number | null; libri?: Record<string, number>; creata_il: string | null; autore: string | null; nota: string | null; superata_da: string | null }
 export interface Impostazione { tipo: string; versione: number; corpo: Record<string, unknown>; nota: string; autore: string; creata_il: string; origine: string | null; hash: string; ha_origine_testo: boolean; origine_testo?: string }
 export interface Cambio { percorso: string; prima: unknown; dopo: unknown }
 
@@ -293,7 +306,9 @@ export const lab = {
   giudizi: (slug: string) => get<{ giudizi: Giudizio[] }>(`/strategie/${encodeURIComponent(slug)}/giudizi`),
   scheda: (slug: string, x: { nome: string; sessione: string; fuso: string; nota: string }) =>
     chiama<Versione>("PUT", `/strategie/${encodeURIComponent(slug)}/versione`, x),
-  book: () => get<Impostazione & { corpo: Book }>("/impostazioni/book"),
+  libri: () => get<{ prop: PropConBook[] }>("/book"),
+  bookProp: (prop: string) => get<VistaBook>(`/book/${encodeURIComponent(prop)}`),
+  book: (prop: string) => get<Impostazione & { corpo: Book }>(`/impostazioni/book?chiave=${encodeURIComponent(prop)}`),
   paperlab: (ritirati = false) => get<PaperlabElenco>(`/paperlab${ritirati ? "?ritirati=true" : ""}`),
   genoma: (id: string) => get<GenomaDettaglio>(`/paperlab/${id}`),
   panchina: () => get<{ strategie: Panchina[] }>("/modello/panchina"),
@@ -337,11 +352,14 @@ export const lab = {
   },
   fileConto: (id: string, fid: number) => `${BASE}/conti/${encodeURIComponent(id)}/file/${fid}`,
   impostazioni: () => get<{ impostazioni: ImpostazioneBreve[] }>("/impostazioni"),
-  impostazione: (tipo: string, v?: number) => get<Impostazione>(`/impostazioni/${tipo}${v ? `?versione=${v}` : ""}`),
-  versioni: (tipo: string) => get<{ versioni: Omit<Impostazione, "corpo">[] }>(`/impostazioni/${tipo}/versioni`),
-  diff: (tipo: string, da?: number, a?: number) =>
+  // chiave: la prop, per il book (una catena per prop)
+  impostazione: (tipo: string, v?: number, chiave?: string) =>
+    get<Impostazione>(`/impostazioni/${tipo}?${new URLSearchParams(Object.entries({ versione: v, chiave }).filter(([, x]) => x).map(([k, x]) => [k, String(x)]))}`),
+  versioni: (tipo: string, chiave?: string) =>
+    get<{ versioni: Omit<Impostazione, "corpo">[] }>(`/impostazioni/${tipo}/versioni${chiave ? `?chiave=${encodeURIComponent(chiave)}` : ""}`),
+  diff: (tipo: string, da?: number, a?: number, chiave?: string) =>
     get<{ da: number | null; a: number; cambi: Cambio[] }>(`/impostazioni/${tipo}/diff?${new URLSearchParams(
-      Object.entries({ da, a }).filter(([, x]) => x).map(([k, x]) => [k, String(x)]))}`),
+      Object.entries({ da, a, chiave }).filter(([, x]) => x).map(([k, x]) => [k, String(x)]))}`),
   salvaImpostazione: (tipo: string, corpo: unknown, nota: string, base: number) =>
     post<Impostazione>(`/impostazioni/${tipo}`, { corpo, nota, base_versione: base }),
   dalVivo: (dest: "prop") => get<DalVivo>(`/dal-vivo/${dest}`),
@@ -359,7 +377,7 @@ export interface SoglieVivo {
 export interface RiepilogoVivo { trade: number; vinti_pct: number | null; media: number | null; netto: number; pf: number | null; dd_peggiore: number }
 export interface DettagliVivo {
   slug: string; dal: string; al: string; trade: number; stato: StatoVivo | null; errore?: string;
-  soglie: SoglieVivo | null; blocco_trade: number; blocco_sessioni: number; prop: string; micro_nel_book: number | null;
+  soglie: SoglieVivo | null; blocco_trade: number; blocco_sessioni: number; prop: string; costi_da?: string; micro_nel_book: number | null;
   oos: { report_id: number; nome_file: string; fonte: string; costo_micro: number; avviso: string | null };
   riepilogo: { vivo: RiepilogoVivo; oos: RiepilogoVivo };
   finestre: { n: number; vivo: number; p5: number; mediana: number; p95: number; percentile: number }[];
@@ -371,14 +389,14 @@ export interface DettagliVivo {
 // In avanti contro il backtest (15/12/2026): lo stesso confronto, per ogni modello con un OOS (book, panchina, idee).
 // Qui i numeri della tabella del Paperlab; il dettaglio (ventaglio, tabelle) è lab.confronto(modello_id).
 export interface ConfrontoAvanti {
-  stato: StatoVivo | null; prima: StatoVivo | null; il: string; trade: number; senza_soglie: boolean;
+  stato: StatoVivo | null; prima: StatoVivo | null; il: string; prop?: string; trade: number; senza_soglie: boolean;
   finestra: { n: number; vivo: number; percentile: number } | null;
   drawdown: { attuale: number; percentile?: number; linea_avviso?: number; linea_critica?: number };
   sana?: { avviso_pct: number; critica_pct: number }; ventaglio?: number; oos: string; netto: number;
 }
 export interface DalVivo {
-  destinazione: string; perimetro_versione: number | null; book_versione: number | null; soglie: SoglieVivo | null;
-  strategie: { slug: string; dal: string; stato: StatoVivo | null; prima?: StatoVivo | null; il?: string;
+  destinazione: string; perimetro_versione: number | null; libri: Record<string, number>; soglie: SoglieVivo | null;
+  strategie: { slug: string; prop: string; dal: string; stato: StatoVivo | null; prima?: StatoVivo | null; il?: string;
                perimetro_versione?: number; book_versione?: number; dettagli: DettagliVivo | null }[];
 }
 

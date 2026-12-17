@@ -168,7 +168,7 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
 
 function NuovoConto({ dest, fatto }: { dest: "prop" | "live"; fatto: (id: string) => void }) {
   const qc = useQueryClient();
-  const bk = useQuery({ queryKey: ["lab-imp", "book", undefined], queryFn: () => lab.book(), retry: false, enabled: dest === "prop" });
+  const libri = useQuery({ queryKey: ["lab-libri"], queryFn: lab.libri, retry: false, enabled: dest === "prop" });
   const pe = useQuery({ queryKey: ["lab-imp", "prop_eval", undefined], queryFn: () => lab.impostazione("prop_eval"), enabled: dest === "prop" });
   const programmi = (pe.data?.corpo.programmi ?? {}) as Record<string, { nome: string; costo_tentativo?: number | null }>;
   const [prop, setProp] = useState<string | null>(null);
@@ -180,9 +180,12 @@ function NuovoConto({ dest, fatto }: { dest: "prop" | "live"; fatto: (id: string
   const [id, setId] = useState<string | null>(null);
   const [nota, setNota] = useState("");
   const [prova, setProva] = useState(false);
-  const p = prop ?? bk.data?.corpo.prop ?? "";
+  // di partenza la prima prop che ha un book; le versioni e i micro vengono dal book della prop scelta (se ne ha uno)
+  const p = prop ?? libri.data?.prop.find((x) => x.book)?.prop ?? "";
+  const bk = useQuery({ queryKey: ["lab-imp", "book", p], queryFn: () => lab.book(p), retry: false,
+                        enabled: dest === "prop" && !!libri.data?.prop.find((x) => x.prop === p)?.book });
   const s = strategie ?? (dest === "prop" && bk.data ? strategieTesto(bk.data.corpo.strategie) : "");
-  const dalBook = dest === "prop" && bk.data && strategie === null && prop === null;
+  const dalBook = dest === "prop" && bk.data && strategie === null;
   const sigla = daTesto(s).map((x) => x.slug.split("_")[0]).join("-");
   const idDefault = `${inizio}_${(dest === "prop" ? p : broker || "live").replace(/[^a-z0-9]/gi, "").toLowerCase()}_${sigla}`.toLowerCase();
   const m = useMutation({
@@ -230,7 +233,7 @@ function NuovoConto({ dest, fatto }: { dest: "prop" | "live"; fatto: (id: string
           conto di prova (demo): la sentinella lo guarda, ma resta fuori dai totali e dal pass rate
         </label>
       </div>
-      <Nota>{dalBook ? `Le versioni e i micro vengono dal book v${bk.data!.versione}: il conto lo ricorda.` : "Versioni scritte a mano: il conto non è legato a una versione del book."}</Nota>
+      <Nota>{dalBook ? `Le versioni e i micro vengono dal book v${bk.data!.versione} di ${p}: il conto lo ricorda.` : "Versioni scritte a mano: il conto non è legato a una versione del book."}</Nota>
       <div className="mt-2 flex items-center gap-2">
         <Bottone primo disabled={!nota.trim() || !s.trim() || m.isPending} onClick={() => m.mutate()}>Apri</Bottone>
         <Avvisi testi={[m.isError ? (m.error as Error).message : null]} />

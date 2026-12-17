@@ -1,6 +1,6 @@
 // Scheda Lab di Mario Desk: il registro di ricerca, la pipeline e il motore (backtest-engine/lab), dalla
 // sua API dietro /lab/. Le viste stanno nell'hash: #lab, #lab/s/<slug>, #lab/prop e #lab/live (un tab solo, «Simulatore»,
-// con le due viste: book, dal vivo, versioni e simulatore della prop; portafoglio, versioni e conto personale del live;
+// con le due viste: il book di ogni prop e il simulatore della prop; portafoglio, versioni e conto personale del live;
 // #lab/book e #lab/simulatore portano alla prop; i conti stanno nella scheda Conti),
 // #lab/paperlab (il Paperlab, fase 8), #lab/impostazioni[/<tipo>], #lab/integrita.
 import { useEffect, useState } from "react";

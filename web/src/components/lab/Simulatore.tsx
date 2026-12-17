@@ -18,27 +18,28 @@ type Scelta_ = { fase: "oos" | "is"; micro: string };
 type Modo = "prop" | "personale";
 
 // modo "prop" nel tab Prop; "personale" (fase 5, il rischio di rovina del conto personale) nel tab Live
-export function Simulatore(p: { aperta?: number | null; setAperta?: (id: number | null) => void; modo?: Modo }) {
+export function Simulatore(p: { aperta?: number | null; setAperta?: (id: number | null) => void; modo?: Modo; propIniziale?: string }) {
   const modo = p.modo ?? "prop";
   const [interna, setInterna] = useState<number | null>(null);
   const aperta = p.setAperta ? (p.aperta ?? null) : interna;
   const setAperta = p.setAperta ?? setInterna;
   return (
     <div className="space-y-4">
-      <Modulo onFatta={setAperta} modo={modo} />
+      <Modulo onFatta={setAperta} modo={modo} propIniziale={p.propIniziale} />
       <Elenco aperta={aperta} apri={setAperta} modo={modo} />
       {aperta !== null && <Risultato id={aperta} />}
     </div>
   );
 }
 
-function Modulo({ onFatta, modo }: { onFatta: (id: number) => void; modo: Modo }) {
+function Modulo({ onFatta, modo, propIniziale }: { onFatta: (id: number) => void; modo: Modo; propIniziale?: string }) {
   const personale = modo === "personale";
   const qc = useQueryClient();
   const st = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie });
   const pe = useQuery({ queryKey: ["lab-imp", "prop_eval", undefined], queryFn: () => lab.impostazione("prop_eval") });
   const pf = useQuery({ queryKey: ["lab-imp", "prop_funded", undefined], queryFn: () => lab.impostazione("prop_funded") });
   const vp = useQuery({ queryKey: ["lab-imp", "verifica_prop", undefined], queryFn: () => lab.impostazione("verifica_prop") });
+  const cb = useQuery({ queryKey: ["lab-imp", "commissioni_base", undefined], queryFn: () => lab.impostazione("commissioni_base"), enabled: modo === "personale", retry: false });
   const [scelte, setScelte] = useState<Record<string, Scelta_>>({});
   const [cerca, setCerca] = useState("");
   const [combo, setCombo] = useState("");
@@ -54,11 +55,12 @@ function Modulo({ onFatta, modo }: { onFatta: (id: number) => void; modo: Modo }
 
   const programmi = (pe.data?.corpo.programmi ?? {}) as Record<string, { nome: string }>;
   const sezioni = Object.keys((pf.data?.corpo.programmi ?? {}) as Record<string, unknown>);
-  const propDefault = ((vp.data?.corpo.gate_marginale ?? {}) as { prop?: string }).prop;
+  // la prop scelta nel tab Prop (o, senza, quella del gate marginale) è quella di partenza; la scelta a mano la sostituisce
+  const propDefault = propIniziale ?? ((vp.data?.corpo.gate_marginale ?? {}) as { prop?: string }).prop;
   const props = prop ?? (propDefault ? [propDefault] : []);
-  // il conto personale: i valori di partenza dalla bozza di verifica_live e le commissioni di MNQ della prop di default
+  // il conto personale: i valori di partenza dalla bozza di verifica_live e le commissioni di MNQ di commissioni_base
   const rischio = ((vl.data?.corpo ?? {}) as { rischio?: { conto_min?: number; dd_stop_programma_pct?: number } }).rischio;
-  const pd = (programmi as Record<string, { comm_micro_rt?: number }>)[propDefault ?? ""];
+  const pd = (cb.data?.corpo ?? {}) as { comm_micro_rt?: number };
   const valori: Record<string, string> = {
     conto: String(rischio?.conto_min ?? 100000), rovina_pct: String(rischio?.dd_stop_programma_pct ?? 15), rischio_pct: "5",
     mesi: "12", margine_micro: "100", commissione_micro_rt: String(pd?.comm_micro_rt ?? 1.5), size_max: "20", n_sim: "2000",

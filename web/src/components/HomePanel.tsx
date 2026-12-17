@@ -47,7 +47,7 @@ export function HomePanel() {
     voci.push({ tono: "problema", testo: "Una catena del Lab è rotta: qualcosa è stato modificato dopo essere stato scritto.", dove: "Integrità", link: "#lab/integrita" });
   for (const r of vivo.data?.strategie ?? []) {
     if (r.stato === "critica" || r.stato === "avviso")
-      voci.push({ tono: r.stato === "critica" ? "problema" : "attenzione", testo: <>Dal vivo, <span className="font-mono">{r.slug}</span>: {r.stato}{r.prima && r.prima !== r.stato ? ` (prima ${r.prima})` : ""}</>,
+      voci.push({ tono: r.stato === "critica" ? "problema" : "attenzione", testo: <>Dal vivo, <span className="font-mono">{r.slug}</span>{r.prop ? ` (${r.prop})` : ""}: {r.stato}{r.prima && r.prima !== r.stato ? ` (prima ${r.prima})` : ""}</>,
                   dove: "Prop", link: "#lab/prop" });
   }
   for (const s of st.data?.strategie ?? []) {
