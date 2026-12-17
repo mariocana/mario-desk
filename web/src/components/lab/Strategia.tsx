@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella, Stato, type ToniStato, ApriRiga } from "../gex/ui";
 import { Equity } from "./Equity";
 import { Verdetti } from "./Strategie";
+import { VerificaProp } from "./VerificaProp";
 
 const pre = "max-h-[420px] overflow-auto whitespace-pre-wrap rounded border border-border bg-bg p-3 font-mono text-[11px] leading-relaxed text-fg scrollbar-thin";
 const num = (x: unknown, d = 2) => (typeof x === "number" ? x.toLocaleString("it-IT", { maximumFractionDigits: d }) : "—");
@@ -42,12 +43,13 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
             [s.madre ? <button className="text-accent" onClick={() => apri(s.madre!)}>{s.madre}</button> : "—", "madre"],
             [s.perimetro_versione ? `v${s.perimetro_versione}` : "—", "perimetro alla nascita"],
           ]} />
-          <Indice voci={[["versione", "Versione"], ...(eIdea(s) ? [["motore", "Motore"] as [string, string]] : []), ["numeri", "Numeri"],
+          <Indice voci={[["versione", "Versione"], ...(eIdea(s) ? [["motore", "Motore"] as [string, string]] : []), ["numeri", "Numeri"], ["prop", "Via A e book"],
             ...(s.numeri?.is?.n ? [["robustezza", "Robustezza"] as [string, string]] : []), ["documenti", "Documenti"], ["codice", "Codice"],
             ["report", "Report"], ["run", "Run"], ["giudizi", "Giudizi"], ["cronologia", "Cronologia"]]} />
           <Sezione id="versione"><VersioneVista s={s} apri={apri} /></Sezione>
           {eIdea(s) && <Sezione id="motore"><MotoreIdea s={s} /></Sezione>}
           <Sezione id="numeri"><NumeriVista s={s} /></Sezione>
+          <Sezione id="prop"><VerificaProp slug={slug} /></Sezione>
           {s.numeri?.is?.n ? <Sezione id="robustezza"><RobustezzaVista slug={slug} /></Sezione> : null}
           <Sezione id="documenti"><Documenti s={s} /></Sezione>
           <Sezione id="codice"><CodiceVista s={s} /></Sezione>

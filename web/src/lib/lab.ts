@@ -306,6 +306,8 @@ export const lab = {
   giudizi: (slug: string) => get<{ giudizi: Giudizio[] }>(`/strategie/${encodeURIComponent(slug)}/giudizi`),
   scheda: (slug: string, x: { nome: string; sessione: string; fuso: string; nota: string }) =>
     chiama<Versione>("PUT", `/strategie/${encodeURIComponent(slug)}/versione`, x),
+  verificaBook: (slug: string) => get<VerificaBook>(`/strategie/${encodeURIComponent(slug)}/verifica-book`),
+  misuraBook: (slug: string, prop: string) => post<MisuraBook>(`/strategie/${encodeURIComponent(slug)}/misura-book`, { prop }),
   libri: () => get<{ prop: PropConBook[] }>("/book"),
   bookProp: (prop: string) => get<VistaBook>(`/book/${encodeURIComponent(prop)}`),
   book: (prop: string) => get<Impostazione & { corpo: Book }>(`/impostazioni/book?chiave=${encodeURIComponent(prop)}`),
@@ -432,3 +434,26 @@ export interface GrigliaEsito {
   wf: { anni: { anno: string; scelti: Record<string, number>; netto: number }[]; netto: number; t: number | null; quota_anni: number | null } | null;
   pbo: number | null;
 }
+
+// La pagina della strategia: via A e gate marginale contro il book di una prop (17/12/2026, solo informativi: nessuno
+// stato, nessuna prova d'ingresso). Soglie e parametri vengono dal Lab (verifica_prop), il desk non ne scrive.
+export type CriterioViaA = { id: string; nome: string; ok: boolean; valore: number; mostra: string };
+export type ViaA = {
+  verifica_versione: number; disponibile: boolean; mancano: string[]; via_a: boolean | null;
+  is: { criteri: CriterioViaA[]; n: number } | null; oos: { criteri: CriterioViaA[]; n: number } | null;
+  trade_peggiore: { valore: number; max: number; ok: boolean } | null;
+};
+export type MisuraBook = {
+  id: number; creata_il: string; slug: string; prop: string; book_versione: number; inversa: boolean; micro: number;
+  esito: "passa" | "non passa"; probabilita: { senza: { iid: number; contiguo: number }; con: { iid: number; contiguo: number } } | null;
+  delta_iid_pp: number | null; delta_contiguo_pp: number | null; giornata_peggiore: number | null; dll: number | null;
+  avg_candidata_per_micro: number | null; criteri: { nome: string; ok: boolean; valore?: number }[];
+  trade_peggiore: { valore: number; max: number; ok: boolean }; n_sim: number; seed: number;
+  verifica_versione: number; prop_eval_versione: number; avvisi: string[]; output: string;
+  book: { slug: string; report_id: number; micro: number }[]; volte: number;
+};
+export type MisureProp = {
+  prop: string; nome: string; book_versione: number; nel_book: boolean; volte: number; volte_tutte_le_versioni: number;
+  ultima: (Omit<MisuraBook, "volte">) | null;
+};
+export type VerificaBook = { via_a: ViaA; book: MisureProp[] };
