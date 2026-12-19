@@ -254,7 +254,16 @@ export interface TradeRealiConto {
 }
 export interface VersioneConto { n: number; corpo: CorpoConto; nota: string; autore: string; creata_il: string }
 export interface FileConto { id: number; nome: string; tipo: string; sha256: string; byte: number; autore: string; caricato_il: string }
-export interface Conto { id: string; destinazione: string; autore: string; creato_il: string; versione: VersioneConto; versioni: VersioneConto[]; file: FileConto[] }
+// i numeri di un conto live dalla sentinella (lab/trade_reali.py, dal_saldo): dal saldo chiuso (equity meno P&L aperto) e dai fill
+export interface DalSaldo {
+  foto: boolean; dal?: string; al?: string; saldo_inizio_usd?: number; saldo_usd?: number | null; equity_usd?: number;
+  realizzato_usd?: number | null; aperto_usd?: number; trade?: number; vinti?: number | null; pnl_trade_usd?: number | null;
+  commissioni_usd?: number | null; variazioni_senza_fill?: { ts: string; importo_usd: number }[];
+}
+export interface Conto {
+  id: string; destinazione: string; autore: string; creato_il: string; versione: VersioneConto; versioni: VersioneConto[]; file: FileConto[];
+  dal_saldo?: DalSaldo | null;
+}
 export interface DalVivo {
   ts: string; equity: number | null; pnl_aperto: number | null; limite: number | null; distanza: number | null;
   picco: number | null; mll: number | null; inizio_giorno: number | null; posizioni: { simbolo: string; qta: number }[] | null; avvisi_24h?: number;

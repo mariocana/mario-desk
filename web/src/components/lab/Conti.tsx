@@ -1,9 +1,9 @@
 // I conti (lab/conti.py, 02/12/2026), nella scheda Conti (prima nel tab Simulatore del Lab): i totali (pass rate, soldi guadagnati), l'elenco, il
 // dettaglio con le versioni e i file, e i moduli per aprire un conto e scriverne una versione nuova. Prendono il
 // posto di multicharts/live/conti.csv. Il collegamento a MultiCharts sul VPS (saldo dal vivo, avvisi) arriverà dopo.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ESITI_CONTO, lab, quando, type AvvisoSentinella, type Conto, type CorpoConto, type DalVivo } from "@/lib/lab";
+import { ESITI_CONTO, lab, quando, type AvvisoSentinella, type Conto, type CorpoConto, type DalSaldo, type DalVivo } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato, ApriRiga, Viste } from "../gex/ui";
 
@@ -17,6 +17,34 @@ const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs fo
 const oggi = () => new Date().toISOString().slice(0, 10);
 const minuti = (iso: string) => Math.round((Date.now() - new Date(iso).getTime()) / 60000);
 const fa = (iso: string) => { const m = minuti(iso); return m < 1 ? "adesso" : m < 120 ? `${m} min fa` : `${Math.round(m / 60)} ore fa`; };
+
+// I numeri del riquadro di un conto. Prop: quelli scritti a mano nel conto (report, dashboard), come sempre.
+// Live: quelli scritti a mano se ci sono; se mancano, quelli che la sentinella ha già (dal_saldo, lab/trade_reali.py),
+// detti per quello che sono: il saldo del conto, non un report. Mai un $0 per una voce che non si sa: «—».
+type Numeri = {
+  pnl: number | null; pnlEtichetta: string; pnlTitolo: string; aperto: number | null;
+  trade: number | null; vinti: number | null; tradeDaSaldo: boolean; costi: number | null; costiNota: string | null;
+};
+function numeri(k: CorpoConto, dest: string, s?: DalSaldo | null): Numeri {
+  const costi = k.costo_usd + k.attivazione_usd;
+  if (dest !== "live") {
+    return { pnl: k.pnl_netto_usd, pnlEtichetta: "P&L netto", pnlTitolo: "scritto a mano nel conto", aperto: null,
+             trade: k.trade, vinti: k.vinti, tradeDaSaldo: false, costi, costiNota: null };
+  }
+  const v = s?.foto ? s : null;
+  const mano = k.pnl_netto_usd != null;
+  const dal = v?.dal ? v.dal.slice(8, 10) + "/" + v.dal.slice(5, 7) : "";
+  return {
+    pnl: mano ? k.pnl_netto_usd : v?.realizzato_usd ?? null,
+    pnlEtichetta: mano ? "P&L netto (a mano)" : v ? `P&L dal saldo del conto, dal ${dal}` : "P&L netto",
+    pnlTitolo: mano ? "scritto a mano nel conto"
+      : "saldo chiuso di adesso (equity meno P&L aperto) meno quello della prima foto della sentinella; le posizioni aperte non ci sono. "
+        + "Include le commissioni solo se il broker le scala dal saldo; depositi e prelievi non si distinguono",
+    aperto: mano ? null : v?.aperto_usd ?? null,
+    trade: k.trade ?? v?.trade ?? null, vinti: k.trade != null ? k.vinti : v?.vinti ?? null, tradeDaSaldo: k.trade == null && v != null,
+    costi: costi > 0 ? costi : null, costiNota: costi > 0 ? null : "commissioni non nei fill",
+  };
+}
 
 // il dato dal vivo della sentinella: equity e distanza dal MLL (colorata sulla quota rimasta), vecchio se > 5 min
 function Vivo({ v, mll }: { v: DalVivo | null | undefined; mll?: number | null }) {
@@ -80,7 +108,7 @@ const IN_CORSO = new Set(["aperto", "funded", "fail da confermare"]);
 type RigaConto = Awaited<ReturnType<typeof lab.conti>>["conti"][number];
 
 export function Conti({ dest }: { dest: "prop" | "live" }) {
-  const q = useQuery({ queryKey: ["lab-conti", dest], queryFn: () => lab.conti(dest) });
+  const q = useQuery({ queryKey: ["lab-conti", dest], queryFn: () => lab.conti(dest), refetchInterval: 60_000 });
   const [aperto, setAperto] = useState<string | null>(null);
   const [nuovo, setNuovo] = useState(false);
   const t = q.data?.totali;
@@ -114,17 +142,19 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
             <Dati voci={[
               [`${t.aperti} aperti`, `su ${t.conti} conti`],
               ...(dest === "prop" ? [[t.pass_rate == null ? "—" : `${t.pass_rate}%`, `pass rate · ${t.passati} su ${t.decisi} decisi`] as [string, string]] : []),
-              [<span className={t.guadagno_usd < 0 ? "text-red-400" : "text-green-400"}>{usd(t.guadagno_usd)}</span>,
-               `guadagnati: ${usd(t.payout_usd)} di payout − ${usd(t.costo_usd + t.attivazione_usd)} di costi`],
-              [usd(t.pnl_netto_usd), dest === "prop" ? "P&L dei conti (non sono soldi)" : "P&L dei conti"],
+              ...(dest === "prop" ? [[<span className={t.guadagno_usd < 0 ? "text-red-400" : "text-green-400"}>{usd(t.guadagno_usd)}</span>,
+               `guadagnati: ${usd(t.payout_usd)} di payout − ${usd(t.costo_usd + t.attivazione_usd)} di costi`] as [ReactNode, string]] : []),
+              [usd(t.pnl_netto_usd), dest === "prop" ? "P&L dei conti (non sono soldi)" : "P&L dei conti (a mano, o dal saldo)"],
+              ...(dest === "live" && t.costo_usd + t.attivazione_usd > 0 ? [[usd(t.costo_usd + t.attivazione_usd), "costi"] as [ReactNode, string]] : []),
             ]} />
           )}
           {q.isSuccess && conti.length === 0 && <Nota>Nessun conto {dest} ancora: si apre con «Apri un conto».</Nota>}
           {inCorso.length > 0 && (
             <Pannello titolo={`IN CORSO · ${inCorso.length}`}>
-              <Tabella testa={["CONTO", "STATO", "VERSIONI", "DAL", "DAL VIVO", "TRADE", "P&L NETTO"]}>
+              <Tabella testa={["CONTO", "STATO", "VERSIONI", "DAL", "DAL VIVO", "TRADE", dest === "live" ? "P&L" : "P&L NETTO"]}>
                 {inCorso.map((x) => {
                   const c = x.versione.corpo;
+                  const n = numeri(c, x.destinazione, x.dal_saldo);
                   return (
                     <tr key={x.id} onClick={() => setAperto(x.id)} className="cursor-pointer hover:bg-bg-elevated">
                       <td>{nome(x)}</td>
@@ -132,8 +162,10 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
                       <td className="text-[11px] text-fg-muted">{strategieTesto(c.strategie)}</td>
                       <td className="whitespace-nowrap font-mono text-fg-muted">{c.inizio ?? "—"}</td>
                       <td><Vivo v={x.dal_vivo} mll={x.dal_vivo?.mll} /></td>
-                      <td className="text-right font-mono">{c.trade ?? "—"}</td>
-                      <td className={cn("text-right font-mono", (c.pnl_netto_usd ?? 0) < 0 ? "text-red-400" : "")}>{usd(c.pnl_netto_usd)}</td>
+                      <td className="text-right font-mono">{n.trade ?? "—"}</td>
+                      <td className={cn("text-right font-mono", (n.pnl ?? 0) < 0 ? "text-red-400" : "")} title={n.pnlTitolo}>
+                        {usd(n.pnl)}{x.destinazione === "live" && n.pnl != null && n.pnlEtichetta.includes("saldo") && <div className="text-[10px] text-fg-dim">dal saldo</div>}
+                      </td>
                     </tr>
                   );
                 })}
@@ -142,18 +174,19 @@ export function Conti({ dest }: { dest: "prop" | "live" }) {
           )}
           {chiusi.length > 0 && (
             <Pannello titolo={`CHIUSI · ${chiusi.length}`}>
-              <Tabella testa={["CONTO", "ESITO", "DAL → AL", "TRADE", "P&L NETTO", "COSTO", "PAYOUT"]}>
+              <Tabella testa={["CONTO", "ESITO", "DAL → AL", "TRADE", "P&L NETTO", "COSTO", ...(dest === "prop" ? ["PAYOUT"] : [])]}>
                 {chiusi.map((x) => {
                   const c = x.versione.corpo;
+                  const n = numeri(c, x.destinazione, x.dal_saldo);
                   return (
                     <tr key={x.id} onClick={() => setAperto(x.id)} className="cursor-pointer hover:bg-bg-elevated">
                       <td>{nome(x)}</td>
                       <td>{statoConto(c.esito)}</td>
                       <td className="whitespace-nowrap font-mono text-fg-muted">{c.inizio ?? "—"} → {c.fine ?? "…"}</td>
-                      <td className="text-right font-mono">{c.trade ?? "—"}</td>
-                      <td className={cn("text-right font-mono", (c.pnl_netto_usd ?? 0) < 0 ? "text-red-400" : "")}>{usd(c.pnl_netto_usd)}</td>
-                      <td className="text-right font-mono">{usd(c.costo_usd + c.attivazione_usd)}</td>
-                      <td className="text-right font-mono">{c.payout_usd ? usd(c.payout_usd) : "—"}</td>
+                      <td className="text-right font-mono">{n.trade ?? "—"}</td>
+                      <td className={cn("text-right font-mono", (n.pnl ?? 0) < 0 ? "text-red-400" : "")} title={n.pnlTitolo}>{usd(n.pnl)}</td>
+                      <td className="text-right font-mono">{usd(n.costi)}</td>
+                      {dest === "prop" && <td className="text-right font-mono">{c.payout_usd ? usd(c.payout_usd) : "—"}</td>}
                     </tr>
                   );
                 })}
@@ -248,7 +281,7 @@ type SchedaConto = "riepilogo" | "trade" | "sentinella" | "file" | "storia";
 
 function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["lab-conto", id], queryFn: () => lab.conto(id) });
+  const q = useQuery({ queryKey: ["lab-conto", id], queryFn: () => lab.conto(id), refetchInterval: 60_000 });
   const sent = useQuery({ queryKey: ["lab-conto-sent", id], queryFn: () => lab.storiaConto(id), refetchInterval: 60_000 });
   const [modifica, setModifica] = useState(false);
   const [scheda, setScheda] = useState<SchedaConto>("riepilogo");
@@ -265,6 +298,9 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
   const c = q.data;
   if (!c) return <div className="space-y-2">{indietro}<Avvisi testi={[q.isError ? (q.error as Error).message : null]} /></div>;
   const k = c.versione.corpo;
+  const live = c.destinazione === "live";
+  const n = numeri(k, c.destinazione, c.dal_saldo);
+  const saldo = c.dal_saldo?.foto ? c.dal_saldo : null;
   const avvisi = sent.data?.avvisi ?? [];
   const ultima = sent.data?.foto.at(-1);
   const voci: { key: SchedaConto; label: string }[] = [
@@ -275,7 +311,7 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
   const fatti = ([["versioni e micro", strategieTesto(k.strategie)], ["book", k.book_versione ? `v${k.book_versione}` : null],
     ["regole prop_eval", k.prop_eval_versione ? `v${k.prop_eval_versione}` : null], ["numero del conto", k.account_id],
     ["acquisto", k.acquisto], ["dal → al", `${k.inizio ?? "—"} → ${k.fine ?? "…"}`], ["P&L lordo", usd(k.pnl_lordo_usd)],
-    ["costo · attivazione", `${usd(k.costo_usd)} · ${usd(k.attivazione_usd)}`], ["nota", k.nota || null]] as [string, string | null][])
+    ...(live && n.costi == null ? [] : [["costo · attivazione", `${usd(k.costo_usd)} · ${usd(k.attivazione_usd)}`]]), ["nota", k.nota || null]] as [string, string | null][])
     .filter(([, v]) => v);
   return (
     <div className="space-y-4">
@@ -298,12 +334,16 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
       <Avvisi testi={[carica.isError ? (carica.error as Error).message : null]} />
       {modifica && <Aggiorna c={c} fatto={() => setModifica(false)} />}
       <Dati voci={[
-        [<span className={(k.pnl_netto_usd ?? 0) < 0 ? "text-red-400" : ""}>{usd(k.pnl_netto_usd)}</span>, "P&L netto"],
-        [k.trade != null ? `${k.trade}` : "—", k.vinti != null ? `trade · ${k.vinti} vinti` : "trade"],
-        [usd(k.costo_usd + k.attivazione_usd), "costi"],
-        [usd(k.payout_usd), "payout"],
+        [<span className={(n.pnl ?? 0) < 0 ? "text-red-400" : ""} title={n.pnlTitolo}>{usd(n.pnl)}</span>,
+         <>{n.pnlEtichetta}{n.aperto ? ` · più ${usd(n.aperto)} aperti` : ""}</>],
+        [n.trade != null ? `${n.trade}` : "—", (n.tradeDaSaldo ? "trade chiusi dai fill" : "trade") + (n.vinti != null ? ` · ${n.vinti} vinti` : "")],
+        [usd(n.costi), n.costiNota ?? "costi"],
+        ...(live ? [] : [[usd(k.payout_usd), "payout"] as [ReactNode, string]]),
         ...(ultima ? [[usd(ultima.equity), `dal vivo, ${fa(ultima.ts)}${ultima.distanza != null ? ` · MLL a ${usd(ultima.distanza)}` : ""}`] as [string, string]] : []),
       ]} />
+      {saldo?.variazioni_senza_fill?.length ? (
+        <Nota>{`Il saldo è cambiato senza un fill: ${saldo.variazioni_senza_fill.map((v) => `${v.importo_usd > 0 ? "+" : ""}${usd(v.importo_usd)} il ${quando(v.ts)}`).join(", ")}. Può essere un deposito, un prelievo o un fill perso: il P&L dal saldo lo include.`}</Nota>
+      ) : null}
       <Viste etichetta="Il conto" voci={voci} attiva={scheda} onScegli={setScheda} />
       {scheda === "riepilogo" && (
         <dl className="grid max-w-3xl grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-xs">
@@ -395,7 +435,7 @@ function Aggiorna({ c, fatto }: { c: Conto; fatto: () => void }) {
         {campo("trade", "trade")}{campo("vinti", "vinti")}
         {campo("P&L lordo $", "pnl_lordo_usd")}{campo("P&L netto $", "pnl_netto_usd")}
         {campo("costo $", "costo_usd")}{campo("attivazione $", "attivazione_usd")}
-        {campo("payout $ (totale)", "payout_usd")}{campo("numero del conto (Rithmic)", "account_id", "testo")}
+        {c.destinazione !== "live" && campo("payout $ (totale)", "payout_usd")}{campo("numero del conto (Rithmic)", "account_id", "testo")}
         {campo("picco del trailing $ (se va corretto)", "picco_usd")}
         <label className="col-span-2 flex flex-col gap-1 text-[11px] text-fg-muted">versioni e micro (slug micro, separati da virgola)
           <input value={strategie} onChange={(e) => setStrategie(e.target.value)} className={input} />
