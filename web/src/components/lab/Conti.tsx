@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ESITI_CONTO, lab, quando, type AvvisoSentinella, type Conto, type CorpoConto, type DalSaldo, type DalVivo } from "@/lib/lab";
 import { cn } from "@/lib/cn";
+import { EquityConto } from "./EquityConto";
 import { Avvisi, Bottone, Dati, Nota, Pannello, Tabella, Stato, type ToniStato, ApriRiga, Viste } from "../gex/ui";
 
 const usd = (x: number | null | undefined) =>
@@ -345,6 +346,7 @@ function Dettaglio({ id, chiudi }: { id: string; chiudi: () => void }) {
         <Nota>{`Il saldo è cambiato senza un fill: ${saldo.variazioni_senza_fill.map((v) => `${v.importo_usd > 0 ? "+" : ""}${usd(v.importo_usd)} il ${quando(v.ts)}`).join(", ")}. Può essere un deposito, un prelievo o un fill perso: il P&L dal saldo lo include.`}</Nota>
       ) : null}
       <Viste etichetta="Il conto" voci={voci} attiva={scheda} onScegli={setScheda} />
+      {scheda === "riepilogo" && <EquityConto id={c.id} />}
       {scheda === "riepilogo" && (
         <dl className="grid max-w-3xl grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-xs">
           {fatti.map(([l, v]) => (

@@ -352,6 +352,7 @@ export const lab = {
   bridge: () => get<StatoBridge>("/bridge"),
   tradeConto: (id: string) => get<TradeRealiConto>(`/conti/${encodeURIComponent(id)}/trade`),
   storiaConto: (id: string) => get<{ foto: { ts: string; equity: number; limite: number | null; distanza: number | null }[]; avvisi: AvvisoSentinella[] }>(`/conti/${encodeURIComponent(id)}/sentinella`),
+  equityConto: (id: string, periodo: PeriodoEquity) => get<SerieEquity>(`/conti/${encodeURIComponent(id)}/equity?periodo=${periodo}`),
   conto: (id: string) => get<Conto>(`/conti/${encodeURIComponent(id)}`),
   apriConto: (id: string, destinazione: string, corpo: Partial<CorpoConto>, nota: string) => post<Conto>("/conti", { id, destinazione, corpo, nota }),
   aggiornaConto: (id: string, corpo: CorpoConto, nota: string, base_n: number) =>
@@ -413,6 +414,14 @@ export interface DalVivo {
 
 export type ExportDb = { nome: string; byte: number; il: string };
 export type StatoExportDb = { cartella: string | null; montata: boolean; export: ExportDb[] };
+
+// la serie dell'equity di un conto (lab/sentinella.py serie): ridotta nel server, `buco` = sentinella ferma prima di questo punto
+export type PeriodoEquity = "giorno" | "settimana" | "tutto";
+export type SerieEquity = {
+  periodo: PeriodoEquity; dal: string | null; ultima: string | null; foto: number; foto_totali: number;
+  con_limite: boolean; intervallo_s: number | null;
+  punti: { ts: string; equity: number; aperto: number; limite: number | null; buco: boolean }[];
+};
 
 export const quando = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" }) : "—";
