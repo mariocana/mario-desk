@@ -63,7 +63,7 @@ function Modulo({ onFatta, modo, propIniziale }: { onFatta: (id: number) => void
   const pd = (cb.data?.corpo ?? {}) as { comm_micro_rt?: number };
   const valori: Record<string, string> = {
     conto: String(rischio?.conto_min ?? 100000), rovina_pct: String(rischio?.dd_stop_programma_pct ?? 15), rischio_pct: "5",
-    mesi: "12", margine_micro: "100", commissione_micro_rt: String(pd?.comm_micro_rt ?? 1.5), size_max: "20", n_sim: "2000",
+    mesi: "12", margine_micro: "100", commissione_micro_rt: String(pd?.comm_micro_rt ?? 1), size_max: "20", n_sim: "2000",
     dal_massimo: "si", ...pers,
   };
   const numero = (k: string) => Number(valori[k]);
