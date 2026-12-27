@@ -1,4 +1,4 @@
-// Scheda Raccolta: le fonti del datalake raggruppate per area (Book prop, Fondamentali, Macro, Crypto, Grano,
+// Scheda Raccolta: le fonti del datalake raggruppate per area (Book prop, Fondamentali, Forex & CFD, Crypto, Grano,
 // Sistema). Ogni fonte è una scheda con tutto quello che la riguarda: bottone, orario (automatico sì/no, giorni,
 // ora), chiavi che servono, impostazioni (strumenti, date...), ultimo esito; per MultiCharts anche il caricamento
 // dei CSV. A destra il log della fonte scelta.
