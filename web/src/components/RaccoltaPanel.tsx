@@ -137,10 +137,6 @@ export function RaccoltaPanel() {
           )}
         </header>
         <Avvisi testi={[errore, elenco.isError ? `datalake non risponde: ${String(elenco.error)}` : null]} />
-        {d && !d.pianificatore && (
-          <Avvisi tono="info" testi={["In locale la raccolta è sempre a mano (il Mac non è sempre acceso): gli orari si salvano, ma qui " +
-            "parte tutto dal bottone Avvia. Partono da soli solo dove il pianificatore è acceso."]} />
-        )}
         <div className="flex flex-wrap items-start gap-4">
           <div className="min-w-0 flex-[999_1_600px] space-y-3">
             {d && gruppi.map((g) => {
