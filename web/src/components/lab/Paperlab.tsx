@@ -17,6 +17,19 @@ const usd = (x: number | null | undefined) =>
 const f = (x: number | null | undefined, d = 2) => (x == null ? "—" : x.toLocaleString("it-IT", { maximumFractionDigits: d }));
 // 2026-12-14 → 14/12 (con l'anno se non è questo)
 const breve = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}${d.slice(0, 4) === String(new Date().getFullYear()) ? "" : `/${d.slice(2, 4)}`}`;
+// la colonna e il riquadro dell'ultimo giorno calcolato: la data se è la stessa per tutti
+function ultimoGiorno(date: (string | null | undefined)[]) {
+  const d = [...new Set(date.filter((x): x is string => !!x))];
+  return d.length === 1
+    ? { colonna: `IL ${breve(d[0])}`, riquadro: `il ${breve(d[0])}` }
+    : { colonna: "ULTIMO GIORNO", riquadro: "nell'ultimo giorno di ciascun mercato" };
+}
+
+const REPLICA = {
+  "non registrata": ["replica non verificata", "Nessuna replica di MultiCharts registrata: il Python del motore potrebbe fare trade diversi da quelli del backtest."],
+  "non superata": ["replica non superata", "La replica c'è ma non torna: il Python del motore non rifà il report di MultiCharts."],
+} as const;
+
 const input = "h-10 rounded border border-border-strong bg-bg px-2 font-mono text-xs focus:border-accent focus:outline-none";
 
 type VistaPaperlab = "seed" | "strategie";
@@ -45,6 +58,10 @@ function Seed() {
   const vivi = genomi.filter((g) => g.stato !== "RETIRED" || g.pinned);
 
   const candidati = genomi.filter((g) => g.stato === "CANDIDATE").length;
+  const giorno = ultimoGiorno(x?.giri.map((g) => g.dati_al) ?? []);
+  const alDi = (mercato: string) => x?.giri.find((g) => g.mercato === mercato)?.dati_al;
+  const nonFatti = (x?.thread?.esito?.giri ?? []).filter((g) => g.esito === "saltato" || g.esito === "errore")
+    .map((g) => `giro ${g.mercato} ${g.esito === "saltato" ? "saltato" : "in errore"}: ${g.motivo ?? "motivo non detto"}`);
 
   return (
     <div className="space-y-4">
@@ -56,7 +73,9 @@ function Seed() {
             <span>la prossima al prossimo giorno di dati</span>
             {x?.giri.map((g) => (
               <span key={g.mercato} title={g.errore ?? undefined}>
-                <Stato tono={g.esito === "ok" ? "ok" : "problema"}>{g.mercato} {g.esito === "ok" ? `fino al ${g.al}` : "errore"}</Stato>
+                <Stato tono={g.esito !== "ok" ? "problema" : g.vecchio ? "attenzione" : "ok"}>
+                  {g.mercato} {g.esito === "ok" ? `fino al ${g.al}` : "errore"}{g.vecchio ? " · dati vecchi" : ""}
+                </Stato>
               </span>
             ))}
           </p>
@@ -66,11 +85,11 @@ function Seed() {
         </label>
       </header>
       <Avvisi testi={[d.isError ? (d.error as Error).message : null,
-                      x?.thread?.errore ? `il thread del Paperlab: ${x.thread.errore}` : null]} />
+                      x?.thread?.errore ? `il thread del Paperlab: ${x.thread.errore}` : null, ...nonFatti]} />
       {x && (
         <>
           <Dati voci={[
-            [usd(x.oggi), "oggi"],
+            [usd(x.oggi), giorno.riquadro],
             [usd(x.netto), `tutto, su ${x.trade} trade`],
             [<Stato tono="ok">{candidati} CANDIDATE</Stato>, `per caso se ne aspettano ≈ ${f(x.falsi_attesi, 1)}`],
             [x.genomi_provati, `genomi provati, test al ${Math.round(x.soglie.alfa * 100)}%`],
@@ -87,8 +106,8 @@ function Seed() {
                   <Stato tono={TONO[st]} className="font-mono">{st}</Stato><span className="text-xs font-normal text-fg-muted">{gs.length}</span>
                 </h2>
                 <div className="rounded border border-border bg-bg-panel p-2">
-                  <Tabella testa={["GENOMA", "MERCATO", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "LLR", "OGGI"]}>
-                    {gs.map((g) => <Riga key={g.id} g={g} soglie={x!.soglie} aperto={aperto === g.id}
+                  <Tabella testa={["GENOMA", "MERCATO", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "LLR", giorno.colonna]}>
+                    {gs.map((g) => <Riga key={g.id} g={g} al={alDi(g.mercato)} soglie={x!.soglie} aperto={aperto === g.id}
                                          apri={() => setAperto(aperto === g.id ? null : g.id)} />)}
                   </Tabella>
                 </div>
@@ -127,6 +146,16 @@ function InAvanti() {
   const peso = (r: RigaAvanti) => (r.p?.tipo === "book" ? 0 : r.p ? 1 : 2);
   righe.sort((a, b) => peso(a) - peso(b) || a.slug.localeCompare(b.slug) || (a.p?.tipo ?? "").localeCompare(b.p?.tipo ?? ""));
   const senza = righe.filter((r) => !r.p).length;
+  const giorno = ultimoGiorno(conModello.map((p) => p.al));
+  const thread = d.data?.thread;
+  // del thread solo le strategie di questa tabella, una riga per motivo (un datalake fermo le salta tutte)
+  const perMotivo = new Map<string, string[]>();
+  for (const e of thread?.esito ?? [])
+    if (e.slug && viste.has(e.slug) && (e.esito === "saltato" || e.esito === "errore")) {
+      const k = `${e.esito === "saltato" ? "giro saltato" : "giro in errore"}: ${e.motivo ?? "motivo non detto"}`;
+      perMotivo.set(k, [...(perMotivo.get(k) ?? []), e.slug]);
+    }
+  const nonFatti = [...perMotivo].map(([k, slugs]) => `${k} (${slugs.join(", ")})`);
   const dove = (r: RigaAvanti) => {
     const p = r.p;
     if (!p) return <Stato tono="fuori">manca il Python</Stato>;
@@ -145,10 +174,11 @@ function InAvanti() {
         Non decide niente: una che va bene qui riparte da s1, e sceglierne la migliore fra tante è già un test multiplo.
         {" "}In avanti contro il backtest: per chi ha un OOS, il modello in avanti contro i percorsi ricampionati del suo OOS, con le soglie di stato della prop; i costi sono quelli della prop del book se la strategia è in un book, altrimenti commissioni_base; apri la riga per il ventaglio e le tabelle. Chi non ha un OOS ha un trattino.
       </p>
-      <Avvisi testi={[d.isError ? (d.error as Error).message : null, el.isError ? (el.error as Error).message : null]} />
+      <Avvisi testi={[d.isError ? (d.error as Error).message : null, el.isError ? (el.error as Error).message : null,
+                      thread?.errore ? `il thread del modello in avanti: ${thread.errore}` : null, ...nonFatti]} />
       {righe.length > 0 && (
         <div className="rounded border border-border bg-bg-panel p-2 [&_td]:!px-1 [&_th]:!px-1 [&_th]:whitespace-nowrap">
-          <Tabella testa={["STRATEGIA", "DOVE", "TRADE", "WIN", "PF", "NETTO", "MAX DD", "OGGI", "DATI", "IN AVANTI", "ULTIMI N", "DRAWDOWN", "VENTAGLIO"]}>
+          <Tabella testa={["STRATEGIA", "DOVE", "TRADE", "WIN", "PF", "NETTO", "MAX DD", giorno.colonna, "DATI", "IN AVANTI", "ULTIMI N", "DRAWDOWN", "VENTAGLIO"]}>
             {righe.flatMap((r) => {
               const p = r.p;
               const c = p?.confronto ?? null;
@@ -164,6 +194,9 @@ function InAvanti() {
                       </button>
                     ) : <div className="text-xs">{r.titolo}</div>}
                     <div className="font-mono text-[11px] text-fg-dim [overflow-wrap:anywhere]">{r.mercato && <span className="text-fg-muted">{r.mercato} · </span>}{r.slug}</div>
+                    {p && p.replica !== "ok" && (
+                      <div className="text-[11px]" title={REPLICA[p.replica][1]}><Stato tono="attenzione">{REPLICA[p.replica][0]}</Stato></div>
+                    )}
                   </td>
                                     <td className="whitespace-nowrap text-[11px]">{dove(r)}</td>
                   <N>{p ? <>{p.trade}{p.aperti > 0 && <span className="text-fg-dim"> +{p.aperti}</span>}</> : "—"}</N>
@@ -171,8 +204,10 @@ function InAvanti() {
                   <N>{f(p?.pf)}</N>
                   <N>{p ? usd(p.netto) : "—"}</N>
                   <N>{p ? usd(p.max_dd ? -p.max_dd : 0) : "—"}</N>
-                  <N>{p ? usd(p.oggi) : "—"}</N>
-                  <td className="whitespace-nowrap font-mono text-[11px]" title={p?.al ? `dati fino al ${p.al}` : undefined}>{p?.al && p.al >= p.dal ? breve(p.al) : p ? "—" : ""}</td>
+                  <td className="whitespace-nowrap text-right font-mono tabular-nums" title={p?.al ? `il ${p.al}` : undefined}>{p ? usd(p.oggi) : "—"}</td>
+                  <td className="whitespace-nowrap font-mono text-[11px]" title={p?.al ? `dati fino al ${p.al}${p.vecchio ? ": dovevano essere più avanti" : ""}` : undefined}>
+                    {p?.vecchio && p.al ? <Stato tono="attenzione">{breve(p.al)} vecchi</Stato> : p?.al && p.al >= p.dal ? breve(p.al) : p ? "—" : ""}
+                  </td>
                   <td className="whitespace-nowrap" title={c ? `OOS ${c.oos} · costi: ${c.prop ? `la prop ${c.prop} del book` : "commissioni_base"}` : "nessun backtest OOS"}>
                     {!c ? <span className="text-fg-dim">—</span>
                       : c.stato ? <><Stato tono={TONO_VIVO[c.stato]} className="font-mono">{c.stato}</Stato>
@@ -212,7 +247,7 @@ function BarraLlr({ llr, sotto, sopra }: { llr: number | null | undefined; sotto
   );
 }
 
-function Riga({ g, soglie, aperto, apri }: { g: Genoma; soglie: { sopra: number; sotto: number }; aperto: boolean; apri: () => void }) {
+function Riga({ g, al, soglie, aperto, apri }: { g: Genoma; al?: string | null; soglie: { sopra: number; sotto: number }; aperto: boolean; apri: () => void }) {
   const m = g.metriche;
   return (
     <tr className={cn("align-top", aperto && "bg-accent/5")}>
@@ -229,7 +264,7 @@ function Riga({ g, soglie, aperto, apri }: { g: Genoma; soglie: { sopra: number;
       <td className={cn("text-right font-mono", (m?.netto ?? 0) < 0 ? "text-red-400" : "")}>{usd(m?.netto)}</td>
       <td className="text-right font-mono">{usd(m?.max_dd ? -m.max_dd : null)}</td>
       <td className="whitespace-nowrap text-right font-mono"><BarraLlr llr={m?.llr} sotto={soglie.sotto} sopra={soglie.sopra} /></td>
-      <td className="text-right font-mono">{usd(m?.oggi)}</td>
+      <td className="text-right font-mono" title={al ? `il ${al}` : undefined}>{usd(m?.oggi)}</td>
     </tr>
   );
 }

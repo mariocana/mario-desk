@@ -89,16 +89,19 @@ export interface Genoma {
 }
 export interface PaperlabElenco {
   generazione: { n: number; per_giorno: string; il: string; autore: string } | null;
-  giri: { mercato: string; al: string | null; esito: string; errore: string | null; il: string }[];
+  giri: { mercato: string; al: string | null; esito: string; errore: string | null; il: string; dati_al: string | null; vecchio: boolean }[];
   oggi: number; netto: number; trade: number; genomi_provati: number; falsi_attesi: number;
   soglie: { sopra: number; sotto: number; trade_min: number; alfa: number; beta: number; effetto: number; popolazione: number };
-  thread: { ts?: string; errore?: string | null }; genomi: Genoma[];
+  thread: { ts?: string; errore?: string | null; esito?: { giri?: EsitoThread[] } }; genomi: Genoma[];
 }
 export interface GenomaDettaglio {
   id: string; nome: string; mercato: string; tf: number; generazione: number; nato_il: string; regole: string; stato: StatoGenoma; al: string | null;
   metriche: MetricheGenoma | null; trade: { t_in: string; lato: number; p_in: number; t_out: string; p_out: number; nome_out: string; punti: number }[];
   segni: { id: number; tipo: string; nota: string | null; dati: Record<string, unknown>; autore: string; il: string }[];
 }
+// cosa ha fatto il thread del Lab all'ultimo controllo: un giro saltato o in errore non sempre resta scritto
+export interface EsitoThread { mercato?: string; slug?: string | null; esito: string; motivo?: string | null }
+export interface ThreadModello { ts?: string; errore?: string | null; esito?: EsitoThread[] }
 // la panchina del modello in avanti (14/12/2026): le strategie con il Python fuori dal book, sui giorni nuovi
 export interface Panchina {
   modello_id: number; slug: string; titolo: string; tipo: "book" | "panchina"; catena: Strategia["catena"]; mercato: string; dal: string; al: string | null; fino: string | null;
@@ -106,6 +109,8 @@ export interface Panchina {
   props: string[];                                         // le prop che hanno la strategia nel book in vigore (tipo book)
   trade: number; vinti_pct: number | null; pf: number | null; netto: number; max_dd: number; oggi: number;
   confronto: ConfrontoAvanti | null;                       // in avanti contro il backtest: null se non ha un OOS
+  replica: "ok" | "non registrata" | "non superata";       // il Python del motore rifà il report di MultiCharts?
+  vecchio: boolean;                                        // i dati dovevano essere più avanti (weekend e feste compresi)
 }
 // il portafoglio live (fase 7, 09/12/2026): il conto personale, size piena e scalino di ogni versione
 export interface PortafoglioLive { conto: number; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number; scalino: number; deroga?: string }[] }
@@ -325,7 +330,7 @@ export const lab = {
   book: (prop: string) => get<Impostazione & { corpo: Book }>(`/impostazioni/book?chiave=${encodeURIComponent(prop)}`),
   paperlab: (ritirati = false) => get<PaperlabElenco>(`/paperlab${ritirati ? "?ritirati=true" : ""}`),
   genoma: (id: string) => get<GenomaDettaglio>(`/paperlab/${id}`),
-  panchina: () => get<{ strategie: Panchina[] }>("/modello/panchina"),
+  panchina: () => get<{ strategie: Panchina[]; thread: ThreadModello }>("/modello/panchina"),
   evolvi: () => post<{ generazione: number; nati: number; ritirati: number; genomi_provati: number }>("/paperlab/evolvi", {}),
   segnoGenoma: (id: string, tipo: "pin" | "unpin" | "ritiro", nota: string) => post<unknown>(`/paperlab/${id}/segno`, { tipo, nota: nota || null }),
   proponi: (id: string, nota: string) => post<{ id: number; regole: string; genomi_provati: number }>(`/paperlab/${id}/proponi`, { nota: nota || null }),
