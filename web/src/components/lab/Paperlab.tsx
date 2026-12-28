@@ -6,7 +6,7 @@
 //   manca ancora il Python del motore.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lab, quando, type Genoma, type Panchina as VocePanchina, type StatoGenoma, type Strategia } from "@/lib/lab";
+import { lab, quando, type Genoma, type Panchina as VocePanchina, type StatoGenoma, type Strategia, type TradeCambiato } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { ConfrontoAperto, TONO as TONO_VIVO, colorePct, n1, usd as usdVivo } from "./DalVivo";
 import { Avvisi, Bottone, Dati, N, Pannello, Tabella, Stato, Viste, type ToniStato } from "../gex/ui";
@@ -137,6 +137,7 @@ function InAvanti() {
   const d = useQuery({ queryKey: ["lab-panchina"], queryFn: lab.panchina, refetchInterval: 300_000 });
   const el = useQuery({ queryKey: ["lab-strategie"], queryFn: lab.strategie });
   const [aperta, setAperta] = useState<number | null>(null);
+  const [cambiate, setCambiate] = useState<number | null>(null);
   const storico = (c: string) => c === "storico";
   const conModello = (d.data?.strategie ?? []).filter((p) => storico(p.catena));
   const righe: RigaAvanti[] = conModello.map((p) => ({ slug: p.slug, titolo: p.titolo, mercato: p.mercato, p }));
@@ -197,8 +198,14 @@ function InAvanti() {
                     {p && p.replica !== "ok" && (
                       <div className="text-[11px]" title={REPLICA[p.replica][1]}><Stato tono="attenzione">{REPLICA[p.replica][0]}</Stato></div>
                     )}
+                    {!!p?.cambiati?.length && (
+                      <button type="button" aria-expanded={cambiate === mid} onClick={() => setCambiate(cambiate === mid ? null : mid!)}
+                              className="block py-0.5 text-left text-[11px] hover:underline">
+                        <SegnoCambiati voci={p.cambiati} />
+                      </button>
+                    )}
                   </td>
-                                    <td className="whitespace-nowrap text-[11px]">{dove(r)}</td>
+                  <td className="whitespace-nowrap text-[11px]">{dove(r)}</td>
                   <N>{p ? <>{p.trade}{p.aperti > 0 && <span className="text-fg-dim"> +{p.aperti}</span>}</> : "—"}</N>
                   <N>{p?.vinti_pct == null ? "—" : `${f(p.vinti_pct, 0)}%`}</N>
                   <N>{f(p?.pf)}</N>
@@ -223,13 +230,59 @@ function InAvanti() {
                   <N>{c?.ventaglio != null ? `${n1(c.ventaglio)}°` : <span className="text-fg-dim">—</span>}</N>
                 </tr>
               );
-              return su ? [riga, <tr key={`${mid}-dettaglio`}><td colSpan={13} className="!p-0 pt-2"><ConfrontoAperto modelloId={mid!} /></td></tr>] : [riga];
+              const righeDi = [riga];
+              if (mid != null && cambiate === mid && p?.cambiati?.length)
+                righeDi.push(<tr key={`${mid}-cambiati`}><td colSpan={13}><Cambiati voci={p.cambiati} /></td></tr>);
+              if (su) righeDi.push(<tr key={`${mid}-dettaglio`}><td colSpan={13} className="!p-0 pt-2"><ConfrontoAperto modelloId={mid!} /></td></tr>);
+              return righeDi;
             })}
           </Tabella>
         </div>
       )}
       {d.isSuccess && righe.length === 0 && <p className="text-xs text-fg-dim">Niente ancora: arrivano al prossimo giro del modello.</p>}
     </section>
+  );
+}
+
+// I trade chiusi che il modello ha cambiato (lab/modello.storia_cambiati): restano anche dopo i giri "ok".
+const quanti = (n: number, uno: string, tanti: string) => `${n} ${n === 1 ? uno : tanti}`;
+const momento = (t: string) => `${breve(t)} ${t.slice(11, 16)}`;
+
+function SegnoCambiati({ voci }: { voci: TradeCambiato[] }) {
+  const veri = voci.filter((v) => !v.vecchio_difetto).length;
+  return veri
+    ? <Stato tono="problema">{quanti(veri, "trade chiuso cambiato", "trade chiusi cambiati")}</Stato>
+    : <span className="text-fg-dim">{quanti(voci.length, "chiusura provvisoria corretta", "chiusure provvisorie corrette")}</span>;
+}
+
+function Cambiati({ voci }: { voci: TradeCambiato[] }) {
+  const lato = (v: TradeCambiato, x: TradeCambiato["prima"], manca: string) =>
+    x ? `uscita ${momento(x.t_out)} · prezzo ${f(x.p_out)} · ${f(x.punti)} punti${v.prima && v.dopo && v.prima.qta !== v.dopo.qta ? ` · ${x.qta} contratti` : ""}` : manca;
+  const gruppi: [string, string, TradeCambiato[]][] = [
+    ["Trade chiusi cambiati", "Il passato del modello non è più quello di prima.", voci.filter((v) => !v.vecchio_difetto)],
+    ["Chiusure provvisorie corrette", "Non sono cambiamenti: il vecchio calcolo (prima del 28/12) dava per chiusa una posizione notturna che era ancora aperta.",
+     voci.filter((v) => v.vecchio_difetto)],
+  ];
+  return (
+    <div className="space-y-2 rounded bg-bg p-2 text-[11px]">
+      {gruppi.filter(([, , g]) => g.length > 0).map(([titolo, nota, g]) => (
+        <section key={titolo} aria-label={titolo}>
+          <h3 className="font-semibold">{titolo}</h3>
+          <p className="mb-1 text-fg-muted">{nota}</p>
+          <Tabella testa={["TRADE", "PRIMA", "DOPO", "VISTO IL"]}>
+            {g.map((v) => (
+              <tr key={`${v.giro_id}-${v.t_in}-${v.lato}`} className="align-top">
+                <td className="whitespace-nowrap font-mono">{v.lato > 0 ? "long" : "short"} del {momento(v.t_in)}</td>
+                <td className="font-mono">{lato(v, v.prima, "non c'era")}</td>
+                <td className="font-mono">{lato(v, v.dopo, v.tipo === "riaperto" ? "ancora aperto" : "non c'è più")}</td>
+                <td className="whitespace-nowrap">{quando(v.il)}</td>
+              </tr>
+            ))}
+          </Tabella>
+        </section>
+      ))}
+      <p className="text-fg-dim">Prezzi come li dava il calcolo di quel momento: a un rollover si spostano tutti, il confronto vero è sui punti.</p>
+    </div>
   );
 }
 

@@ -111,6 +111,13 @@ export interface Panchina {
   confronto: ConfrontoAvanti | null;                       // in avanti contro il backtest: null se non ha un OOS
   replica: "ok" | "non registrata" | "non superata";       // il Python del motore rifà il report di MultiCharts?
   vecchio: boolean;                                        // i dati dovevano essere più avanti (weekend e feste compresi)
+  cambiati?: TradeCambiato[];                              // i trade chiusi che un giro ha cambiato, dal più recente
+}
+export interface LatoCambiato { t_out: string; p_out: number; qta: number; punti: number }
+export interface TradeCambiato {
+  giro_id: number; il: string; t_in: string; lato: number; tipo: "uscita" | "riaperto" | "sparito" | "nuovo";
+  prima: LatoCambiato | null; dopo: LatoCambiato | null;
+  vecchio_difetto: boolean;                                // chiusura provvisoria del vecchio calcolo: non è un cambiamento
 }
 // il portafoglio live (fase 7, 09/12/2026): il conto personale, size piena e scalino di ogni versione
 export interface PortafoglioLive { conto: number; deciso_il: string; attivo_dal: string | null; strategie: { slug: string; micro: number; scalino: number; deroga?: string }[] }
