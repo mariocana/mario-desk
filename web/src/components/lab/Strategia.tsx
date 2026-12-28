@@ -66,8 +66,9 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
 
 // La versione: di quale strategia, le sorelle, il grafico e gli input (dal report rappresentativo). Nome, sessione
 // e fuso non stanno nei report: li scrive Mario, e ogni modifica è una riga nuova
-// Gli export di MultiCharts a colpo d'occhio (09/12/2026): per s1, IS e OOS la replica ok (verde), non ok (rosso),
-// l'export caricato ma la replica non ancora fatta (ambra), o l'export che manca (grigio).
+// Gli export di MultiCharts a colpo d'occhio (09/12/2026): per IS e OOS la replica ok (verde), non ok (rosso),
+// l'export caricato ma la replica non ancora fatta (ambra), o l'export che manca (grigio). Lo S1 non serve
+// (28/12/2026): compare solo se c'è già una sua replica o un suo report, e non ok toglie il verde.
 // L'indice delle sezioni della pagina: resta in alto mentre si scorre, un clic porta alla sezione (bottoni, non link:
 // l'hash è già la strada del desk, #lab/s/<slug>).
 function Indice({ voci }: { voci: [string, string][] }) {
@@ -89,7 +90,8 @@ function Sezione({ id, children }: { id: string; children: ReactNode }) {
 
 function ReplicaMC({ s }: { s: DettaglioStrategia }) {
   const caricati = new Set((s.report ?? []).filter((r) => r.fonte === "mc").map((r) => r.fase));
-  const fasi: [string, string][] = [["s1", "S1"], ["is", "IS"], ["oos", "OOS"]];
+  const conS1 = !!s.repliche.s1 || caricati.has("s1");
+  const fasi: [string, string][] = [...(conS1 ? [["s1", "S1"] as [string, string]] : []), ["is", "IS"], ["oos", "OOS"]];
   const stati = fasi.map(([f, nome]) => {
     const e = s.repliche[f];
     return e === "ok" ? { f, nome, segno: "✓", testo: "replica ok", c: "border-green-500/60 bg-green-500/15 text-green-300" }
@@ -97,7 +99,7 @@ function ReplicaMC({ s }: { s: DettaglioStrategia }) {
       : caricati.has(f) ? { f, nome, segno: "…", testo: "caricato, replica da fare", c: "border-amber-500/60 bg-amber-500/15 text-amber-300" }
       : { f, nome, segno: "—", testo: "export da caricare", c: "border-border bg-bg text-fg-muted" };
   });
-  const tutte = stati.every((x) => x.segno === "✓");
+  const tutte = stati.filter((x) => x.f !== "s1").every((x) => x.segno === "✓") && s.repliche.s1 !== "non ok";
   return (
     <div className={cn("flex flex-wrap items-center gap-3 rounded-md border-2 p-3",
       tutte ? "border-green-500/50" : "border-amber-500/50")}>
