@@ -414,13 +414,26 @@ function MotoreIdea({ s }: { s: DettaglioStrategia }) {
   );
 }
 
+// Accanto a «sopra i minimi» (28/12/2026): quante idee sono state misurate nello stesso mese e quante sono passate
+// (lab/run.misurate_e_passate). Solo informazione: nessuna soglia cambia.
+function Tentativi({ mese, provate, passate }: { mese: string; provate: number; passate: number }) {
+  const quando = new Date(`${mese}-15T12:00:00Z`).toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+  return (
+    <div title="Idee del Lab con almeno una misura finita in quel mese: ognuna conta una volta, anche se misurata più volte; una variante è un'idea a sé. Sopra i minimi: almeno una destinazione.">
+      a {quando}: <span className="font-mono text-fg">{provate}</span> idee misurate,{" "}
+      <span className="font-mono text-fg">{passate}</span> sopra i minimi. Con tanti tentativi qualcuna passa per caso.
+    </div>
+  );
+}
+
 function Misura({ r, s }: { r: Run; s: DettaglioStrategia }) {
   const m = r.metriche as Record<string, unknown> & { numeri?: Numeri };
   // la curva (un punto per trade) non è nell'elenco delle run: si legge la run intera solo se ce l'ha
   const una = useQuery({ queryKey: ["lab-run-una", r.id], queryFn: () => lab.runUna(r.id), enabled: !!m.curva_punti, staleTime: Infinity });
   const curva = (una.data?.metriche as { curva?: [string, number][] } | null)?.curva;
   const ev = s.cronologia.find((e) => e.kind === "measure" && e.run_id === r.id) as
-    { sopra_per?: string[]; sotto_soglia?: string[]; da_guardare?: string[]; statistica?: string } | undefined;
+    { sopra_per?: string[]; sotto_soglia?: string[]; da_guardare?: string[]; statistica?: string;
+      nel_mese?: { mese: string; provate: number; passate: number } } | undefined;
   const t = (x: unknown) => num(x, 2);
   const soglie = ev && (ev.sopra_per
     ? (ev.sopra_per.length ? <span className="text-green-400">sopra i minimi di: {ev.sopra_per.join(", ")}</span>
@@ -470,6 +483,7 @@ function Misura({ r, s }: { r: Run; s: DettaglioStrategia }) {
         {m.slippage_tick_per_lato != null && <>, slippage {String(m.slippage_tick_per_lato)} tick a lato</>} · run #{r.id}
       </div>
       {soglie && <div>{soglie}</div>}
+      {soglie && ev?.nel_mese && <Tentativi {...ev.nel_mese} />}
       {ev?.da_guardare?.length ? <div className="text-fg-dim">da guardare: {ev.da_guardare.join("; ")}</div> : null}
       {m.numeri?.n && !m.curva_punti ? <div className="text-fg-dim">la curva equity c'è dalle misure nuove: rimisura l'idea per vederla</div> : null}
     </div>
