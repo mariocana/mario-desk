@@ -173,7 +173,7 @@ function InAvanti() {
       <p className="text-xs text-fg-muted">
         {`Le tue strategie: quelle nel book di una prop (la prop è nella colonna Dove) con il loro modello in avanti, le altre in panchina sui giorni nuovi, per 1 micro al netto di commissione (commissioni_base) e slippage.${senza ? ` ${senza} non hanno ancora il Python del motore: senza, il modello non gira.` : ""} `}
         Non decide niente: una che va bene qui riparte da s1, e sceglierne la migliore fra tante è già un test multiplo.
-        {" "}In avanti contro il backtest: per chi ha un OOS, il modello in avanti contro i percorsi ricampionati del suo OOS, con le soglie di stato della prop; i costi sono quelli della prop del book se la strategia è in un book, altrimenti commissioni_base; apri la riga per il ventaglio e le tabelle. Chi non ha un OOS ha un trattino.
+        {" "}In avanti contro il backtest: per chi ha un OOS, il modello in avanti contro i percorsi ricampionati del suo OOS, con le soglie di stato della prop; i costi sono quelli della prop del book se la strategia è in un book, altrimenti commissioni_base; apri la riga per il ventaglio e le tabelle. Chi non ha un OOS, o non ha ancora trade in avanti, ha un trattino.
       </p>
       <Avvisi testi={[d.isError ? (d.error as Error).message : null, el.isError ? (el.error as Error).message : null,
                       thread?.errore ? `il thread del modello in avanti: ${thread.errore}` : null, ...nonFatti]} />
@@ -182,14 +182,15 @@ function InAvanti() {
           <Tabella testa={["STRATEGIA", "DOVE", "TRADE", "WIN", "PF", "NETTO", "MAX DD", giorno.colonna, "DATI", "IN AVANTI", "ULTIMI N", "DRAWDOWN", "VENTAGLIO"]}>
             {righe.flatMap((r) => {
               const p = r.p;
-              const c = p?.confronto ?? null;
+              const conOos = !!p?.confronto;
+              const c = p?.confronto?.trade ? p.confronto : null;     // zero trade in avanti: trattini, non 51° e rodaggio
               const w = c?.finestra;
               const mid = p?.modello_id;
               const su = mid != null && aperta === mid;
               const riga = (
                 <tr key={p ? p.modello_id : r.slug} className={cn("align-top", !p && "text-fg-dim", su && "bg-accent/5")}>
                   <td>
-                    {c && mid != null ? (
+                    {conOos && mid != null ? (
                       <button type="button" onClick={() => setAperta(su ? null : mid)} aria-expanded={su} className="text-left hover:text-accent hover:underline">
                         <div className={cn("text-xs", su && "text-accent")}>{r.titolo}</div>
                       </button>
@@ -215,7 +216,7 @@ function InAvanti() {
                   <td className="whitespace-nowrap font-mono text-[11px]" title={p?.al ? `dati fino al ${p.al}${p.vecchio ? ": dovevano essere più avanti" : ""}` : undefined}>
                     {p?.vecchio && p.al ? <Stato tono="attenzione">{breve(p.al)} vecchi</Stato> : p?.al && p.al >= p.dal ? breve(p.al) : p ? "—" : ""}
                   </td>
-                  <td className="whitespace-nowrap" title={c ? `OOS ${c.oos} · costi: ${c.prop ? `la prop ${c.prop} del book` : "commissioni_base"}` : "nessun backtest OOS"}>
+                  <td className="whitespace-nowrap" title={c ? `OOS ${c.oos} · costi: ${c.prop ? `la prop ${c.prop} del book` : "commissioni_base"}` : conOos ? "nessun trade in avanti: niente da confrontare" : "nessun backtest OOS"}>
                     {!c ? <span className="text-fg-dim">—</span>
                       : c.stato ? <><Stato tono={TONO_VIVO[c.stato]} className="font-mono">{c.stato}</Stato>
                           {c.prima && c.prima !== c.stato && <div className="text-[11px] text-fg-dim">prima: {c.prima}</div>}</>

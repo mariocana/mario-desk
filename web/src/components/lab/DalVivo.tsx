@@ -84,12 +84,12 @@ export function Dettaglio({ x, il }: { x: DettagliVivo; il?: string }) {
         <div className="font-mono text-xs text-fg-muted">IN AVANTI CONTRO IL BACKTEST</div>
         <Tabella testa={["", "IN AVANTI", "OOS"]}>
           {righe.map(([nome, f]) => (
-            <tr key={nome}><td className="text-fg-muted">{nome}</td><td className="text-right font-mono">{f(r.vivo)}</td><td className="text-right font-mono text-fg-muted">{f(r.oos)}</td></tr>
+            <tr key={nome}><td className="text-fg-muted">{nome}</td><td className="text-right font-mono">{x.trade || nome === "trade" ? f(r.vivo) : "—"}</td><td className="text-right font-mono text-fg-muted">{f(r.oos)}</td></tr>
           ))}
         </Tabella>
         <div className="font-mono text-xs text-fg-muted">DRAWDOWN</div>
         <div className="space-y-1 text-xs">
-          <div>attuale <span className="font-mono">{usd(x.drawdown.attuale)}</span> · massimo in avanti <span className="font-mono">{usd(x.drawdown.massimo)}</span></div>
+          {!x.trade ? <div className="text-fg-muted">in avanti: — (nessun trade)</div> : <div>attuale <span className="font-mono">{usd(x.drawdown.attuale)}</span> · massimo in avanti <span className="font-mono">{usd(x.drawdown.massimo)}</span></div>}
           {x.drawdown.percentile != null && <div className="text-fg-muted">sui percorsi di {x.trade} trade: {n1(x.drawdown.percentile)}° · 95° {usd(x.drawdown.p95)} · 99° {usd(x.drawdown.p99)}</div>}
           {x.drawdown.linea_avviso != null && <div className="text-fg-muted">linea d'avviso {usd(x.drawdown.linea_avviso)} · critica {usd(x.drawdown.linea_critica)}</div>}
         </div>
