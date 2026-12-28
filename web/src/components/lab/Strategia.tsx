@@ -35,6 +35,7 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
         </div>
       </header>
       <Avvisi testi={[q.isError ? (q.error as Error).message : null]} />
+      <OosInterrotto slug={slug} />
       {s && (
         <>
           <Dati voci={[
@@ -702,6 +703,16 @@ function Reports({ s }: { s: DettaglioStrategia }) {
   );
 }
 
+// L'OOS interrotto da un riavvio non si rifà da solo (lab/run.recupera_interrotte): si vede in cima alla scheda,
+// finché non ne viene chiesto un altro.
+function OosInterrotto({ slug }: { slug: string }) {
+  const q = useQuery({ queryKey: ["lab-run", slug], queryFn: () => lab.run(slug) });
+  const oos = (q.data?.run ?? []).filter((r) => r.tipo === "oos").at(-1);
+  if (!oos?.errore?.startsWith("interrotta")) return null;
+  const come = oos.errore.split("\n")[0].replace(/^interrotta: /, "");
+  return <Avvisi testi={[`Run OOS #${oos.id} interrotta: ${come}.`]} />;
+}
+
 const STATO_RUN: Record<string, ToniStato> = { fatta: "ok", errore: "problema", "in corso": "attesa", "in coda": "attesa" };
 
 function Runs({ slug }: { slug: string }) {
@@ -776,7 +787,8 @@ function Runs({ slug }: { slug: string }) {
 
 function risultato(r: Run) {
   const m = r.metriche;
-  if (r.errore) return <span className="text-red-400">{r.errore.split("\n")[0].slice(0, 80)}</span>;
+  // un'interruzione si legge intera: dice se è stata rifatta o se va richiesta a mano
+  if (r.errore) return <span className="text-red-400">{r.errore.split("\n")[0].slice(0, r.errore.startsWith("interrotta") ? 200 : 80)}</span>;
   if (!m) return "—";
   if (r.tipo === "s1") return <span className="text-fg-dim" title={S1_NASCOSTO}>risultati nascosti</span>;
   if (r.tipo === "meccanica") {
