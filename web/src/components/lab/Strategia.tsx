@@ -3,6 +3,7 @@
 // OOS, anno per anno, equity), documenti, codice, report, run del motore, giudizi e verbali, cronologia.
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { copiaTesto } from "@/lib/copia";
 import { eIdea, lab, quando, type DettaglioStrategia, type Giudizio, type Numeri, type Robustezza, type Run } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Campo, Dati, Nota, Pannello, Scelta, Tabella, Stato, type ToniStato, ApriRiga } from "../gex/ui";
@@ -605,40 +606,6 @@ function CodiceVista({ s }: { s: DettaglioStrategia }) {
       )}
     </Pannello>
   );
-}
-
-// Il desk si apre anche in http da un altro dispositivo, dove navigator.clipboard non c'è: ripiego su execCommand.
-// Il testo lo mette l'evento copy, non la textarea (che cambierebbe i fine riga CRLF): la textarea serve solo
-// ad avere una selezione.
-async function copiaTesto(testo: string) {
-  try {
-    await navigator.clipboard.writeText(testo);
-    return true;
-  } catch { /* clipboard assente o negata */ }
-  const fuoco = document.activeElement as HTMLElement | null;
-  const area = document.createElement("textarea");
-  area.value = testo;
-  area.readOnly = true;
-  area.style.cssText = "position:fixed;top:0;left:0;opacity:0";
-  let scritto = false;
-  const scrivi = (e: ClipboardEvent) => {
-    if (!e.clipboardData) return;
-    e.clipboardData.setData("text/plain", testo);
-    e.preventDefault();
-    scritto = true;
-  };
-  document.body.appendChild(area);
-  document.addEventListener("copy", scrivi);
-  try {
-    area.select();
-    return document.execCommand("copy") && scritto;
-  } catch {
-    return false;
-  } finally {
-    document.removeEventListener("copy", scrivi);
-    area.remove();
-    fuoco?.focus({ preventScroll: true });
-  }
 }
 
 function CopiaCodice({ testo, nome }: { testo: string; nome: string }) {

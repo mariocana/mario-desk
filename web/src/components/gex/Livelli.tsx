@@ -2,6 +2,8 @@
 // strangle + 2 vertical (Serafini). Dati: GET /gex/api/livelli.
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { copiaTesto } from "@/lib/copia";
+import { cn } from "@/lib/cn";
 import { gex, giorno, num, oraRoma, pct, segno, type Livelli as DatiLivelli } from "@/lib/gex";
 import { Payoff, Profilo } from "./grafici";
 import { Avvisi, Bottone, Campo, Dati, N, Nota, Numero, Pannello, Scelta, Tabella } from "./ui";
@@ -84,14 +86,21 @@ export function Livelli({ scelta, setScelta }: { scelta: Record<string, string>;
 }
 
 function CopiaDeepcharts({ riga }: { riga: string }) {
-  const [fatto, setFatto] = useState(false);
+  const [esito, setEsito] = useState<boolean | null>(null);
   return (
     <details className="mt-3">
       <summary className="cursor-pointer text-xs text-fg-muted">Riga per Deepcharts</summary>
       <textarea readOnly rows={4} value={riga} className="mt-2 w-full rounded border border-border bg-bg p-2 font-mono text-[11px]" />
-      <Bottone onClick={() => navigator.clipboard.writeText(riga).then(() => { setFatto(true); setTimeout(() => setFatto(false), 1500); })}>
-        {fatto ? "Copiato" : "Copia per Deepcharts"}
+      <Bottone onClick={async () => {
+        const ok = await copiaTesto(riga);
+        setEsito(ok);
+        if (ok) setTimeout(() => setEsito(null), 1500);
+      }}>
+        {esito ? "Copiato" : "Copia per Deepcharts"}
       </Bottone>
+      <span role="status" className={cn("ml-2 text-[11px]", esito === false ? "text-red-400" : "sr-only")}>
+        {esito !== null && (esito ? "Copiato" : "Copia non riuscita: seleziona il testo a mano")}
+      </span>
     </details>
   );
 }
