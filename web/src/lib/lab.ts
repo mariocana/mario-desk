@@ -52,6 +52,7 @@ export interface StatoStrategia {
 export interface Numeri {
   n: number; netto?: number; media?: number; pf?: number | null; win?: number; rr?: number | null; t?: number | null;
   max_dd?: number; giorno_peggiore?: number; trade_al_giorno?: number; dal?: string; al?: string;
+  periodo_dal?: string; periodo_al?: string;        // il periodo che il report copre (lab/numeri.periodo)
   anni?: Record<string, number>; report_id?: number;
   migliori_tolti?: number; t_senza_migliori?: number | null; quota_netto_migliori?: number | null;
 }
@@ -191,6 +192,8 @@ export interface RovinaSim {
 export interface Simulazione {
   id: number; titolo: string; stato: string; autore: string; chiesta_il: string; finita_il: string | null;
   durata_s: number | null; errore: string | null; prop_eval_versione: number; prop_funded_versione: number;
+  // gli avvisi ricavati leggendo (lab/simulatore.affidabilita): replica al lancio e oggi, periodi
+  affidabilita?: { strategie: { nome: string; fase: string; dal: string | null; al: string | null; replica: string | null }[]; periodi: string[] };
   richiesta: {
     modo?: "prop" | "personale"; personale?: Personale | null;
     strategie: { nome: string; slug: string; titolo: string; report_id: number; fase: string; nome_file: string }[];
@@ -310,8 +313,8 @@ export const lab = {
   xlsx: (id: number) => `${BASE}/report/${id}/xlsx`,
   run: (slug: string) => get<{ run: Run[] }>(`/strategie/${encodeURIComponent(slug)}/run`),
   runUna: (id: number) => get<Run>(`/run/${id}`),
-  nuovaRun: (slug: string, tipo: string, parametri: Record<string, unknown>) =>
-    post<Run>(`/strategie/${encodeURIComponent(slug)}/run`, { tipo, parametri }),
+  nuovaRun: (slug: string, tipo: string, parametri: Record<string, unknown>, codice_versione?: number) =>
+    post<Run>(`/strategie/${encodeURIComponent(slug)}/run`, { tipo, parametri, codice_versione }),
   giudizi: (slug: string) => get<{ giudizi: Giudizio[] }>(`/strategie/${encodeURIComponent(slug)}/giudizi`),
   scheda: (slug: string, x: { nome: string; sessione: string; fuso: string; nota: string }) =>
     chiama<Versione>("PUT", `/strategie/${encodeURIComponent(slug)}/versione`, x),

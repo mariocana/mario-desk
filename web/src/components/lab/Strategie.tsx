@@ -44,7 +44,7 @@ const COLONNE: [string, Col][] = [
   ["PF", { fase: "oos", campo: "pf" }], ["WIN", { fase: "oos", campo: "win" }], ["t", { fase: "oos", campo: "t" }],
 ];
 const valore = (s: Strategia, c: Col) => {
-  const m = c.fase === "is" ? s.numeri?.is ?? s.numeri?.s1 : s.numeri?.oos;
+  const m = s.numeri?.[c.fase];       // mai lo S1 al posto dell'IS: gira su giorni che sono OOS
   const x = m?.n ? m[c.campo] : undefined;
   return typeof x === "number" ? x : null;
 };
@@ -261,7 +261,7 @@ export function Strategie({ apri }: { apri: (slug: string) => void }) {
               ) : (
                 <>
                   <td className="font-mono">{s.mercato ?? "—"}</td>
-                  <CelleNumeri m={s.numeri?.is ?? s.numeri?.s1} />
+                  <CelleNumeri m={s.numeri?.is} />
                   <CelleNumeri m={s.numeri?.oos} trG={false} bordo />
                   <td><Verdetti s={s} /></td>
                   <td className={s.catena === "storico" ? "text-amber-300/80" : "text-fg-muted"}>{s.catena === "storico" ? "storico lab.py" : s.catena}</td>

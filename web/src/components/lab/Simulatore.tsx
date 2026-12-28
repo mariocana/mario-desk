@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { lab, quando, type PropSim, type RovinaSim, type Simulazione, type Strategia } from "@/lib/lab";
+import { lab, quando, type Numeri, type PropSim, type RovinaSim, type Simulazione, type Strategia } from "@/lib/lab";
 import { cn } from "@/lib/cn";
 import { Avvisi, Bottone, Campo, Pannello, Scelta, Tabella, Stato, type ToniStato, ApriRiga } from "../gex/ui";
 
@@ -12,6 +12,37 @@ const usd = (x: number | null | undefined) =>
   x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("it-IT", { maximumFractionDigits: 0 })}`;
 const pc = (x: number, d = 1) => `${x.toFixed(d)}%`;
 const input = "rounded border border-border bg-bg px-2 py-1 font-mono text-xs focus:border-accent focus:outline-none";
+const giorno = (d: string) => d.split("-").reverse().join("/");
+const periodo = (m?: Numeri) => (m?.periodo_dal ? `${giorno(m.periodo_dal)} → ${giorno(m.periodo_al!)}` : `${m?.dal} → ${m?.al}`);
+const ROSSO = "rounded border border-red-500/60 bg-red-500/15 px-1 font-mono text-[10px] text-red-300";
+
+// Replica MultiCharts non ok: avvisa, non blocca. `ferma` è l'ultima replica di ogni fase (lab/strategie.stato)
+function ReplicaNonOk({ s, fase }: { s: Strategia; fase?: string }) {
+  if (!s.ferma.length) return null;
+  return (
+    <span className={ROSSO}>
+      replica non ok ({s.ferma.map((f) => f.toUpperCase()).join(", ")}){fase && s.ferma.includes(fase) ? " · è la fase usata" : ""}
+    </span>
+  );
+}
+
+// Lo stesso conto di lab/simulatore.avvisi_periodo, solo per dirlo prima di lanciare: oltre 7 giorni di differenza,
+// dentro la finestra scelta. Il rifiuto invece guarda i periodi interi, come il server
+function avvisoPeriodi(mm: Numeri[], finestraDal: string, finestraAl: string): string | null {
+  if (mm.length < 1 || mm.some((m) => !m.periodo_dal || !m.periodo_al)) return null;
+  const interi = mm.map((m) => [m.periodo_dal!, m.periodo_al!] as const);
+  if (interi.map((x) => x[0]).sort().at(-1)! > interi.map((x) => x[1]).sort()[0]!)
+    return "I periodi dei report non si sovrappongono: il Lab rifiuta la simulazione.";
+  const dentro = interi.map(([a, b]) => [finestraDal > a ? finestraDal : a, finestraAl && finestraAl < b ? finestraAl : b] as const)
+    .filter(([a, b]) => a <= b);
+  const fuori = mm.length - dentro.length;
+  if (fuori) return `${fuori} ${fuori === 1 ? "strategia non ha" : "strategie non hanno"} nessun giorno nella finestra scelta.`;
+  const giorni = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
+  const [dal, al] = [dentro.map((x) => x[0]).sort(), dentro.map((x) => x[1]).sort()];
+  if (giorni(dal[0]!, dal.at(-1)!) <= 7 && giorni(al[0]!, al.at(-1)!) <= 7) return null;
+  return `I periodi non coincidono: tutte insieme dal ${giorno(dal.at(-1)!)} al ${giorno(al[0]!)}. Fuori da lì il book ha solo una parte delle strategie.`;
+}
+
 const STATO_SIM: Record<string, ToniStato> = { fatta: "ok", errore: "problema", "in corso": "attesa", "in coda": "attesa" };
 
 type Scelta_ = { fase: "oos" | "is"; micro: string };
@@ -113,6 +144,7 @@ function Modulo({ onFatta, modo, propIniziale }: { onFatta: (id: number) => void
                 <span className="font-mono text-fg">{s.slug}</span>
                 {s.versione && <span className="text-[10px] text-fg-muted">{s.versione.strategia_titolo} · {s.versione.nome}</span>}
                 {s.uccisa && <span className="font-mono text-[10px] text-red-400">uccisa</span>}
+                <ReplicaNonOk s={s} />
                 <span className="ml-auto font-mono text-[10px] text-fg-dim">
                   {s.numeri?.oos?.n ? `OOS ${s.numeri.oos.n} trade · PF ${s.numeri.oos.pf?.toFixed(2) ?? "—"}` : `IS ${s.numeri?.is?.n} trade`}
                 </span>
@@ -125,11 +157,11 @@ function Modulo({ onFatta, modo, propIniziale }: { onFatta: (id: number) => void
             <Tabella testa={["STRATEGIA", "REPORT", personale ? "MICRO (×1)" : "MICRO (griglia)"]}>
               {scelti.map((s) => (
                 <tr key={s.slug}>
-                  <td className="font-mono">{s.slug}</td>
+                  <td className="font-mono">{s.slug} <ReplicaNonOk s={s} fase={scelte[s.slug].fase} /></td>
                   <td>
                     <Scelta value={scelte[s.slug].fase} onChange={(e) => setScelte((x) => ({ ...x, [s.slug]: { ...x[s.slug], fase: e.target.value as "oos" | "is" } }))}>
-                      {s.numeri?.oos?.n ? <option value="oos">OOS ({s.numeri.oos.dal} → {s.numeri.oos.al})</option> : null}
-                      {s.numeri?.is?.n ? <option value="is">IS ({s.numeri.is.dal} → {s.numeri.is.al})</option> : null}
+                      {s.numeri?.oos?.n ? <option value="oos">OOS ({periodo(s.numeri.oos)})</option> : null}
+                      {s.numeri?.is?.n ? <option value="is">IS ({periodo(s.numeri.is)})</option> : null}
                     </Scelta>
                   </td>
                   <td><input value={scelte[s.slug].micro} onChange={(e) => setScelte((x) => ({ ...x, [s.slug]: { ...x[s.slug], micro: e.target.value } }))}
@@ -138,6 +170,7 @@ function Modulo({ onFatta, modo, propIniziale }: { onFatta: (id: number) => void
               ))}
             </Tabella>
           )}
+          <Avvisi tono="attenzione" testi={[avvisoPeriodi(scelti.map((s) => s.numeri![scelte[s.slug].fase]!), dal, al)]} />
           {personale && (
             <div className="flex flex-wrap items-end gap-3">
               {([["conto", "conto $"], ["rovina_pct", "rovina: drawdown del %"], ["rischio_pct", "rischio accettato %"],
@@ -232,12 +265,21 @@ function Risultato({ id }: { id: number }) {
   return (
     <Pannello titolo={`SIMULAZIONE #${s.id} · ${s.titolo}`}>
       <div className="mb-2 space-y-0.5 text-[11px] text-fg-muted">
-        {s.richiesta.strategie.map((p) => <div key={p.nome}><span className="font-mono text-fg">{p.nome}</span>: {p.nome_file} ({p.fase.toUpperCase()})</div>)}
+        {s.richiesta.strategie.map((p) => {
+          const a = s.affidabilita?.strategie.find((x) => x.nome === p.nome);
+          return (
+            <div key={p.nome}>
+              <span className="font-mono text-fg">{p.nome}</span>: {p.nome_file} ({p.fase.toUpperCase()})
+              {a?.dal && <> · periodo {giorno(a.dal)} → {giorno(a.al!)}</>}
+              {a?.replica && <> <span className={ROSSO}>{a.replica}</span></>}
+            </div>
+          );
+        })}
         {s.richiesta.personale && <div>conto {usd(s.richiesta.personale.conto)} · rovina {s.richiesta.personale.rovina_pct}% dal saldo {s.richiesta.personale.dal_massimo ? "più alto" : "iniziale"} · rischio accettato {s.richiesta.personale.rischio_pct}% · {s.richiesta.personale.mesi} mesi · commissione {usd(s.richiesta.personale.commissione_micro_rt)} a micro + slippage del perimetro</div>}
         <div>{s.richiesta.modo === "personale" ? `${s.richiesta.personale?.n_sim.toLocaleString("it-IT")} percorsi` : `${s.richiesta.n_sim.toLocaleString("it-IT")} simulazioni per combinazione · prop_eval v${s.prop_eval_versione}`}
           {s.richiesta.dal || s.richiesta.al ? ` · finestra ${s.richiesta.dal ?? "inizio"} → ${s.richiesta.al ?? "fine"}` : ""}</div>
       </div>
-      <Avvisi tono="attenzione" testi={s.richiesta.avvisi} />
+      <Avvisi tono="attenzione" testi={[s.affidabilita?.periodi.length ? s.affidabilita.periodi.join(" ") : null, ...s.richiesta.avvisi]} />
       <Avvisi testi={[s.errore]} />
       {!r && s.stato !== "errore" && <p className="text-xs text-accent">{s.stato}…</p>}
       {r?.correlazioni && (

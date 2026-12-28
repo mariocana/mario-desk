@@ -54,7 +54,7 @@ export function StrategiaVista({ slug, apri, indietro }: { slug: string; apri: (
           <Sezione id="documenti"><Documenti s={s} /></Sezione>
           <Sezione id="codice"><CodiceVista s={s} /></Sezione>
           <Sezione id="report"><Reports s={s} /></Sezione>
-          <Sezione id="run"><Runs slug={slug} /></Sezione>
+          <Sezione id="run"><Runs key={slug} slug={slug} /></Sezione>
           <Sezione id="giudizi"><Giudizi s={s} /></Sezione>
           <Sezione id="cronologia"><Cronologia s={s} /></Sezione>
         </>
@@ -306,12 +306,45 @@ function Heatmap({ g }: { g: NonNullable<Robustezza["griglia"]> }) {
 
 function NumeriVista({ s }: { s: DettaglioStrategia }) {
   const fasi = (["is", "oos"] as const).filter((f) => s.numeri?.[f]?.n);
-  if (!fasi.length && s.numeri?.s1?.n) fasi.push("s1" as never);
-  if (!fasi.length) return null;
+  if (!fasi.length) return s.numeri?.s1?.n ? <BloccoS1 m={s.numeri.s1} nome={s.report?.find((r) => r.id === s.numeri!.s1!.report_id)?.nome_file} /> : null;
   return (
     <div className={cn("grid gap-4", fasi.length > 1 && "xl:grid-cols-2")}>
       {fasi.map((f) => <Blocco key={f} fase={f} m={s.numeri![f]!} nome={s.report?.find((r) => r.id === s.numeri![f]!.report_id)?.nome_file} />)}
     </div>
+  );
+}
+
+// Lo S1 gira sugli ultimi giorni, che sono OOS: a video niente netto, PF, t, win rate, curva o P&L dei singoli
+// trade. Restano quanti trade, il periodo, i lati, gli orari; i controlli della meccanica sono nei Giudizi. Si
+// nasconde solo qui: file, dati e quello che legge il giudice non cambiano.
+const S1_NASCOSTO = "nascosto: lo S1 gira su giorni che sono OOS";
+
+function outputS1(testo: string) {
+  const [misure, stage] = [testo.indexOf("\nMISURE"), testo.indexOf("STAGE 1")];
+  if (misure < 0 || stage < 0) return "Testo nascosto: lo S1 gira su giorni che sono OOS.";
+  const controlli = testo.slice(stage).split("\n").filter((r) => !r.includes("(uno stop o un target") && !r.includes("il valore e' lo stop"))
+    .map((r) => r.replace(/\s+punti:.*$/, "")).join("\n");
+  return `${testo.slice(0, misure)}\n\n${controlli}`;
+}
+
+function BloccoS1({ m, nome }: { m: Numeri; nome?: string }) {
+  const r = useQuery({ queryKey: ["lab-report", m.report_id], queryFn: () => lab.report(m.report_id!), enabled: !!m.report_id });
+  const tt = r.data?.trade ?? [];
+  const ore = (xx: (string | null)[]) => xx.filter(Boolean).map((x) => x!.slice(11, 16)).sort();
+  const [ingressi, uscite] = [ore(tt.map((t) => t.t_in)), ore(tt.map((t) => t.t_out))];
+  const voce = (v: ReactNode, l: string) => <div><div className="font-mono text-base text-fg">{v}</div><div className="text-[10px] tracking-wide text-fg-dim">{l}</div></div>;
+  return (
+    <Pannello titolo={<span>{FASE_NOME.s1} <span className="text-fg-dim">· {nome ?? `report ${m.report_id}`} · {m.dal} → {m.al}</span></span>}>
+      <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+        {voce(m.n.toLocaleString("it-IT"), "N")}
+        {voce(num(m.trade_al_giorno, 2), "TRADE/GIORNO")}
+        {voce(r.data ? `${tt.filter((t) => t.lato > 0).length} / ${tt.filter((t) => t.lato < 0).length}` : "—", "LONG / SHORT")}
+        {voce(ingressi.length ? `${ingressi[0]}–${ingressi.at(-1)}` : "—", "INGRESSI")}
+        {voce(uscite.length ? `${uscite[0]}–${uscite.at(-1)}` : "—", "USCITE")}
+        {voce(r.data ? tt.filter((t) => t.t_out && t.t_out.slice(0, 10) !== t.t_in.slice(0, 10)).length : "—", "A CAVALLO DI DUE DATE")}
+      </div>
+      <div className="mt-2 text-[11px] text-fg-muted">Risultati nascosti: lo S1 gira su giorni che sono OOS. I controlli della meccanica sono nei Giudizi.</div>
+    </Pannello>
   );
 }
 
@@ -562,7 +595,10 @@ function Reports({ s }: { s: DettaglioStrategia }) {
     <Pannello titolo="REPORT">
       {!eIdea(s) && !s.storico && <div className="mb-3"><ReplicaMC s={s} /></div>}
       <Tabella testa={["#", "FASE", "FILE", "N", "PF", "WIN", "t", "NETTO", "MAX DD", "FONTE", ""]}>
-        {s.report.map((x) => (
+        {s.report.map((x) => {
+          const s1 = x.fase === "s1";
+          const n = (v: ReactNode) => (s1 ? <span className="text-fg-dim" title={S1_NASCOSTO}>—</span> : v);
+          return (
           <tr key={x.id} onClick={() => setId(x.id === id ? null : x.id)} className={cn("cursor-pointer hover:bg-bg-elevated", x.id === id && "bg-bg-elevated")}>
             <td className="font-mono"><ApriRiga aperta={x.id === id}>{x.id}</ApriRiga></td><td className="font-mono">{x.fase}</td>
             <td className="font-mono">
@@ -571,23 +607,25 @@ function Reports({ s }: { s: DettaglioStrategia }) {
               {x.importato && <span className="text-fg-dim"> · storico</span>}
             </td>
             <td className="text-right font-mono">{x.numeri?.n ?? "—"}</td>
-            <td className="text-right font-mono">{num(x.numeri?.pf, 2)}</td>
-            <td className="text-right font-mono">{x.numeri?.win == null ? "—" : `${Math.round(x.numeri.win * 100)}%`}</td>
-            <td className="text-right font-mono">{num(x.numeri?.t, 2)}</td>
-            <td className="text-right font-mono">{usd(x.numeri?.netto)}</td>
-            <td className="text-right font-mono">{usd(x.numeri?.max_dd)}</td>
+            <td className="text-right font-mono">{n(num(x.numeri?.pf, 2))}</td>
+            <td className="text-right font-mono">{n(x.numeri?.win == null ? "—" : `${Math.round(x.numeri.win * 100)}%`)}</td>
+            <td className="text-right font-mono">{n(num(x.numeri?.t, 2))}</td>
+            <td className="text-right font-mono">{n(usd(x.numeri?.netto))}</td>
+            <td className="text-right font-mono">{n(usd(x.numeri?.max_dd))}</td>
             <td className="text-fg-muted">{x.fonte === "mc" ? "MultiCharts" : "motore"} · SPEC v{x.spec_versione}</td>
-            <td><a className="text-accent" href={lab.xlsx(x.id)} onClick={(e) => e.stopPropagation()}>.xlsx ↓</a></td>
+            <td>{!s1 && <a className="text-accent" href={lab.xlsx(x.id)} onClick={(e) => e.stopPropagation()}>.xlsx ↓</a>}</td>
           </tr>
-        ))}
+          );
+        })}
       </Tabella>
       {r.data?.trade && (
         <div className="mt-3 space-y-2">
           <div className="text-[11px] text-fg-muted">
-            {r.data.nome_file} · {r.data.n_trade} trade · netto ${num(r.data.netto, 0)} · esportato {r.data.export_time?.replace("T", " ").slice(0, 16)}
+            {r.data.nome_file} · {r.data.n_trade} trade{r.data.fase !== "s1" && ` · netto $${num(r.data.netto, 0)}`} · esportato {r.data.export_time?.replace("T", " ").slice(0, 16)}
             {r.data.settings["Symbol Name"] && ` · ${r.data.settings["Symbol Name"]}`}{r.data.settings["Compression"] && ` · ${r.data.settings["Compression"]}`}
           </div>
-          <Equity trade={r.data.trade} />
+          {r.data.fase === "s1" ? <div className="text-[11px] text-fg-dim">Curva e netto nascosti: lo S1 gira su giorni che sono OOS.</div>
+            : <Equity trade={r.data.trade} />}
         </div>
       )}
     </Pannello>
@@ -606,10 +644,12 @@ function Runs({ slug }: { slug: string }) {
   const [par, setPar] = useState("{}");
   const [aperta, setAperta] = useState<number | null>(null);
   const nuova = useMutation({
-    mutationFn: () => lab.nuovaRun(slug, tipo, JSON.parse(par || "{}")),
+    mutationFn: (x: { tipo: string; par: string; versione?: number }) => lab.nuovaRun(slug, x.tipo, JSON.parse(x.par || "{}"), x.versione),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["lab-run", slug] }); qc.invalidateQueries({ queryKey: ["lab-strategia", slug] }); },
   });
   const runs = q.data?.run ?? [];
+  // solo il rifiuto per meccanica mancante (lab/cancelli.troncamento): non FALLISCE, NON VERIFICABILE o in coda
+  const manca = nuova.error ? (nuova.error as Error).message.match(/manca la meccanica intera del codice python v(\d+)/) : null;
   return (
     <Pannello titolo="RUN DEL MOTORE">
       {runs.length > 0 && (
@@ -619,7 +659,7 @@ function Runs({ slug }: { slug: string }) {
               <td className="font-mono"><ApriRiga aperta={aperta === r.id}>{r.id}</ApriRiga></td><td className="font-mono">{r.tipo}</td>
               <td><Stato tono={STATO_RUN[r.stato] ?? "attesa"}>{r.stato}</Stato></td>
               <td className="whitespace-nowrap font-mono text-fg-muted">{r.dal ? `${r.dal} → ${r.al}` : "—"}</td>
-              <td className="font-mono">{num(r.metriche?.trade as number, 0)}</td>
+              <td className="font-mono">{num((r.tipo === "ritardo" ? (r.metriche?.normale as { trade?: number } | undefined) : r.metriche)?.trade, 0)}</td>
               <td className="font-mono">{risultato(r)}</td>
               <td className="whitespace-nowrap text-fg-muted">{quando(r.chiesta_il)} · {r.autore}</td>
               <td className="font-mono text-fg-muted">{r.durata_s !== null ? `${num(r.durata_s, 1)} s` : ""}</td>
@@ -629,29 +669,37 @@ function Runs({ slug }: { slug: string }) {
       )}
       {aperta !== null && (() => {
         const r = runs.find((x) => x.id === aperta)!;
-        return <pre className={cn(pre, "mt-2")}>{JSON.stringify({ parametri_chiesti: r.parametri, impostazione: r.impostazione, motore: r.motore_commit, metriche: r.metriche, report: r.report_ids, errore: r.errore }, null, 2)}</pre>;
+        return <pre className={cn(pre, "mt-2")}>{JSON.stringify({ parametri_chiesti: r.parametri, impostazione: r.impostazione, motore: r.motore_commit, metriche: r.tipo === "s1" && r.metriche ? { trade: r.metriche.trade, nascosto: S1_NASCOSTO } : r.metriche, report: r.report_ids, errore: r.errore }, null, 2)}</pre>;
       })()}
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <Campo etichetta="tipo">
           <Scelta value={tipo} onChange={(e) => setTipo(e.target.value)}>
             <option value="misura">misura (in-sample del perimetro)</option>
+            <option value="meccanica">meccanica (trade, orari, troncamento: serve prima delle altre)</option>
             <option value="s1">s1 (meccanica, ultimi 100 giorni)</option>
             <option value="is">is (2020-2024)</option>
             <option value="oos">oos (passo di pipeline: una volta sola)</option>
             <option value="griglia">griglia (robustezza: gli intervalli della SPEC, solo l'IS)</option>
+            <option value="ritardo">ritardo (l'IS con gli ingressi una barra dopo)</option>
           </Scelta>
         </Campo>
-        <Campo etichetta="parametri (JSON, come --set; non per lo s1)">
+        <Campo etichetta="parametri (JSON, come --set; non per s1, griglia e ritardo)">
           <input value={par} onChange={(e) => setPar(e.target.value)} className="w-72 rounded border border-border bg-bg px-2 py-1 font-mono text-xs focus:border-accent focus:outline-none" />
         </Campo>
         <Bottone primo disabled={nuova.isPending} onClick={() => {
           if (tipo === "oos" && !confirm("L'OOS si gira una volta sola. Procedo?")) return;
-          nuova.mutate();
+          nuova.mutate({ tipo, par });
         }}>
           {nuova.isPending ? "…" : "Chiedi la run"}
         </Bottone>
       </div>
       <Avvisi testi={[nuova.isError ? (nuova.error as Error).message : null, q.isError ? (q.error as Error).message : null]} />
+      {manca && (
+        <Bottone primo className="mt-2" disabled={nuova.isPending}
+          onClick={() => nuova.mutate({ tipo: "meccanica", par: nuova.variables!.par, versione: Number(manca[1]) })}>
+          lancia la meccanica (codice v{manca[1]}, stessi parametri)
+        </Bottone>
+      )}
     </Pannello>
   );
 }
@@ -660,6 +708,18 @@ function risultato(r: Run) {
   const m = r.metriche;
   if (r.errore) return <span className="text-red-400">{r.errore.split("\n")[0].slice(0, 80)}</span>;
   if (!m) return "—";
+  if (r.tipo === "s1") return <span className="text-fg-dim" title={S1_NASCOSTO}>risultati nascosti</span>;
+  if (r.tipo === "meccanica") {
+    if (m.giorno) return `solo il giorno ${String(m.giorno)}`;
+    const e = (m.troncamento as { esito?: string } | undefined)?.esito;
+    return e ? <Stato tono={e === "passa" ? "ok" : e === "fallisce" ? "problema" : "attenzione"}>troncamento: {e}</Stato>
+      : <Stato tono="attesa">troncamento non fatto</Stato>;
+  }
+  if (r.tipo === "ritardo") {                  // lab/ritardo.confronto: l'IS com'è e con gli ingressi una barra dopo
+    if (m.esito !== "misurato") return `non verificabile: ${String(m.motivo ?? "")}`;
+    const [a, b] = [m.normale as { netto: number }, m.ritardato as { netto: number }];
+    return `netto ${usd(a.netto)} → ${usd(b.netto)} · ${m.resta_pct == null ? "netto normale non positivo" : `resta il ${num(m.resta_pct, 0)}%`}`;
+  }
   if (r.tipo === "misura") return `t ${num(m.t)} · ${num(m.errori_standard)} err. std · $${num(m.dollari_al_giorno_per_micro)}/g/micro`;
   return `netto $${num(m.netto, 0)}`;
 }
@@ -696,6 +756,7 @@ function Giudizi({ s }: { s: DettaglioStrategia }) {
 
 function misure(g: Giudizio) {
   const m = g.metriche;
+  if (g.fase === "s1") return `n ${num(m.n, 0)}`;
   if (g.fase === "book") return `Δ iid ${num(m.delta_iid_pp, 1)} pp · Δ cont. ${num(m.delta_contiguo_pp, 1)} · peggiore $${num(m.giornata_peggiore, 0)}`;
   if (g.fase === "prop") {
     const b = (m as unknown as { book: Record<string, number> | null; via_a: boolean }).book;
@@ -718,9 +779,9 @@ function GiudizioAperto({ g }: { g: Giudizio }) {
     <div className="mt-3 space-y-2">
       <Avvisi tono="attenzione" testi={g.avvisi} />
       {g.verdetti.map((v) => (
-        <div key={v.id} className="text-[11px]">{statoEsito(v.esito)} · {v.autore} · {quando(v.creato_il)}{v.nota && ` · ${v.nota}`}</div>
+        <div key={v.id} className="text-[11px]">{statoEsito(v.esito)} · {v.autore} · {quando(v.creato_il)}{v.nota && (g.fase === "s1" ? " · nota nascosta (può contenere risultati dello S1)" : ` · ${v.nota}`)}</div>
       ))}
-      <pre className={pre}>{g.output}</pre>
+      <pre className={pre}>{g.fase === "s1" ? outputS1(g.output) : g.output}</pre>
       <div className="text-[11px] text-fg-dim">
         report {g.report_id}{g.report_x10_id && ` (x10 ${g.report_x10_id})`} · SPEC v{g.spec_versione} · {g.pipeline_tipo} v{g.pipeline_versione}
         {g.prop_eval_versione && ` · prop_eval v${g.prop_eval_versione}`} · giudici {Object.values(g.giudici).map((x) => String(x).slice(0, 8)).join(" ")}
