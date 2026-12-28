@@ -1,7 +1,7 @@
 // La pagina di una versione (dal 02/12/2026 senza stato di giudizio: passo e ferma; dove gira, e se è tolta, lo
 // dicono il tab Simulatore; "chiusa" vale solo per le idee): riepilogo, i numeri (come il "representative run" del Lab Terminal: IS e
 // OOS, anno per anno, equity), documenti, codice, report, run del motore, giudizi e verbali, cronologia.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { eIdea, lab, quando, type DettaglioStrategia, type Giudizio, type Numeri, type Robustezza, type Run } from "@/lib/lab";
 import { cn } from "@/lib/cn";
@@ -569,9 +569,12 @@ function CodiceVista({ s }: { s: DettaglioStrategia }) {
       <div className="mb-2 flex flex-wrap items-center gap-2">
         {lingue.map((l) => <Bottone key={l} primo={l === ling} onClick={() => setLing(l)}>{l.toUpperCase()} · {s.codice[l].length}</Bottone>)}
         {k.data && (
-          <a className="ml-auto font-mono text-[11px] text-accent hover:underline" href={lab.esporta(s.slug, ling, k.data.versione)}>
-            ESPORTA {k.data.nome_file} ↓
-          </a>
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            <a className="font-mono text-[11px] text-accent hover:underline" href={lab.esporta(s.slug, ling, k.data.versione)}>
+              ESPORTA {k.data.nome_file} ↓
+            </a>
+            <CopiaCodice key={`${ling}-${k.data.versione}`} testo={k.data.testo} nome={k.data.nome_file} />
+          </div>
         )}
       </div>
       {k.data && (
@@ -584,6 +587,59 @@ function CodiceVista({ s }: { s: DettaglioStrategia }) {
         </>
       )}
     </Pannello>
+  );
+}
+
+// Il desk si apre anche in http da un altro dispositivo, dove navigator.clipboard non c'è: ripiego su execCommand.
+// Il testo lo mette l'evento copy, non la textarea (che cambierebbe i fine riga CRLF): la textarea serve solo
+// ad avere una selezione.
+async function copiaTesto(testo: string) {
+  try {
+    await navigator.clipboard.writeText(testo);
+    return true;
+  } catch { /* clipboard assente o negata */ }
+  const fuoco = document.activeElement as HTMLElement | null;
+  const area = document.createElement("textarea");
+  area.value = testo;
+  area.readOnly = true;
+  area.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  let scritto = false;
+  const scrivi = (e: ClipboardEvent) => {
+    if (!e.clipboardData) return;
+    e.clipboardData.setData("text/plain", testo);
+    e.preventDefault();
+    scritto = true;
+  };
+  document.body.appendChild(area);
+  document.addEventListener("copy", scrivi);
+  try {
+    area.select();
+    return document.execCommand("copy") && scritto;
+  } catch {
+    return false;
+  } finally {
+    document.removeEventListener("copy", scrivi);
+    area.remove();
+    fuoco?.focus({ preventScroll: true });
+  }
+}
+
+function CopiaCodice({ testo, nome }: { testo: string; nome: string }) {
+  const [esito, setEsito] = useState<{ ok: boolean } | null>(null);
+  useEffect(() => {
+    if (!esito) return;
+    const t = setTimeout(() => setEsito(null), 2000);
+    return () => clearTimeout(t);
+  }, [esito]);
+  return (
+    <>
+      <Bottone aria-label={`Copia ${nome}`} onClick={async () => setEsito({ ok: await copiaTesto(testo) })}>
+        {esito?.ok ? "Copiato" : "Copia"}
+      </Bottone>
+      <span role="status" className={cn("text-[11px]", esito && !esito.ok ? "text-red-400" : "sr-only")}>
+        {esito && (esito.ok ? "Copiato" : "Copia non riuscita: seleziona il testo a mano")}
+      </span>
+    </>
   );
 }
 
